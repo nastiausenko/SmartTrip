@@ -11,7 +11,7 @@ import SwiftData
 struct MyTripsView: View {
     @Query(sort: \Trip.startDate) private var myTrips: [Trip]
     @State private var createTrip = false
-    @State private var currentTrip: Trip.ID?
+    @State private var currentTripId: Trip.ID?
     
     var body: some View {
         NavigationStack {
@@ -21,8 +21,9 @@ struct MyTripsView: View {
                         .font(.title)
                         .bold()
                         .padding(.horizontal)
+                    
                     VStack {
-                        ScrollView(.horizontal) {
+                        ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 16) {
                                 ForEach(myTrips) { trip in
                                     NavigationLink {
@@ -48,20 +49,39 @@ struct MyTripsView: View {
                                             x: 0,
                                             y: 3
                                         )
-                                        
                                     }
-                                    //                                .containerRelativeFrame(.horizontal)
-                                    //
+                                    .scrollTransition(.interactive, axis: .horizontal) {
+                                        view, phase in view
+                                            .opacity(phase.isIdentity ? 1 : 0.8)
+                                            .scaleEffect(phase.isIdentity ? 1 : 0.95)
+                                    }
+                                    .id(trip.id)
                                 }
                             }
+                            .scrollTargetLayout()
                             .padding(.horizontal)
                             .padding(.vertical, 8)
                         }
                         .scrollTargetBehavior(.viewAligned)
+                        .scrollPosition(id: $currentTripId)
+                        
+                        HStack(spacing: 6) {
+                            ForEach(myTrips) { trip in
+                                Circle()
+                                    .fill(
+                                        currentTripId == trip.id
+                                        ? Color.primary
+                                        : Color.secondary.opacity(0.3)
+                                    )
+                                    .frame(width: 7, height: 7)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 4)
+                        
                     }
                     .padding()
 
-                    
                     Spacer()
                 }
                 
