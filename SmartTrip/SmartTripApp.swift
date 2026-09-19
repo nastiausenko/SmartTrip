@@ -6,12 +6,18 @@
 //
 
 import SwiftUI
+import SwiftData
 
 @main
 struct SmartTripApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            MyTripsView()
         }
+        .modelContainer(for: Trip.self)
+    }
+    
+    init() {
+        print(URL.applicationSupportDirectory.path(percentEncoded: false))
     }
 }
