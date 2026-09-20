@@ -21,7 +21,7 @@ struct NewTripView: View {
                 Form{
                     TextField("Name", text: $tripName)
                     TextField("Destination", text: $destination)
-                    DatePicker("Start Date", selection: $startDate, displayedComponents: [.date])
+                    DatePicker("Start Date", selection: $startDate, in: Date()..., displayedComponents: [.date])
                     DatePicker("End Date", selection: $endDate, in: startDate..., displayedComponents: [.date])
                     Button("Create") {
                         let newTrip = Trip(name: tripName, destination: destination, startDate: startDate, endDate: endDate, places: [])

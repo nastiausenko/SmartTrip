@@ -31,7 +31,7 @@ struct MyTripsView: View {
                     }
                 }
                 
-                UpcomingTripsView { createTrip = true }
+                UpcomingTripsView()
                 
                 Spacer()
                 

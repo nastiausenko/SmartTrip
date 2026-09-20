@@ -12,7 +12,7 @@ import SwiftData
 struct SmartTripApp: App {
     var body: some Scene {
         WindowGroup {
-            MyTripsView()
+            HomeView()
         }
         .modelContainer(for: Trip.self)
     }

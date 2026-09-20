@@ -11,7 +11,7 @@ struct UpcomingTripsView : View {
     @Query(sort: \Trip.startDate) private var myTrips: [Trip]
     @State private var currentTripId: Trip.ID?
     
-    let onCreateTrip: () -> Void
+//    let onCreateTrip: () -> Void
     
     var body: some View {
         GeometryReader { geometry in
@@ -19,17 +19,18 @@ struct UpcomingTripsView : View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Upcoming")
                     .font(.title2)
+                    .padding(.horizontal)
                 
                 if myTrips.isEmpty {
                     VStack(alignment: .center) {
                         ContentUnavailableView("Create your first trip", systemImage: "suitcase.rolling.and.suitcase")
-                        Button("Create", systemImage: "plus") {
-                            onCreateTrip()
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.roundedRectangle(radius: 10))
+//                        Button("Create", systemImage: "plus") {
+//                            onCreateTrip()
+//                        }
+//                        .buttonStyle(.borderedProminent)
+//                        .buttonBorderShape(.roundedRectangle(radius: 10))
                     }
-                    .frame(width: .infinity, height: 240)
+                    .frame(width: .infinity, height: geometry.size.height/2)
                     
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -38,26 +39,7 @@ struct UpcomingTripsView : View {
                                 NavigationLink {
                                     Text(trip.name)
                                 } label: {
-                                    VStack(alignment: .leading, spacing: 8) {
-                                        Text(trip.name)
-                                            .font(.headline)
-                                        
-                                        Text(trip.destination)
-                                            .font(.title2)
-                                    }
-                                    .foregroundStyle(.primary)
-                                    .padding()
-                                    .frame(width: geometry.size.width - 70, height: 240, alignment: .bottomLeading)
-                                    .background(Color(.systemBackground))
-                                    .clipShape(
-                                        RoundedRectangle(cornerRadius: 10)
-                                    )
-                                    .shadow(
-                                        color: .black.opacity(0.15),
-                                        radius: 8,
-                                        x: 0,
-                                        y: 3
-                                    )
+                                    TripCard(trip: trip, width: geometry.size.width, height: geometry.size.height)
                                 }
                                 .scrollTransition(.interactive, axis: .horizontal) {
                                     view, phase in view
@@ -87,10 +69,9 @@ struct UpcomingTripsView : View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
-                    
                 }
             }
-            .padding(.horizontal)
+//            .padding(.horizontal)
         }
     }
 }
