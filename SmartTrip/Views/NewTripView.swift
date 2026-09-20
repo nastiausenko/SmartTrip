@@ -37,10 +37,6 @@ struct NewTripView: View {
                 }
             
         }
-//        Image("Image")
-//            .resizable()
-//            .cornerRadius(12)
-//            .aspectRatio(contentMode: .fit)
     }
 }
 
