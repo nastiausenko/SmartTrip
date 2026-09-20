@@ -9,38 +9,50 @@ import SwiftData
 
 struct TripCard: View {
     let trip: Trip
+    
     let width: CGFloat
-
     let height: CGFloat
     
+    private var today: Date {
+        Calendar.current.startOfDay(for: Date())
+    }
+    
     var body: some View {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("\(trip.startDate.formatted(.dateTime.day().month(.abbreviated))) - \(trip.endDate.formatted(.dateTime.day().month(.abbreviated)))")
-                    .font(.headline)
-                
-                Spacer()
-                
-                Text(trip.name)
-                    .font(.title)
-                
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(trip.startDate.formatted(.dateTime.day().month(.abbreviated))) - \(trip.endDate.formatted(.dateTime.day().month(.abbreviated)))")
+                .font(.headline)
+            
+            Spacer()
+            
+            Text(trip.name)
+                .font(.title)
+            
+            if(today <= trip.startDate) {
                 Text("\(calculateDaysLeft()) days left")
                     .font(.headline)
             }
-            .foregroundStyle(.white)
-            .bold()
-            .foregroundStyle(.primary)
-            .padding()
-            .frame(width: width - 32, height: height/2, alignment: .bottomLeading)
-            .background(Image("Image"))
-            .clipShape(
-                RoundedRectangle(cornerRadius: 20)
-            )
-            .shadow(
-                color: .black.opacity(0.15),
-                radius: 8,
-                x: 0,
-                y: 3
-            )
+            
+            if(today > trip.startDate &&
+               today <= trip.endDate) {
+                Text("Current trip")
+                    .font(.headline)
+            }
+        }
+        .foregroundStyle(.black)
+        .bold()
+        .foregroundStyle(.primary)
+        .padding()
+        .frame(width: width, height: height, alignment: .bottomLeading)
+        .background(Image("Image"))
+        .clipShape(
+            RoundedRectangle(cornerRadius: 20)
+        )
+        .shadow(
+            color: .black.opacity(0.15),
+            radius: 8,
+            x: 0,
+            y: 3
+        )
     }
     
     private func calculateDaysLeft() -> String {

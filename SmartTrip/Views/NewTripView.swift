@@ -17,24 +17,24 @@ struct NewTripView: View {
     @State var endDate = Date()
     var body: some View {
         NavigationStack {
-
-                Form{
-                    TextField("Name", text: $tripName)
-                    TextField("Destination", text: $destination)
-                    DatePicker("Start Date", selection: $startDate, in: Date()..., displayedComponents: [.date])
-                    DatePicker("End Date", selection: $endDate, in: startDate..., displayedComponents: [.date])
-                    Button("Create") {
-                        let newTrip = Trip(name: tripName, destination: destination, startDate: startDate, endDate: endDate, places: [])
-                        context.insert(newTrip)
-                        dismiss()
-                    }
-                    .disabled(tripName.isEmpty || destination.isEmpty)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.vertical)
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.roundedRectangle(radius: 10))
-                    .navigationTitle("New Trip")
+            
+            Form{
+                TextField("Name", text: $tripName)
+                TextField("Destination", text: $destination)
+                DatePicker("Start Date", selection: $startDate, /*in: Date()...,*/ displayedComponents: [.date])
+                DatePicker("End Date", selection: $endDate,/* in: startDate...,*/ displayedComponents: [.date])
+                Button("Create") {
+                    let newTrip = Trip(name: tripName, destination: destination, startDate: startDate, endDate: endDate, places: [])
+                    context.insert(newTrip)
+                    dismiss()
                 }
+                .disabled(tripName.isEmpty || destination.isEmpty)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.vertical)
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 10))
+                .navigationTitle("New Trip")
+            }
             
         }
     }

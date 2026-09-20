@@ -19,7 +19,7 @@ struct HomeView: View {
             Tab("Home", systemImage: "airplane.up.right", value: .home) {
                 MyTripsView()
             }
-
+            
             Tab("Explore", systemImage: "safari", value: .explore) {
                 Text("Explore")
                     .font(.title)
