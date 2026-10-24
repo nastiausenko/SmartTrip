@@ -38,7 +38,7 @@ struct TripCard: View {
                     .font(.headline)
             }
         }
-        .foregroundStyle(.black)
+        .foregroundStyle(.white)
         .bold()
         .foregroundStyle(.primary)
         .padding()

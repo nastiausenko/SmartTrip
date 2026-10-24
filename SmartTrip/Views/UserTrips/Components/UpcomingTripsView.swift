@@ -29,7 +29,7 @@ struct UpcomingTripsView : View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Upcoming")
+            Text("Upcoming trips")
                 .font(.title2)
                 .padding(.horizontal)
             

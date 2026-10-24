@@ -16,7 +16,7 @@ struct MyTripsView: View {
             GeometryReader { geometry in
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .center) {
-                        Text("My Trips")
+                        Text("Your advantures")
                             .font(.title)
                             .bold()
                             .padding(.horizontal)

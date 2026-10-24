@@ -39,12 +39,6 @@ struct PastTripsView: View {
                         } label: {
                             TripCard(trip: trip, width: width/2, height: width/2)
                         }
-                        .scrollTransition(.interactive, axis: .horizontal) {
-                            view, phase in view
-                                .opacity(phase.isIdentity ? 1 : 0.8)
-                                .scaleEffect(phase.isIdentity ? 1 : 0.95)
-                        }
-                        .id(trip.id)
                     }
                 }
                 .scrollTargetLayout()
