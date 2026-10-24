@@ -104,7 +104,7 @@ struct TripHeroView: View {
                 Text(trip.name)
                     .font(.system(size: 25, weight: .bold))
 
-                Text(trip.destination)
+                Text(trip.tripDescription ?? "")
                     .font(.system(size: 15))
 
                 Text("\(trip.startDate.formatted(.dateTime.day().month(.abbreviated))) – \(trip.endDate.formatted(.dateTime.day().month(.abbreviated).year()))")
@@ -113,7 +113,7 @@ struct TripHeroView: View {
             .foregroundStyle(.white)
 
             HStack(spacing: 6) {
-                ForEach(trip.places.prefix(3)) { place in
+                ForEach(trip.destinations.prefix(3)) { place in
                     Image(systemName: "mappin.and.ellipse")
                         .font(.system(size: 19))
                         .foregroundStyle(.white)
@@ -128,7 +128,7 @@ struct TripHeroView: View {
                     Text(trip.name)
                 } label: {
                     HStack(spacing: 12) {
-                        Text("\(trip.places.count) places")
+                        Text("\(trip.destinations.count) places")
                         Image(systemName: "chevron.right")
                             .font(.system(size: 11, weight: .semibold))
                     }
@@ -147,7 +147,7 @@ struct TripHeroView: View {
 
     private var coverPhoto: some View {
         GeometryReader { geometry in
-            Image("Image")
+            Image(trip?.coverAssetName ?? "Image")
                 .resizable()
                 .scaledToFill()
                 .frame(width: geometry.size.width, height: geometry.size.height)

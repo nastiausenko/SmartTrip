@@ -66,5 +66,12 @@ struct HomeView: View {
 }
 
 #Preview {
-    HomeView().modelContainer(for: Trip.self, inMemory: true)
+    HomeView().modelContainer(for: Trip.self, inMemory: true).onAppear {
+        if let url = FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        ).first {
+            print("Database directory: \(url.path)")
+        }
+    }
 }

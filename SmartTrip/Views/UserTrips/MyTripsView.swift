@@ -74,7 +74,7 @@ struct MyTripsView: View {
                 .padding(.trailing, 20)
                 .padding(.bottom, 12)
             }
-            .sheet(isPresented: $createTrip) {
+            .fullScreenCover(isPresented: $createTrip) {
                 NewTripView()
             }
             .alert("Notifications", isPresented: $showNotifications) {
@@ -176,9 +176,9 @@ private func previewTrip(_ name: String, destination: String, start: Int, end: I
     let today = Calendar.current.startOfDay(for: Date())
     return Trip(
         name: name,
-        destination: destination,
+        tripDescription: "",
         startDate: Calendar.current.date(byAdding: .day, value: start, to: today)!,
         endDate: Calendar.current.date(byAdding: .day, value: end, to: today)!,
-        places: []
+        travelersCount: 1
     )
 }

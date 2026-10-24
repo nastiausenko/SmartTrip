@@ -17,7 +17,7 @@ struct TripCard: View {
                     .foregroundStyle(TripStyle.ink)
                     .lineLimit(1)
 
-                Text(trip.destination)
+                Text(trip.tripDescription ?? "")
                     .font(.system(size: 13))
 
                 Text("\(trip.startDate.formatted(.dateTime.day().month(.abbreviated))) – \(trip.endDate.formatted(.dateTime.day().month(.abbreviated).year()))")
