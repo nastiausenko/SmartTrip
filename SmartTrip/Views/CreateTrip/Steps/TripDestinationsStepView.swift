@@ -1,13 +1,13 @@
 //
-//  ResultView.swift
+//  TripDestinationsStepView.swift
 //  SmartTrip
 //
 //  Created by Анастасія on 24.10.2026.
 //
 import SwiftUI
 
-struct ResultView: View {
+struct TripDestinationsStepView: View {
     var body: some View {
-        Text("Result")
+        
     }
 }

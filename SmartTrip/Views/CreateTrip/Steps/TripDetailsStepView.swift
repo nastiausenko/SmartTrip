@@ -7,7 +7,7 @@
 import SwiftUI
 import PhotosUI
 
-struct MainCreateView: View {
+struct TripDetailsStepView: View {
     @Binding var tripName: String
     @Binding var tripDescription: String
     @Binding var startDate: Date

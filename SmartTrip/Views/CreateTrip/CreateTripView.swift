@@ -43,7 +43,7 @@ struct NewTripView: View {
                         }
 
                         if currentStep == 1 {
-                            MainCreateView(
+                            TripDetailsStepView(
                                 tripName: $tripName,
                                 tripDescription: $tripDescription,
                                 startDate: $startDate,
@@ -55,7 +55,7 @@ struct NewTripView: View {
                         } else if currentStep == 2{
                             AddDestinationView()
                         } else {
-                            ResultView()
+                            TripReviewStepView()
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
