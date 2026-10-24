@@ -12,24 +12,56 @@ enum Tabs {
 }
 
 struct HomeView: View {
-    @State var selectedTab: Tabs = .home
+    @State private var selectedTab: Tabs = .home
     
     var body: some View {
-        TabView(selection: $selectedTab) {
-            Tab("Home", systemImage: "airplane.up.right", value: .home) {
-                MyTripsView()
+        VStack(spacing: 0) {
+            ZStack {
+                if selectedTab == .home {
+                    MyTripsView {
+                        selectedTab = .profile
+                    }
+                } else if selectedTab == .explore {
+                    ContentUnavailableView("Explore", systemImage: "safari")
+                } else {
+                    ContentUnavailableView("Profile", systemImage: "person.crop.circle")
+                }
             }
-            
-            Tab("Explore", systemImage: "safari", value: .explore) {
-                Text("Explore")
-                    .font(.title)
+
+            HStack(spacing: 0) {
+                tabButton("Trips", icon: "airplane.up.right", tab: .home)
+                tabButton("Explore", icon: "safari", tab: .explore)
+                tabButton("Profile", icon: "person", tab: .profile)
             }
-            
-            Tab("Profile", systemImage: "person", value: .profile) {
-                Text("Profile")
-                    .font(.title)
+            .padding(.top, 14)
+            .padding(.bottom, 8)
+            .background(TripStyle.background)
+            .overlay(alignment: .top) {
+                TripStyle.secondary.opacity(0.12)
+                    .frame(height: 1)
             }
         }
+        .background(TripStyle.background.ignoresSafeArea())
+        .tint(TripStyle.blue)
+        .preferredColorScheme(.light)
+    }
+
+    private func tabButton(_ title: String, icon: String, tab: Tabs) -> some View {
+        Button {
+            selectedTab = tab
+        } label: {
+            VStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 23))
+                Text(title)
+                    .font(.system(size: 11, weight: .medium))
+            }
+            .foregroundStyle(selectedTab == tab ? TripStyle.blue : TripStyle.secondary)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
     }
 }
 

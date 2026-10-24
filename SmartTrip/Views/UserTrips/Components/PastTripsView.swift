@@ -1,56 +1,15 @@
-//
-//  PastTripsView.swift
-//  SmartTrip
-//
-//  Created by Анастасія on 20.09.2026.
-//
 import SwiftUI
-import SwiftData
 
 struct PastTripsView: View {
-    @Query private var pastTrips: [Trip]
-    
-    let width: CGFloat
-    let height: CGFloat
-    
-    init(width: CGFloat, height: CGFloat) {
-        self.width = width
-        self.height = height
-        
-        let today = Calendar.current.startOfDay(for: Date())
-        
-        _pastTrips = Query(filter: #Predicate<Trip> {
-            $0.endDate < today
-        }, sort: \.startDate
+    let trips: [Trip]
+
+    var body: some View {
+        TripSectionView(
+            title: "Past trips",
+            trips: trips,
+            emptyIcon: "photo",
+            emptyTitle: "No past trips yet",
+            emptyMessage: "Your travel memories will appear here."
         )
     }
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Past trips")
-                .font(.title2)
-                .padding(.horizontal)
-            
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 16) {
-                    ForEach(pastTrips) { trip in
-                        NavigationLink {
-                            Text(trip.name)
-                        } label: {
-                            TripCard(trip: trip, width: width/2, height: width/2)
-                        }
-                    }
-                }
-                .scrollTargetLayout()
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-            }
-            .scrollTargetBehavior(.viewAligned)
-        }
-    }
 }
-
-#Preview {
-    HomeView().modelContainer(for: Trip.self, inMemory: true)
-}
-
