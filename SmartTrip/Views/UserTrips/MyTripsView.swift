@@ -75,7 +75,7 @@ struct MyTripsView: View {
                 .padding(.bottom, 12)
             }
             .fullScreenCover(isPresented: $createTrip) {
-                NewTripView()
+                CreateTripView()
             }
             .alert("Notifications", isPresented: $showNotifications) {
                 Button("OK", role: .cancel) { }

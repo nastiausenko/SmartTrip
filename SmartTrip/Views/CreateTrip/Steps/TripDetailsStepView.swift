@@ -235,5 +235,6 @@ struct TripDetailsStepView: View {
 }
 
 #Preview {
-    NewTripView()
+    CreateTripView()
+        .modelContainer(for: Trip.self, inMemory: true)
 }

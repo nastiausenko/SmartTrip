@@ -8,7 +8,7 @@
 import SwiftUI
 import SwiftData
 
-struct NewTripView: View {
+struct CreateTripView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
@@ -20,6 +20,8 @@ struct NewTripView: View {
     @State private var coverPhotoData: Data?
     @State private var selectedCoverPhoto: String?
     @State private var travelers = 2
+    @State private var budgetAmount: Double?
+    private let budgetCurrencyCode = Locale.current.currency?.identifier ?? "USD"
     @State private var addDestination = false
     @State private var showSaveError = false
     @State private var saveErrorMessage = ""
@@ -52,8 +54,12 @@ struct NewTripView: View {
                                 selectedCoverPhoto: $selectedCoverPhoto,
                                 travelers: $travelers
                             )
-                        } else if currentStep == 2{
-                            AddDestinationView()
+                        } else if currentStep == 2 {
+                            TripDestinationsStepView(
+                                budgetAmount: $budgetAmount,
+                                currencyCode: budgetCurrencyCode,
+                                onAddDestination: { addDestination = true }
+                            )
                         } else {
                             TripReviewStepView()
                         }
@@ -131,30 +137,6 @@ struct NewTripView: View {
         .background(TripStyle.background)
     }
 
-    private var destinations: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Destinations")
-                    .font(.title3)
-                    .bold()
-
-                Spacer()
-
-                Button("Add", systemImage: "plus") {
-                    addDestination = true
-                }
-                .buttonStyle(.borderedProminent)
-            }
-
-            ContentUnavailableView(
-                "No destinations",
-                systemImage: "map",
-                description: Text("Add your first destination to start planning your trip.")
-            )
-            .frame(maxWidth: .infinity)
-        }
-    }
-
     private func createTrip() {
         let newTrip = Trip(
             name: tripName.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -163,7 +145,9 @@ struct NewTripView: View {
             endDate: endDate,
             travelersCount: travelers,
             coverAssetName: selectedCoverPhoto,
-            coverPhotoData: coverPhotoData
+            coverPhotoData: coverPhotoData,
+            budgetAmount: budgetAmount,
+            budgetCurrencyCode: budgetAmount == nil ? nil : budgetCurrencyCode
         )
 
         context.insert(newTrip)
@@ -179,6 +163,6 @@ struct NewTripView: View {
 }
 
 #Preview {
-    NewTripView()
+    CreateTripView()
         .modelContainer(for: Trip.self, inMemory: true)
 }

@@ -17,8 +17,23 @@ class Trip {
     var travelersCount: Int
     var coverAssetName: String?
     @Attribute(.externalStorage) var coverPhotoData: Data?
+    var budgetAmount: Double?
+    var budgetCurrencyCode: String?
+    var notes: [Note]
     
-    init(name: String, tripDescription: String?, destinations: [Destination] = [], startDate: Date, endDate: Date, travelersCount: Int, coverAssetName: String? = nil, coverPhotoData: Data? = nil) {
+    init(
+        name: String,
+        tripDescription: String?,
+        destinations: [Destination] = [],
+        startDate: Date,
+        endDate: Date,
+        travelersCount: Int,
+        coverAssetName: String? = nil,
+        coverPhotoData: Data? = nil,
+        budgetAmount: Double? = nil,
+        budgetCurrencyCode: String? = nil,
+        notes: [Note] = []
+    ) {
         self.name = name
         self.tripDescription = tripDescription
         self.startDate = startDate
@@ -27,5 +42,8 @@ class Trip {
         self.travelersCount = travelersCount
         self.coverAssetName = coverAssetName
         self.coverPhotoData = coverPhotoData
+        self.budgetAmount = budgetAmount
+        self.budgetCurrencyCode = budgetCurrencyCode
+        self.notes = notes
     }
 }
