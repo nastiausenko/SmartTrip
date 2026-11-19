@@ -12,6 +12,7 @@ struct MyTripsView: View {
     @Query(sort: \Trip.startDate) private var trips: [Trip]
     @State private var createTrip = false
     @State private var showNotifications = false
+    @State private var currentTripID: Trip.ID?
 
     var onOpenProfile: () -> Void = {}
 
@@ -19,8 +20,8 @@ struct MyTripsView: View {
         Calendar.current.startOfDay(for: Date())
     }
 
-    private var currentTrip: Trip? {
-        trips.first {
+    private var currentTrips: [Trip] {
+        trips.filter {
             Calendar.current.startOfDay(for: $0.startDate) <= today && $0.endDate >= today
         }
     }
@@ -39,15 +40,13 @@ struct MyTripsView: View {
                 VStack(alignment: .leading, spacing: 26) {
                     header
 
-                    TripHeroView(
-                        trip: currentTrip ?? upcomingTrips.first,
-                        hasPastTrips: !pastTrips.isEmpty,
-                        onCreateTrip: { createTrip = true }
-                    )
+                    if !currentTrips.isEmpty || upcomingTrips.isEmpty {
+                        tripCarousel
+                    }
 
                     UpcomingTripsView(
                         trips: upcomingTrips,
-                        hasCurrentTrip: currentTrip != nil
+                        hasCurrentTrip: !currentTrips.isEmpty
                     )
 
                     PastTripsView(trips: pastTrips)
@@ -84,6 +83,54 @@ struct MyTripsView: View {
             }
         }
         .tint(TripStyle.blue)
+    }
+
+    private var tripCarousel: some View {
+        VStack(spacing: 12) {
+            if currentTrips.isEmpty {
+                TripHeroView(
+                    trip: nil,
+                    hasPastTrips: !pastTrips.isEmpty,
+                    onCreateTrip: { createTrip = true }
+                )
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 16) {
+                        ForEach(currentTrips) { trip in
+                            TripHeroView(
+                                trip: trip,
+                                hasPastTrips: !pastTrips.isEmpty,
+                                onCreateTrip: { createTrip = true }
+                            )
+                            .containerRelativeFrame(.horizontal)
+                            .id(trip.id)
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .frame(height: 330)
+                .scrollTargetBehavior(.viewAligned)
+                .scrollPosition(id: $currentTripID)
+
+                if currentTrips.count > 1 {
+                    HStack(spacing: 6) {
+                        ForEach(currentTrips) { trip in
+                            Circle()
+                                .fill(
+                                    (currentTripID ?? currentTrips.first?.id) == trip.id
+                                        ? TripStyle.blue
+                                        : TripStyle.secondary.opacity(0.25)
+                                )
+                                .frame(width: 7, height: 7)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Trip pages")
+                    .accessibilityValue("\((currentTrips.firstIndex { $0.id == currentTripID } ?? 0) + 1) of \(currentTrips.count)")
+                }
+            }
+        }
     }
 
     private var header: some View {
@@ -156,6 +203,15 @@ struct MyTripsView: View {
     HomeView()
         .modelContainer(tripPreviewContainer([
             previewTrip("Santorini", destination: "Greece", start: -1, end: 4)
+        ]))
+}
+
+#Preview("Several current trips") {
+    HomeView()
+        .modelContainer(tripPreviewContainer([
+            previewTrip("Amalfi Coast", destination: "Italy", start: -2, end: 4),
+            previewTrip("Santorini", destination: "Greece", start: -1, end: 6),
+            previewTrip("Rome", destination: "Italy", start: 0, end: 3)
         ]))
 }
 

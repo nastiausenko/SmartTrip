@@ -18,6 +18,7 @@ struct TripHeroView: View {
         .frame(height: 330)
         .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 20))
+        .contentShape(RoundedRectangle(cornerRadius: 20))
     }
 
     private var firstTrip: some View {
@@ -160,6 +161,7 @@ struct TripHeroView: View {
                     )
                 }
         }
+        .allowsHitTesting(false)
     }
 
     private func createButton(_ title: String, filled: Bool) -> some View {
