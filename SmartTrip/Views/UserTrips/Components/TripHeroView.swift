@@ -4,6 +4,7 @@ struct TripHeroView: View {
     let trip: Trip?
     let hasPastTrips: Bool
     let onCreateTrip: () -> Void
+    let onDeleteTrip: () -> Void
 
     var body: some View {
         Group {
@@ -88,7 +89,8 @@ struct TripHeroView: View {
                     NavigationLink("View trip") {
                         Text(trip.name)
                     }
-                    Button("Plan a new trip", systemImage: "plus", action: onCreateTrip)
+                    Button("Delete", systemImage: "trash", role: .destructive, action: onDeleteTrip)
+                        .tint(.red)
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 16, weight: .bold))

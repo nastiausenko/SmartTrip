@@ -10,7 +10,7 @@ import SwiftData
 @Model
 class Destination {
     var name: String
-    var places: [Place]
+    @Relationship(deleteRule: .cascade) var places: [Place]
     var country: String?
     var arrivalDate: Date?
     var departureDate: Date?

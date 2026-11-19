@@ -9,8 +9,13 @@ import SwiftUI
 import SwiftData
 
 struct MyTripsView: View {
+    @Environment(\.modelContext) private var context
     @Query(sort: \Trip.startDate) private var trips: [Trip]
     @State private var createTrip = false
+    @State private var showDeleteConfirmation = false
+    @State private var tripToDelete: Trip?
+    @State private var showDeleteError = false
+    @State private var deleteErrorMessage = ""
     @State private var showNotifications = false
     @State private var currentTripID: Trip.ID?
 
@@ -76,6 +81,21 @@ struct MyTripsView: View {
             .fullScreenCover(isPresented: $createTrip) {
                 CreateTripView()
             }
+            .alert("Are you sure?", isPresented: $showDeleteConfirmation, presenting: tripToDelete) { trip in
+                Button("Delete", role: .destructive) {
+                    removeTrip(trip)
+                }
+                Button("Cancel", role: .cancel) {
+                    tripToDelete = nil
+                }
+            } message: { trip in
+                Text("Delete \"\(trip.name)\"? This action cannot be undone.")
+            }
+            .alert("Couldn't delete trip", isPresented: $showDeleteError) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(deleteErrorMessage)
+            }
             .alert("Notifications", isPresented: $showNotifications) {
                 Button("OK", role: .cancel) { }
             } message: {
@@ -91,7 +111,8 @@ struct MyTripsView: View {
                 TripHeroView(
                     trip: nil,
                     hasPastTrips: !pastTrips.isEmpty,
-                    onCreateTrip: { createTrip = true }
+                    onCreateTrip: { createTrip = true },
+                    onDeleteTrip: { }
                 )
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -100,7 +121,11 @@ struct MyTripsView: View {
                             TripHeroView(
                                 trip: trip,
                                 hasPastTrips: !pastTrips.isEmpty,
-                                onCreateTrip: { createTrip = true }
+                                onCreateTrip: { createTrip = true },
+                                onDeleteTrip: {
+                                    tripToDelete = trip
+                                    showDeleteConfirmation = true
+                                }
                             )
                             .containerRelativeFrame(.horizontal)
                             .id(trip.id)
@@ -130,6 +155,25 @@ struct MyTripsView: View {
                     .accessibilityValue("\((currentTrips.firstIndex { $0.id == currentTripID } ?? 0) + 1) of \(currentTrips.count)")
                 }
             }
+        }
+    }
+
+    private func removeTrip(_ trip: Trip) {
+        let deletedTripID = trip.id
+        let nextTripID = currentTrips.first { $0.id != deletedTripID }?.id
+
+        context.delete(trip)
+        do {
+            try context.save()
+            if currentTripID == deletedTripID || currentTripID == nil {
+                currentTripID = nextTripID
+            }
+            tripToDelete = nil
+        } catch {
+            context.rollback()
+            tripToDelete = nil
+            deleteErrorMessage = error.localizedDescription
+            showDeleteError = true
         }
     }
 

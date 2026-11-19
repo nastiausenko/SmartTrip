@@ -13,13 +13,13 @@ class Trip {
     var tripDescription: String?
     var startDate: Date
     var endDate: Date
-    var destinations: [Destination]
+    @Relationship(deleteRule: .cascade) var destinations: [Destination]
     var travelersCount: Int
     var coverAssetName: String?
     @Attribute(.externalStorage) var coverPhotoData: Data?
     var budgetAmount: Double?
     var budgetCurrencyCode: String?
-    var notes: [Note]
+    @Relationship(deleteRule: .cascade) var notes: [Note]
     
     init(
         name: String,
