@@ -6,6 +6,7 @@
 //
 import SwiftUI
 import PhotosUI
+import SwiftData
 
 struct TripDetailsStepView: View {
     @Binding var tripName: String

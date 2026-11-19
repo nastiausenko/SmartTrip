@@ -23,6 +23,7 @@ struct CreateTripView: View {
     @State private var budgetAmount: Double?
     private let budgetCurrencyCode = Locale.current.currency?.identifier ?? "USD"
     @State private var addDestination = false
+    @State private var destinations: [Destination] = []
     @State private var showSaveError = false
     @State private var saveErrorMessage = ""
     private let totalSteps = 3
@@ -56,8 +57,7 @@ struct CreateTripView: View {
                             )
                         } else if currentStep == 2 {
                             TripDestinationsStepView(
-                                budgetAmount: $budgetAmount,
-                                currencyCode: budgetCurrencyCode,
+                                destinations: destinations,
                                 onAddDestination: { addDestination = true }
                             )
                         } else {
@@ -78,7 +78,9 @@ struct CreateTripView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $addDestination) {
-                AddDestinationView()
+                AddDestinationView { destination in
+                    destinations.append(destination)
+                }
             }
             .alert("Couldn't save trip", isPresented: $showSaveError) {
                 Button("OK", role: .cancel) { }
@@ -141,6 +143,7 @@ struct CreateTripView: View {
         let newTrip = Trip(
             name: tripName.trimmingCharacters(in: .whitespacesAndNewlines),
             tripDescription: tripDescription.isEmpty ? nil : tripDescription,
+            destinations: destinations,
             startDate: startDate,
             endDate: endDate,
             travelersCount: travelers,

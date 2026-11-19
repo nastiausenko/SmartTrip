@@ -11,9 +11,24 @@ import SwiftData
 class Destination {
     var name: String
     var places: [Place]
+    var country: String?
+    var arrivalDate: Date?
+    var departureDate: Date?
+    var coverAssetName: String?
     
-    init(name: String, places: [Place] = []) {
+    init(
+        name: String,
+        places: [Place] = [],
+        country: String? = nil,
+        arrivalDate: Date? = nil,
+        departureDate: Date? = nil,
+        coverAssetName: String? = nil
+    ) {
         self.name = name
         self.places = places
+        self.country = country
+        self.arrivalDate = arrivalDate
+        self.departureDate = departureDate
+        self.coverAssetName = coverAssetName
     }
 }

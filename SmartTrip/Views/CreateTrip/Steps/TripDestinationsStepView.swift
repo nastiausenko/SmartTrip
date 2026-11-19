@@ -7,179 +7,174 @@
 import SwiftUI
 
 struct TripDestinationsStepView: View {
-    @Binding var budgetAmount: Double?
-    let currencyCode: String
+    let destinations: [Destination]
     let onAddDestination: () -> Void
 
-    @State private var showBudget = false
-    @State private var budgetDraft: Double?
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 32) {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Destinations")
-                    .font(.system(size: 18, weight: .semibold))
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Destinations")
+                .font(.system(size: 20, weight: .bold))
 
-                VStack(spacing: 16) {
-                    destinationIllustration
-
-                    VStack(spacing: 8) {
-                        Text("Add destinations")
-                            .font(.system(size: 19, weight: .semibold))
-
-                        Text("You can always edit them later.")
-                            .font(.system(size: 15))
-                            .foregroundStyle(TripStyle.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-
-                    Button(action: onAddDestination) {
-                        HStack(spacing: 12) {
-                            Image(systemName: "plus")
-                                .font(.system(size: 22, weight: .light))
-                            Text("Add destination")
-                                .font(.system(size: 16, weight: .medium))
-                        }
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                        .background(TripStyle.blue, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 6)
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity)
-                .background(TripStyle.panel.opacity(0.65), in: RoundedRectangle(cornerRadius: 18))
-            }
-
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 4) {
-                    Text("Additional details")
-                        .fontWeight(.semibold)
-                    Text("(optional)")
-                        .foregroundStyle(TripStyle.secondary)
-                }
-                .font(.system(size: 17))
-
+            if destinations.isEmpty {
+                emptyDestinations
+            } else {
                 VStack(spacing: 12) {
-                    Button {
-                        budgetDraft = budgetAmount
-                        showBudget = true
-                    } label: {
-                        detailRow(
-                            icon: "wallet.bifold",
-                            title: "Budget",
-                            value: budgetAmount?.formatted(.currency(code: currencyCode)) ?? "Not set"
-                        )
+                    ForEach(destinations.indices, id: \.self) { index in
+                        DestinationCard(destination: destinations[index], number: index + 1)
                     }
-                    .buttonStyle(.plain)
-
-                    detailRow(
-                        icon: "sparkles",
-                        title: "Travel style",
-                        subtitle: "e.g. Relax, Adventure"
-                    )
-
-                    detailRow(
-                        icon: "note.text",
-                        title: "Notes",
-                        subtitle: "Anything to keep in mind?"
-                    )
                 }
+
+                Button(action: onAddDestination) {
+                    addLabel("Add destination")
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 54)
+                        .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 18))
+                }
+                .buttonStyle(.plain)
+
+                HStack(spacing: 16) {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 25, weight: .light))
+                        .foregroundStyle(TripStyle.blue)
+
+                    Rectangle()
+                        .fill(TripStyle.blue.opacity(0.12))
+                        .frame(width: 1, height: 34)
+
+                    Text("You can change dates, reorder stops and add more details later.")
+                        .font(.system(size: 14))
+                        .foregroundStyle(TripStyle.secondary)
+                        .lineSpacing(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(18)
+                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 18))
+                .padding(.top, 6)
             }
         }
         .padding(.top, 20)
         .foregroundStyle(TripStyle.ink)
         .tint(TripStyle.blue)
-        .alert("Budget (\(currencyCode))", isPresented: $showBudget) {
-            TextField("Amount", value: $budgetDraft, format: .number)
-                .keyboardType(.decimalPad)
+    }
 
-            Button("Cancel", role: .cancel) { }
-            Button("Save") {
-                budgetAmount = budgetDraft
+    private var emptyDestinations: some View {
+        VStack(spacing: 12) {
+            destinationIllustration
+
+            Text("Add destinations")
+                .font(.system(size: 22, weight: .bold))
+
+            Text("Plan your route, one stop at a time.")
+                .font(.system(size: 15))
+                .foregroundStyle(TripStyle.secondary)
+                .multilineTextAlignment(.center)
+
+            Button(action: onAddDestination) {
+                addLabel("Add your first stop")
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .disabled(budgetDraft.map { $0 < 0 || !$0.isFinite } ?? false)
-        } message: {
-            Text("Set a total budget for your trip. Leave the amount empty to remove it.")
+            .buttonStyle(.plain)
+            .padding(.top, 8)
         }
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 22))
+    }
+
+    private func addLabel(_ title: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "plus")
+                .font(.system(size: 23, weight: .light))
+            Text(title)
+                .font(.system(size: 16, weight: .semibold))
+        }
+        .foregroundStyle(TripStyle.blue)
     }
 
     private var destinationIllustration: some View {
         ZStack {
+            Image(systemName: "cloud.fill")
+                .font(.system(size: 30))
+                .foregroundStyle(TripStyle.blue.opacity(0.12))
+                .offset(x: -92, y: -8)
+
+            Image(systemName: "cloud.fill")
+                .font(.system(size: 30))
+                .foregroundStyle(TripStyle.blue.opacity(0.12))
+                .offset(x: -52, y: -54)
+
+            Image(systemName: "cloud.fill")
+                .font(.system(size: 27))
+                .foregroundStyle(TripStyle.blue.opacity(0.12))
+                .offset(x: 98, y: 38)
+
             Image(systemName: "map.fill")
-                .font(.system(size: 105, weight: .ultraLight))
+                .font(.system(size: 124, weight: .ultraLight))
                 .foregroundStyle(TripStyle.blue.opacity(0.15))
                 .rotationEffect(.degrees(-8))
+                .offset(y: 14)
+
+            Path { path in
+                path.move(to: CGPoint(x: 82, y: 114))
+                path.addCurve(
+                    to: CGPoint(x: 228, y: 46),
+                    control1: CGPoint(x: 126, y: 65),
+                    control2: CGPoint(x: 155, y: 145)
+                )
+            }
+            .stroke(TripStyle.blue.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [4, 5]))
+            .frame(width: 260, height: 150)
 
             Image(systemName: "mappin.circle.fill")
                 .font(.system(size: 30))
-                .foregroundStyle(.white, TripStyle.blue.opacity(0.85))
-                .offset(x: -42, y: 20)
+                .foregroundStyle(.white, TripStyle.blue)
+                .offset(x: -44, y: 36)
 
             Image(systemName: "mappin.circle.fill")
                 .font(.system(size: 30))
-                .foregroundStyle(.white, TripStyle.blue.opacity(0.85))
-                .offset(x: 44, y: -12)
+                .foregroundStyle(.white, TripStyle.blue)
+                .offset(x: 18, y: 8)
 
             Image(systemName: "airplane")
-                .font(.system(size: 27))
+                .font(.system(size: 37))
                 .foregroundStyle(TripStyle.blue.opacity(0.55))
                 .rotationEffect(.degrees(-25))
-                .offset(x: 100, y: -45)
+                .offset(x: 96, y: -36)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 140)
+        .frame(height: 150)
         .accessibilityHidden(true)
-    }
-
-    private func detailRow(
-        icon: String,
-        title: String,
-        subtitle: String? = nil,
-        value: String? = nil
-    ) -> some View {
-        HStack(spacing: 16) {
-            Image(systemName: icon)
-                .font(.system(size: 23))
-                .foregroundStyle(TripStyle.blue)
-                .frame(width: 26)
-
-            VStack(alignment: .leading, spacing: 5) {
-                Text(title)
-                    .font(.system(size: 16))
-
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 14))
-                        .foregroundStyle(TripStyle.secondary)
-                }
-            }
-
-            Spacer(minLength: 8)
-
-            if let value {
-                Text(value)
-                    .font(.system(size: 15))
-                    .foregroundStyle(TripStyle.secondary)
-            }
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .semibold))
-        }
-        .frame(minHeight: 42)
-        .padding(16)
-        .background(.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 16))
-        .contentShape(RoundedRectangle(cornerRadius: 16))
     }
 }
 
-#Preview {
+#Preview("No destinations") {
+    ScrollView {
+        TripDestinationsStepView(destinations: [], onAddDestination: { })
+            .padding(24)
+    }
+    .background(TripStyle.background)
+}
+
+#Preview("Added destinations") {
     ScrollView {
         TripDestinationsStepView(
-            budgetAmount: .constant(nil),
-            currencyCode: "USD",
+            destinations: [
+                Destination(
+                    name: "Rome",
+                    country: "Italy",
+                    arrivalDate: Calendar.current.date(from: DateComponents(year: 2027, month: 6, day: 10)),
+                    departureDate: Calendar.current.date(from: DateComponents(year: 2027, month: 6, day: 14)),
+                    coverAssetName: "Image 2"
+                ),
+                Destination(
+                    name: "Santorini",
+                    country: "Greece",
+                    arrivalDate: Calendar.current.date(from: DateComponents(year: 2027, month: 6, day: 14)),
+                    departureDate: Calendar.current.date(from: DateComponents(year: 2027, month: 6, day: 17)),
+                    coverAssetName: "Image 1"
+                )
+            ],
             onAddDestination: { }
         )
         .padding(24)
