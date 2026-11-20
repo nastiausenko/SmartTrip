@@ -13,6 +13,7 @@ enum Tabs {
 
 struct HomeView: View {
     @State private var selectedTab: Tabs = .home
+    @State private var hideTabBar = false
     
     var body: some View {
         VStack(spacing: 0) {
@@ -28,22 +29,25 @@ struct HomeView: View {
                 }
             }
 
-            HStack(spacing: 0) {
-                tabButton("Trips", icon: "airplane.up.right", tab: .home)
-                tabButton("Explore", icon: "safari", tab: .explore)
-                tabButton("Profile", icon: "person", tab: .profile)
-            }
-            .padding(.top, 14)
-            .padding(.bottom, 8)
-            .background(TripStyle.background)
-            .overlay(alignment: .top) {
-                TripStyle.secondary.opacity(0.12)
-                    .frame(height: 1)
+            if !hideTabBar {
+                HStack(spacing: 0) {
+                    tabButton("Trips", icon: "airplane.up.right", tab: .home)
+                    tabButton("Explore", icon: "safari", tab: .explore)
+                    tabButton("Profile", icon: "person", tab: .profile)
+                }
+                .padding(.top, 14)
+                .padding(.bottom, 8)
+                .background(TripStyle.background)
+                .overlay(alignment: .top) {
+                    TripStyle.secondary.opacity(0.12)
+                        .frame(height: 1)
+                }
             }
         }
         .background(TripStyle.background.ignoresSafeArea())
         .tint(TripStyle.blue)
         .preferredColorScheme(.light)
+        .onPreferenceChange(TripTabBarHiddenKey.self) { hideTabBar = $0 }
     }
 
     private func tabButton(_ title: String, icon: String, tab: Tabs) -> some View {
@@ -62,6 +66,14 @@ struct HomeView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
+    }
+}
+
+struct TripTabBarHiddenKey: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
     }
 }
 
