@@ -1,11 +1,12 @@
 import SwiftUI
+import UIKit
 
 struct TripCard: View {
     let trip: Trip
 
     var body: some View {
         HStack(spacing: 14) {
-            Image("Image")
+            coverImage
                 .resizable()
                 .scaledToFill()
                 .frame(width: 82, height: 82)
@@ -33,5 +34,13 @@ struct TripCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    private var coverImage: Image {
+        if let data = trip.coverPhotoData, let image = UIImage(data: data) {
+            return Image(uiImage: image)
+        }
+
+        return Image(trip.coverAssetName ?? "Image")
     }
 }
