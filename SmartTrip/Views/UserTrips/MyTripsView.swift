@@ -35,6 +35,10 @@ struct MyTripsView: View {
         trips.filter { Calendar.current.startOfDay(for: $0.startDate) > today }
     }
 
+    private var carouselTrips: [Trip] {
+        currentTrips.isEmpty ? upcomingTrips : currentTrips
+    }
+
     private var pastTrips: [Trip] {
         trips.filter { $0.endDate < today }.reversed()
     }
@@ -45,9 +49,7 @@ struct MyTripsView: View {
                 VStack(alignment: .leading, spacing: 26) {
                     header
 
-                    if !currentTrips.isEmpty || upcomingTrips.isEmpty {
-                        tripCarousel
-                    }
+                    tripCarousel
 
                     UpcomingTripsView(
                         trips: upcomingTrips,
@@ -107,7 +109,7 @@ struct MyTripsView: View {
 
     private var tripCarousel: some View {
         VStack(spacing: 12) {
-            if currentTrips.isEmpty {
+            if carouselTrips.isEmpty {
                 TripHeroView(
                     trip: nil,
                     hasPastTrips: !pastTrips.isEmpty,
@@ -117,7 +119,7 @@ struct MyTripsView: View {
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 16) {
-                        ForEach(currentTrips) { trip in
+                        ForEach(carouselTrips) { trip in
                             TripHeroView(
                                 trip: trip,
                                 hasPastTrips: !pastTrips.isEmpty,
@@ -137,12 +139,12 @@ struct MyTripsView: View {
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition(id: $currentTripID)
 
-                if currentTrips.count > 1 {
+                if carouselTrips.count > 1 {
                     HStack(spacing: 6) {
-                        ForEach(currentTrips) { trip in
+                        ForEach(carouselTrips) { trip in
                             Circle()
                                 .fill(
-                                    (currentTripID ?? currentTrips.first?.id) == trip.id
+                                    (currentTripID ?? carouselTrips.first?.id) == trip.id
                                         ? TripStyle.blue
                                         : TripStyle.secondary.opacity(0.25)
                                 )
@@ -152,22 +154,21 @@ struct MyTripsView: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Trip pages")
-                    .accessibilityValue("\((currentTrips.firstIndex { $0.id == currentTripID } ?? 0) + 1) of \(currentTrips.count)")
+                    .accessibilityValue("\((carouselTrips.firstIndex { $0.id == currentTripID } ?? 0) + 1) of \(carouselTrips.count)")
                 }
+            }
+        }
+        .onChange(of: carouselTrips.map(\.id), initial: true) { _, tripIDs in
+            if !tripIDs.contains(where: { $0 == currentTripID }) {
+                currentTripID = tripIDs.first
             }
         }
     }
 
     private func removeTrip(_ trip: Trip) {
-        let deletedTripID = trip.id
-        let nextTripID = currentTrips.first { $0.id != deletedTripID }?.id
-
         context.delete(trip)
         do {
             try context.save()
-            if currentTripID == deletedTripID || currentTripID == nil {
-                currentTripID = nextTripID
-            }
             tripToDelete = nil
         } catch {
             context.rollback()
@@ -230,6 +231,14 @@ struct MyTripsView: View {
     HomeView()
         .modelContainer(tripPreviewContainer([
             previewTrip("Paris", destination: "France", start: 30, end: 35)
+        ]))
+}
+
+#Preview("Several upcoming trips") {
+    HomeView()
+        .modelContainer(tripPreviewContainer([
+            previewTrip("Rome", destination: "Italy", start: 10, end: 14),
+            previewTrip("Santorini", destination: "Greece", start: 30, end: 35)
         ]))
 }
 
