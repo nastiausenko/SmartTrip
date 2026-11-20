@@ -1,15 +1,21 @@
 import SwiftUI
+import SwiftData
 
 struct TripHeroView: View {
     let trip: Trip?
     let hasPastTrips: Bool
     let onCreateTrip: () -> Void
+    let onEditTrip: (Trip) -> Void
     let onDeleteTrip: () -> Void
 
     var body: some View {
         Group {
             if let trip {
-                featuredTrip(trip)
+                if trip.modelContext != nil && !trip.isDeleted {
+                    featuredTrip(trip)
+                } else {
+                    Color.clear
+                }
             } else if hasPastTrips {
                 memories
             } else {
@@ -24,11 +30,7 @@ struct TripHeroView: View {
 
     private var firstTrip: some View {
         VStack(spacing: 0) {
-            Image(systemName: "airplane")
-                .font(.system(size: 80, weight: .light))
-                .rotationEffect(.degrees(-25))
-                .foregroundStyle(TripStyle.blue.opacity(0.65))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Spacer(minLength: 0)
 
             VStack(spacing: 10) {
                 Text("No trips yet")
@@ -46,11 +48,14 @@ struct TripHeroView: View {
             .padding(20)
         }
         .background {
-            LinearGradient(
-                colors: [Color(red: 0.79, green: 0.89, blue: 1), TripStyle.panel],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            GeometryReader { geometry in
+                Image("create_trip")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .clipped()
+            }
+            .allowsHitTesting(false)
         }
     }
 
@@ -70,11 +75,28 @@ struct TripHeroView: View {
         .foregroundStyle(.white)
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { coverPhoto }
+        .background { coverPhoto(named: "Image") }
     }
 
     private func featuredTrip(_ trip: Trip) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        NavigationLink {
+            ViewTripView(trip: trip)
+        } label: {
+            tripContent(trip)
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            tripMenu(trip)
+                .padding(18)
+        }
+    }
+
+    private func tripContent(_ trip: Trip) -> some View {
+        // ForEach can outlive the deleted models while SwiftUI removes the card.
+        let destinationNames = trip.destinations.map(\.name)
+        let coverAssetName = trip.coverAssetName ?? "Image"
+
+        return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(status(for: trip))
                     .font(.system(size: 13, weight: .semibold))
@@ -84,21 +106,6 @@ struct TripHeroView: View {
                     .background(.white, in: Capsule())
 
                 Spacer()
-
-                Menu {
-                    NavigationLink("View trip") {
-                        Text(trip.name)
-                    }
-                    Button("Delete", systemImage: "trash", role: .destructive, action: onDeleteTrip)
-                        .tint(.red)
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(TripStyle.ink)
-                        .frame(width: 30, height: 30)
-                        .background(.white, in: Circle())
-                }
-                .accessibilityLabel("Trip options")
             }
 
             Spacer()
@@ -116,41 +123,57 @@ struct TripHeroView: View {
             .foregroundStyle(.white)
 
             HStack(spacing: 6) {
-                ForEach(trip.destinations.prefix(3)) { place in
+                ForEach(Array(destinationNames.prefix(3).enumerated()), id: \.offset) { destination in
                     Image(systemName: "mappin.and.ellipse")
                         .font(.system(size: 19))
                         .foregroundStyle(.white)
                         .frame(width: 42, height: 42)
                         .background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 10))
-                        .accessibilityLabel(place.name)
+                        .accessibilityLabel(destination.element)
                 }
 
                 Spacer(minLength: 0)
 
-                NavigationLink {
-                    Text(trip.name)
-                } label: {
-                    HStack(spacing: 12) {
-                        Text("\(trip.destinations.count) places")
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                    .font(.system(size: 14))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 11)
-                    .background(.white.opacity(0.2), in: Capsule())
+                HStack(spacing: 12) {
+                    Text("\(destinationNames.count) places")
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
                 }
+                .font(.system(size: 14))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .background(.white.opacity(0.2), in: Capsule())
             }
             .padding(.top, 12)
         }
         .padding(18)
-        .background { coverPhoto }
+        .background { coverPhoto(named: coverAssetName) }
+        .contentShape(RoundedRectangle(cornerRadius: 20))
     }
 
-    private var coverPhoto: some View {
+    private func tripMenu(_ trip: Trip) -> some View {
+        Menu {
+            Button("Edit", systemImage: "square.and.pencil") {
+                onEditTrip(trip)
+            }
+            .tint(TripStyle.ink)
+
+            Button("Delete", systemImage: "trash", role: .destructive, action: onDeleteTrip)
+                .tint(.red)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(TripStyle.ink)
+                .frame(width: 30, height: 30)
+                .background(.white, in: Circle())
+        }
+        .accessibilityLabel("Trip options")
+    }
+
+    private func coverPhoto(named assetName: String) -> some View {
         GeometryReader { geometry in
-            Image(trip?.coverAssetName ?? "Image")
+            Image(assetName)
                 .resizable()
                 .scaledToFill()
                 .frame(width: geometry.size.width, height: geometry.size.height)

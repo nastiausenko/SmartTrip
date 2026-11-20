@@ -12,6 +12,7 @@ struct MyTripsView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Trip.startDate) private var trips: [Trip]
     @State private var createTrip = false
+    @State private var tripToEdit: Trip?
     @State private var showDeleteConfirmation = false
     @State private var tripToDelete: Trip?
     @State private var showDeleteError = false
@@ -25,14 +26,18 @@ struct MyTripsView: View {
         Calendar.current.startOfDay(for: Date())
     }
 
+    private var availableTrips: [Trip] {
+        trips.filter { $0.modelContext != nil && !$0.isDeleted }
+    }
+
     private var currentTrips: [Trip] {
-        trips.filter {
+        availableTrips.filter {
             Calendar.current.startOfDay(for: $0.startDate) <= today && $0.endDate >= today
         }
     }
 
     private var upcomingTrips: [Trip] {
-        trips.filter { Calendar.current.startOfDay(for: $0.startDate) > today }
+        availableTrips.filter { Calendar.current.startOfDay(for: $0.startDate) > today }
     }
 
     private var carouselTrips: [Trip] {
@@ -40,7 +45,7 @@ struct MyTripsView: View {
     }
 
     private var pastTrips: [Trip] {
-        trips.filter { $0.endDate < today }.reversed()
+        availableTrips.filter { $0.endDate < today }.reversed()
     }
 
     var body: some View {
@@ -83,6 +88,9 @@ struct MyTripsView: View {
             .fullScreenCover(isPresented: $createTrip) {
                 CreateTripView()
             }
+            .navigationDestination(item: $tripToEdit) { trip in
+                EditView(trip: trip)
+            }
             .alert("Are you sure?", isPresented: $showDeleteConfirmation, presenting: tripToDelete) { trip in
                 Button("Delete", role: .destructive) {
                     removeTrip(trip)
@@ -114,6 +122,7 @@ struct MyTripsView: View {
                     trip: nil,
                     hasPastTrips: !pastTrips.isEmpty,
                     onCreateTrip: { createTrip = true },
+                    onEditTrip: { _ in },
                     onDeleteTrip: { }
                 )
             } else {
@@ -124,6 +133,9 @@ struct MyTripsView: View {
                                 trip: trip,
                                 hasPastTrips: !pastTrips.isEmpty,
                                 onCreateTrip: { createTrip = true },
+                                onEditTrip: { trip in
+                                    tripToEdit = trip
+                                },
                                 onDeleteTrip: {
                                     tripToDelete = trip
                                     showDeleteConfirmation = true
@@ -166,13 +178,19 @@ struct MyTripsView: View {
     }
 
     private func removeTrip(_ trip: Trip) {
+        tripToDelete = nil
+        if tripToEdit?.id == trip.id {
+            tripToEdit = nil
+        }
+        if currentTripID == trip.id {
+            currentTripID = nil
+        }
+
         context.delete(trip)
         do {
             try context.save()
-            tripToDelete = nil
         } catch {
             context.rollback()
-            tripToDelete = nil
             deleteErrorMessage = error.localizedDescription
             showDeleteError = true
         }

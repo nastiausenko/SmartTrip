@@ -52,7 +52,7 @@ struct TripSectionView: View {
     private func tripRows(_ trips: [Trip]) -> some View {
         ForEach(trips) { trip in
             NavigationLink {
-                Text(trip.name)
+                ViewTripView(trip: trip)
             } label: {
                 TripCard(trip: trip)
             }
