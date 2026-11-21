@@ -10,14 +10,20 @@ import UIKit
 
 struct ViewTripView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @State private var showEditTrip = false
+    @State private var showDeleteConfirmation = false
+    @State private var tripNameToDelete = ""
+    @State private var showDeleteError = false
+    @State private var deleteErrorMessage = ""
     let trip: Trip
 
     var body: some View {
         VStack(spacing: 0) {
-            header
+            if trip.modelContext != nil && !trip.isDeleted {
+                header
 
-            ScrollView {
-                if trip.modelContext != nil && !trip.isDeleted {
+                ScrollView {
                     VStack(spacing: 14) {
                         tripCover
                         tripSummary
@@ -30,8 +36,8 @@ struct ViewTripView: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 24)
                 }
+                .scrollIndicators(.hidden)
             }
-            .scrollIndicators(.hidden)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TripStyle.background.ignoresSafeArea())
@@ -39,6 +45,20 @@ struct ViewTripView: View {
         .tint(TripStyle.blue)
         .toolbar(.hidden, for: .navigationBar)
         .preference(key: TripTabBarHiddenKey.self, value: true)
+        .navigationDestination(isPresented: $showEditTrip) {
+            EditView(trip: trip)
+        }
+        .alert("Are you sure?", isPresented: $showDeleteConfirmation) {
+            Button("Delete", role: .destructive, action: removeTrip)
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Delete \"\(tripNameToDelete)\"? This action cannot be undone.")
+        }
+        .alert("Couldn't delete trip", isPresented: $showDeleteError) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(deleteErrorMessage)
+        }
     }
 
     private var header: some View {
@@ -46,36 +66,40 @@ struct ViewTripView: View {
             Button { dismiss() } label: {
                 Image(systemName: "arrow.left")
                     .frame(width: 44, height: 44)
+                    .foregroundStyle(TripStyle.ink)
             }
             .accessibilityLabel("Back")
 
             Spacer()
 
-            NavigationLink {
-                EditView(trip: trip)
-            } label: {
-                Image(systemName: "pencil")
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel("Edit trip")
-
-            Menu {
-                NavigationLink {
-                    EditView(trip: trip)
-                } label: {
-                    Label("Edit trip", systemImage: "square.and.pencil")
+            TripOptionsMenu(
+                tripName: trip.name,
+                startDate: trip.startDate,
+                endDate: trip.endDate,
+                onEdit: { showEditTrip = true },
+                onDelete: {
+                    tripNameToDelete = trip.name
+                    showDeleteConfirmation = true
                 }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel("Trip options")
+            )
         }
         .font(.system(size: 21))
         .foregroundStyle(TripStyle.secondary)
         .buttonStyle(.plain)
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
+    }
+
+    private func removeTrip() {
+        context.delete(trip)
+        do {
+            try context.save()
+            dismiss()
+        } catch {
+            context.rollback()
+            deleteErrorMessage = error.localizedDescription
+            showDeleteError = true
+        }
     }
 
     private var tripCover: some View {

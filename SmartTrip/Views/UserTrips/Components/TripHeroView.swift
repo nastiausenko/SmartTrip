@@ -87,7 +87,7 @@ struct TripHeroView: View {
         .buttonStyle(.plain)
         .overlay(alignment: .topTrailing) {
             tripMenu(trip)
-                .padding(18)
+                .padding(11)
         }
     }
 
@@ -153,22 +153,14 @@ struct TripHeroView: View {
     }
 
     private func tripMenu(_ trip: Trip) -> some View {
-        Menu {
-            Button("Edit", systemImage: "square.and.pencil") {
-                onEditTrip(trip)
-            }
-            .tint(TripStyle.ink)
-
-            Button("Delete", systemImage: "trash", role: .destructive, action: onDeleteTrip)
-                .tint(.red)
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(TripStyle.ink)
-                .frame(width: 30, height: 30)
-                .background(.white, in: Circle())
-        }
-        .accessibilityLabel("Trip options")
+        TripOptionsMenu(
+            tripName: trip.name,
+            startDate: trip.startDate,
+            endDate: trip.endDate,
+            onEdit: { onEditTrip(trip) },
+            onDelete: onDeleteTrip,
+            showsBackground: true
+        )
     }
 
     private func coverPhoto(named assetName: String) -> some View {
