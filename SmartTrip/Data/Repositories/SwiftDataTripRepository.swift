@@ -1,0 +1,114 @@
+import Foundation
+import SwiftData
+
+@MainActor
+final class SwiftDataTripRepository: TripRepository {
+    private let container: ModelContainer
+
+    init(container: ModelContainer) {
+        self.container = container
+    }
+
+    func fetchTrips() throws -> [TripPlan] {
+        let context = makeContext()
+        return try context.fetch(FetchDescriptor<TripRecord>())
+            .map { try TripRecordMapping.plan(from: $0) }
+            .sorted {
+                let lhs = $0.startDate ?? .distantFuture
+                let rhs = $1.startDate ?? .distantFuture
+                return lhs == rhs ? $0.id.uuidString < $1.id.uuidString : lhs < rhs
+            }
+    }
+
+    func fetchTrip(id: UUID) throws -> TripPlan? {
+        let context = makeContext()
+        return try record(id: id, in: context).map { try TripRecordMapping.plan(from: $0) }
+    }
+
+    func save(_ trip: TripPlan) throws {
+        try trip.validate()
+        let context = makeContext()
+        do {
+            let storedTrip = try record(id: trip.id, in: context)
+            let record = storedTrip ?? TripRecord(
+                id: trip.id, name: trip.name, tripDescription: trip.tripDescription,
+                travelersCount: trip.travelersCount
+            )
+            let allDestinations = try context.fetch(FetchDescriptor<DestinationRecord>())
+            let oldDestinations = record.destinations
+            var destinations: [DestinationRecord] = []
+
+            for (index, destination) in trip.destinations.enumerated() {
+                let matches = oldDestinations.filter { $0.stableID == destination.id }
+                guard matches.count <= 1 else { throw TripRepositoryError.invalidStoredIdentity }
+                let storedDestination: DestinationRecord
+                if let existing = matches.first {
+                    storedDestination = existing
+                } else {
+                    guard !allDestinations.contains(where: { $0.stableID == destination.id }) else {
+                        throw TripRepositoryError.destinationBelongsToAnotherTrip
+                    }
+                    storedDestination = DestinationRecord(id: destination.id, name: destination.name)
+                }
+                storedDestination.name = destination.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                storedDestination.country = destination.country
+                storedDestination.arrivalDate = destination.arrivalDate
+                storedDestination.departureDate = destination.departureDate
+                storedDestination.coverAssetName = destination.coverAssetName
+                storedDestination.latitude = destination.coordinate?.latitude
+                storedDestination.longitude = destination.coordinate?.longitude
+                storedDestination.sortIndex = index
+                destinations.append(storedDestination)
+            }
+
+            record.name = trip.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            record.tripDescription = trip.tripDescription
+            record.startDate = trip.startDate
+            record.endDate = trip.endDate
+            record.travelersCount = trip.travelersCount
+            record.coverAssetName = trip.coverAssetName
+            record.coverPhotoData = trip.coverPhotoData
+            record.budgetAmount = trip.budgetAmount
+            record.budgetCurrencyCode = trip.budgetCurrencyCode
+            record.destinations = destinations
+            if storedTrip == nil { context.insert(record) }
+
+            // Reuse retained stops so their places and the trip's notes survive an edit.
+            let retainedIDs = Set(trip.destinations.map(\.id))
+            for destination in oldDestinations {
+                guard let id = destination.stableID else { throw TripRepositoryError.invalidStoredIdentity }
+                if !retainedIDs.contains(id) { context.delete(destination) }
+            }
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
+    func deleteTrip(id: UUID) throws {
+        let context = makeContext()
+        guard let trip = try record(id: id, in: context) else { throw TripRepositoryError.tripNotFound }
+        do {
+            context.delete(trip)
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
+    private func makeContext() -> ModelContext {
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        return context
+    }
+
+    private func record(id: UUID, in context: ModelContext) throws -> TripRecord? {
+        var descriptor = FetchDescriptor<TripRecord>(predicate: #Predicate { $0.stableID == id })
+        descriptor.fetchLimit = 2
+        let records = try context.fetch(descriptor)
+        guard records.count <= 1 else { throw TripRepositoryError.invalidStoredIdentity }
+        return records.first
+    }
+}

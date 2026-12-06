@@ -7,10 +7,7 @@ import UIKit
 @MainActor
 final class TripDeletionTests: XCTestCase {
     func testDeletingTripRemovesItsDataAndKeepsOtherTrip() throws {
-        let container = try ModelContainer(
-            for: Trip.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
+        let container = try TripPersistence.makeContainer(inMemory: true)
         let context = ModelContext(container)
         let deletedTrip = makeTrip("Delete me")
         let keptTrip = makeTrip("Keep me")
@@ -22,34 +19,34 @@ final class TripDeletionTests: XCTestCase {
         try context.save()
 
         let savedContext = ModelContext(container)
-        XCTAssertEqual(try savedContext.fetch(FetchDescriptor<Trip>()).map(\.name), ["Keep me"])
-        XCTAssertEqual(try savedContext.fetch(FetchDescriptor<Destination>()).map(\.name), ["Keep me destination"])
-        XCTAssertEqual(try savedContext.fetch(FetchDescriptor<Place>()).map(\.name), ["Keep me place"])
-        XCTAssertEqual(try savedContext.fetch(FetchDescriptor<Note>()).map(\.text), ["Keep me note"])
+        XCTAssertEqual(try savedContext.fetch(FetchDescriptor<TripRecord>()).map(\.name), ["Keep me"])
+        XCTAssertEqual(try savedContext.fetch(FetchDescriptor<DestinationRecord>()).map(\.name), ["Keep me destination"])
+        XCTAssertEqual(try savedContext.fetch(FetchDescriptor<PlaceRecord>()).map(\.name), ["Keep me place"])
+        XCTAssertEqual(try savedContext.fetch(FetchDescriptor<NoteRecord>()).map(\.text), ["Keep me note"])
 
-        let savedTrip = try XCTUnwrap(savedContext.fetch(FetchDescriptor<Trip>()).first)
+        let savedTrip = try XCTUnwrap(savedContext.fetch(FetchDescriptor<TripRecord>()).first)
         savedContext.delete(savedTrip)
         try savedContext.save()
 
         let emptyContext = ModelContext(container)
-        XCTAssertEqual(try emptyContext.fetchCount(FetchDescriptor<Trip>()), 0)
-        XCTAssertEqual(try emptyContext.fetchCount(FetchDescriptor<Destination>()), 0)
-        XCTAssertEqual(try emptyContext.fetchCount(FetchDescriptor<Place>()), 0)
-        XCTAssertEqual(try emptyContext.fetchCount(FetchDescriptor<Note>()), 0)
+        XCTAssertEqual(try emptyContext.fetchCount(FetchDescriptor<TripRecord>()), 0)
+        XCTAssertEqual(try emptyContext.fetchCount(FetchDescriptor<DestinationRecord>()), 0)
+        XCTAssertEqual(try emptyContext.fetchCount(FetchDescriptor<PlaceRecord>()), 0)
+        XCTAssertEqual(try emptyContext.fetchCount(FetchDescriptor<NoteRecord>()), 0)
     }
 
-    private func makeTrip(_ name: String) -> Trip {
-        Trip(
+    private func makeTrip(_ name: String) -> TripRecord {
+        TripRecord(
             name: name,
             tripDescription: nil,
-            destinations: [Destination(
+            destinations: [DestinationRecord(
                 name: "\(name) destination",
-                places: [Place(name: "\(name) place", latitude: 0, longtitude: 0, category: .landmark)]
+                places: [PlaceRecord(name: "\(name) place", latitude: 0, longtitude: 0, category: .landmark)]
             )],
             startDate: Date(),
             endDate: Date(),
             travelersCount: 1,
-            notes: [Note(text: "\(name) note")]
+            notes: [NoteRecord(text: "\(name) note")]
         )
     }
 }

@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		5DF8A2F430C5F92A001EAA8F /* AGENTS.md in Resources */ = {isa = PBXBuildFile; fileRef = 5DF8A2F330C5F920001EAA8F /* AGENTS.md */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		5D5A38D130528083008428C6 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -27,6 +31,7 @@
 		5D5A38C330528082008428C6 /* SmartTrip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SmartTrip.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5D5A38D030528083008428C6 /* SmartTripTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SmartTripTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5D5A38DA30528083008428C6 /* SmartTripUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SmartTripUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5DF8A2F330C5F920001EAA8F /* AGENTS.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = AGENTS.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -75,6 +80,7 @@
 		5D5A38BA30528082008428C6 = {
 			isa = PBXGroup;
 			children = (
+				5DF8A2F330C5F920001EAA8F /* AGENTS.md */,
 				5D5A38C530528082008428C6 /* SmartTrip */,
 				5D5A38D330528083008428C6 /* SmartTripTests */,
 				5D5A38DD30528083008428C6 /* SmartTripUITests */,
@@ -212,6 +218,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5DF8A2F430C5F92A001EAA8F /* AGENTS.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
