@@ -92,7 +92,6 @@ struct TripHeroView: View {
     }
 
     private func tripContent(_ trip: Trip) -> some View {
-        // ForEach can outlive the deleted models while SwiftUI removes the card.
         let destinationNames = trip.destinations.map(\.name)
         let coverAssetName = trip.coverAssetName ?? "Image"
 

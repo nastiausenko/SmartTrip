@@ -156,7 +156,7 @@ struct ViewTripView: View {
         HStack(spacing: 0) {
             summaryItem("person.2", value: trip.travelersCount.formatted(), title: "Travelers")
             summaryDivider
-            summaryItem("airplane", value: "—", title: "Transport")
+            summaryItem("mappin.and.ellipse", value: trip.destinations.count.formatted(), title: "Destinations")
             summaryDivider
             summaryItem("bed.double", value: tripNights.formatted(), title: "Nights")
             summaryDivider
@@ -195,7 +195,7 @@ struct ViewTripView: View {
                 Text("Destinations")
                     .font(.system(size: 18, weight: .bold))
                 Spacer()
-                NavigationLink("Edit") { EditView(trip: trip) }
+                NavigationLink("See all") { EditView(trip: trip) }
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(TripStyle.blue)
             }

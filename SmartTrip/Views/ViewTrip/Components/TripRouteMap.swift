@@ -18,7 +18,7 @@ struct TripRouteMap: View {
                 Button {
                     showFullMap = true
                 } label: {
-                    Label("View Map", systemImage: "map")
+                   Image(systemName: "map")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(TripStyle.blue)
                         .padding(.horizontal, 13)
@@ -27,7 +27,7 @@ struct TripRouteMap: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.trailing, 10)
-                .padding(.bottom, 22)
+                .padding(.bottom, 10)
             }
             .clipShape(RoundedRectangle(cornerRadius: 18))
             .padding(4)
