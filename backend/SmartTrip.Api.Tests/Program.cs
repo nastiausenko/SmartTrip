@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
 using SmartTrip.Api;
 
+await LlmChecks.RunAsync();
+
 var token = Guid.NewGuid().ToString("N");
 var entered = new SemaphoreSlim(0);
 var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -99,6 +101,9 @@ await using (var app = CreateHost("Development"))
     await RequireProblem(failure, HttpStatusCode.InternalServerError, "server_error");
     Require(!(await failure.Content.ReadAsStringAsync()).Contains("Sensitive"), "Exception details are private");
 }
+
+await using (var app = CreateHost("Development", "--Server:RequestsPerMinute=100"))
+    await LlmChecks.CheckProblemDetailsAsync(app, token);
 
 Console.WriteLine("Infrastructure checks passed: health, authentication, body size, concurrency, rate, timeout, production rejection, safe errors.");
 

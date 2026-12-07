@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SmartTrip.Api.Integrations.LLM;
 using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
@@ -28,6 +29,7 @@ public static class SmartTripHost
             context.ProblemDetails.Extensions.TryAdd("code", CodeFor(context.ProblemDetails.Status ?? 500));
         });
         builder.Services.AddHealthChecks();
+        builder.Services.AddLlmClient();
         builder.Services.AddAuthentication(DevelopmentBearerHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, DevelopmentBearerHandler>(DevelopmentBearerHandler.SchemeName, _ => { });
         builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(
@@ -93,6 +95,25 @@ public static class SmartTripHost
         app.UseExceptionHandler(handler => handler.Run(context =>
         {
             var error = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+            if (error is LlmException llmError)
+            {
+                var (status, code) = llmError.Failure switch
+                {
+                    LlmFailure.NotConfigured => (503, "llm_not_configured"),
+                    LlmFailure.Unavailable => (503, "llm_unavailable"),
+                    LlmFailure.QuotaExceeded => (503, "llm_quota_exceeded"),
+                    LlmFailure.ProviderRejected => (502, "llm_provider_rejected"),
+                    LlmFailure.Refused => (422, "llm_refused"),
+                    LlmFailure.InvalidResponse => (502, "llm_invalid_response"),
+                    LlmFailure.IncompleteResponse => (502, "llm_incomplete_response"),
+                    LlmFailure.Timeout => (504, "llm_timeout"),
+                    _ => (500, "server_error")
+                };
+                if (llmError.RetryAfter is { } retryAfter)
+                    context.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds)
+                        .ToString(System.Globalization.CultureInfo.InvariantCulture);
+                return WriteProblem(context, status, code);
+            }
             return WriteProblem(context, error is BadHttpRequestException badRequest ? badRequest.StatusCode : 500);
         }));
         app.UseStatusCodePages(context => WriteProblem(context.HttpContext, context.HttpContext.Response.StatusCode));
@@ -111,12 +132,12 @@ public static class SmartTripHost
         endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null &&
         context.User.Identity?.IsAuthenticated == true;
 
-    private static async Task WriteProblem(HttpContext context, int status)
+    private static async Task WriteProblem(HttpContext context, int status, string? code = null)
     {
         context.Response.StatusCode = status;
         var problem = new ProblemDetails { Status = status };
         problem.Extensions["traceId"] = context.TraceIdentifier;
-        problem.Extensions["code"] = CodeFor(status);
+        problem.Extensions["code"] = code ?? CodeFor(status);
         var written = await context.RequestServices.GetRequiredService<IProblemDetailsService>()
             .TryWriteAsync(new ProblemDetailsContext
             {
