@@ -3,14 +3,17 @@ import SwiftData
 
 @MainActor
 final class SwiftDataTripRepository: TripRepository {
+    private(set) var isActive = true
     let container: ModelContainer
+
+    func invalidate() { isActive = false }
 
     init(container: ModelContainer) {
         self.container = container
     }
 
     func fetchTrips() throws -> [TripPlan] {
-        let context = makeContext()
+        let context = try makeContext()
         return try context.fetch(FetchDescriptor<TripRecord>())
             .map { try plan(from: $0, in: context) }
             .sorted {
@@ -21,13 +24,13 @@ final class SwiftDataTripRepository: TripRepository {
     }
 
     func fetchTrip(id: UUID) throws -> TripPlan? {
-        let context = makeContext()
+        let context = try makeContext()
         return try record(id: id, in: context).map { try plan(from: $0, in: context) }
     }
 
     func save(_ trip: TripPlan) throws {
         try trip.validate()
-        let context = makeContext()
+        let context = try makeContext()
         do {
             let storedTrip = try record(id: trip.id, in: context)
             let record = storedTrip ?? TripRecord(
@@ -103,7 +106,7 @@ final class SwiftDataTripRepository: TripRepository {
     }
 
     func deleteTrip(id: UUID) throws {
-        let context = makeContext()
+        let context = try makeContext()
         guard let trip = try record(id: id, in: context) else { throw TripRepositoryError.tripNotFound }
         do {
             for checklist in try checklistRecords(tripID: id, in: context) { context.delete(checklist) }
@@ -115,7 +118,8 @@ final class SwiftDataTripRepository: TripRepository {
         }
     }
 
-    private func makeContext() -> ModelContext {
+    func makeContext() throws -> ModelContext {
+        guard isActive else { throw CancellationError() }
         let context = ModelContext(container)
         context.autosaveEnabled = false
         return context

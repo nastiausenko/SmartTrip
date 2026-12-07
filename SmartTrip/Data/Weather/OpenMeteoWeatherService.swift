@@ -111,7 +111,9 @@ final class OpenMeteoWeatherService: WeatherService {
         }
         pending[url] = task; tail = task
         defer { pending[url] = nil; if pending.isEmpty { tail = nil } }
-        let response = try await task.value
+        let response = try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: { task.cancel() }
         // Bounded memory-only cache: one hour for forecasts, one day for archive data.
         cache = cache.filter { $0.value.0 > now() }
         if cache.count >= 100, let key = cache.keys.first { cache[key] = nil }

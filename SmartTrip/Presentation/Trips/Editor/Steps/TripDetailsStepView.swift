@@ -154,15 +154,13 @@ struct TripDetailsStepView: View {
         }
         .foregroundStyle(TripStyle.ink)
         .tint(TripStyle.blue)
-        .onChange(of: selectedPhoto) {
-            Task {
-                guard let photo = selectedPhoto,
-                      let data = try? await photo.loadTransferable(type: Data.self),
-                      selectedPhoto == photo else { return }
+        .task(id: selectedPhoto) {
+            guard let photo = selectedPhoto,
+                  let data = try? await photo.loadTransferable(type: Data.self),
+                  !Task.isCancelled, selectedPhoto == photo else { return }
 
-                trip.coverPhotoData = data
-                trip.coverAssetName = nil
-            }
+            trip.coverPhotoData = data
+            trip.coverAssetName = nil
         }
     }
 

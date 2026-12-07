@@ -22,7 +22,7 @@ extension SwiftDataTripRepository {
     }
 
     func saveChecklist(_ checklist: Checklist, tripID: UUID) throws {
-        let context = ModelContext(container)
+        let context = try makeContext()
         context.autosaveEnabled = false
         guard let trip = try context.fetch(FetchDescriptor<TripRecord>(predicate: #Predicate { $0.stableID == tripID })).first else {
             throw TripRepositoryError.tripNotFound
@@ -61,7 +61,7 @@ extension SwiftDataTripRepository {
     }
 
     func deleteChecklist(id: UUID, tripID: UUID) throws {
-        let context = ModelContext(container)
+        let context = try makeContext()
         context.autosaveEnabled = false
         guard let record = try checklistRecords(tripID: tripID, in: context).first(where: { $0.stableID == id }) else {
             throw ChecklistError.notFound

@@ -13,6 +13,7 @@ enum Tabs {
 struct HomeView: View {
     let repository: any TripRepository
     let locationSearchService: any LocationSearchService
+    var sessionCoordinator: AuthSessionCoordinator? = nil
     @State private var selectedTab: Tabs = .home
     @State private var hideTabBar = false
     
@@ -25,6 +26,8 @@ struct HomeView: View {
                     }
                 } else if selectedTab == .explore {
                     ContentUnavailableView("Explore", systemImage: "safari")
+                } else if let sessionCoordinator {
+                    AccountAccessView(coordinator: sessionCoordinator)
                 } else {
                     ContentUnavailableView("Profile", systemImage: "person.crop.circle")
                 }

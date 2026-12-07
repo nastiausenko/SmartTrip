@@ -6,7 +6,7 @@ extension SwiftDataTripRepository {
         _ items: [ChecklistItem], tripID: UUID, checklistID: UUID?, createIfMissing: Bool
     ) throws -> PackingListAdditionResult {
         guard !items.isEmpty else { throw ChecklistError.invalidItem }
-        let context = ModelContext(container)
+        let context = try makeContext()
         context.autosaveEnabled = false
         let trips = try context.fetch(FetchDescriptor<TripRecord>(predicate: #Predicate { $0.stableID == tripID }))
         guard let trip = trips.first else { throw TripRepositoryError.tripNotFound }

@@ -22,6 +22,23 @@ final class BackendHTTPClientTests: XCTestCase {
         super.tearDown()
     }
 
+    func testInvalidationDuringTokenRefreshPreventsRequest() async throws {
+        var continuation: CheckedContinuation<String?, Never>?
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [BackendStubProtocol.self]
+        BackendStubProtocol.handler = { _ in XCTFail("Inactive session sent a request"); return nil }
+        let client = BackendHTTPClient(configuration: BackendConfiguration(baseURL: "https://example.com"),
+                                       session: URLSession(configuration: configuration), bearerToken: {
+            await withCheckedContinuation { continuation = $0 }
+        })
+        let request = Task { try await client.data(path: "/test") }
+        while continuation == nil { await Task.yield() }
+        client.invalidate()
+        continuation?.resume(returning: "old-token")
+        do { _ = try await request.value; XCTFail("Expected cancellation") }
+        catch { XCTAssertTrue(error is CancellationError) }
+    }
+
     func testJSONRequestAndResponseWithBearer() async throws {
         BackendStubProtocol.handler = { request in
             XCTAssertEqual(request.url?.absoluteString, "http://127.0.0.1:5080/test")

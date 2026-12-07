@@ -10,15 +10,22 @@ final class BackendHTTPClient {
         case delete = "DELETE"
     }
 
+    private var isActive = true
+
+    func invalidate() {
+        isActive = false
+        session.invalidateAndCancel()
+    }
+
     private let configuration: BackendConfiguration
     private let session: URLSession
-    private let bearerToken: () -> String?
+    private let bearerToken: () async throws -> String?
     private let redirectDelegate = BackendRedirectDelegate()
 
     init(
         configuration: BackendConfiguration,
         session: URLSession? = nil,
-        bearerToken: @escaping () -> String? = { nil }
+        bearerToken: @escaping () async throws -> String? = { nil }
     ) {
         self.configuration = configuration
         self.bearerToken = bearerToken
@@ -52,6 +59,7 @@ final class BackendHTTPClient {
         body: Body,
         requiresAuthorization: Bool = true
     ) async throws -> Response {
+        guard isActive else { throw CancellationError() }
         try Task.checkCancellation()
         let encoded: Data
         do { encoded = try JSONEncoder().encode(body) }
@@ -75,6 +83,7 @@ final class BackendHTTPClient {
         requiresAuthorization: Bool = true,
         accept: String = "application/json"
     ) async throws -> Data {
+        guard isActive else { throw CancellationError() }
         try Task.checkCancellation()
         var request = URLRequest(url: try configuration.url(for: path), timeoutInterval: configuration.timeout)
         request.httpMethod = method.rawValue
@@ -83,10 +92,12 @@ final class BackendHTTPClient {
         request.setValue(accept, forHTTPHeaderField: "Accept")
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         if requiresAuthorization {
-            guard let token = bearerToken(), !token.isEmpty,
+            guard let token = try await bearerToken(), !token.isEmpty,
                   token.unicodeScalars.allSatisfy({ CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~+/=").contains($0) }) else {
                 throw BackendHTTPError.missingBearerToken
             }
+            guard isActive else { throw CancellationError() }
+            try Task.checkCancellation()
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
 
@@ -103,6 +114,7 @@ final class BackendHTTPClient {
             }
             throw BackendHTTPError.invalidResponse
         }
+        guard isActive else { throw CancellationError() }
         try Task.checkCancellation()
         guard let response = result.1 as? HTTPURLResponse else { throw BackendHTTPError.invalidResponse }
         guard (200..<300).contains(response.statusCode) else {

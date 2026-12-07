@@ -4,6 +4,55 @@ import SwiftData
 
 @MainActor
 final class TripMigrationTests: XCTestCase {
+    func testLegacyRelocationPreservesExternalPhotoAndBackupAndRunsOnlyOnce() async throws {
+        let directory = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let legacy = directory.appending(path: "default.store")
+        try seedUnversionedStore(at: legacy)
+        let root = directory.appending(path: "scopes")
+        let factory = LocalStoreFactory(root: root, legacyURL: legacy)
+        let original = try Data(contentsOf: legacy)
+        let migrated = try autoreleasepool {
+            let repository = SwiftDataTripRepository(container: try factory.open(.guest))
+            let trips = try repository.fetchTrips()
+            XCTAssertEqual(trips.count, 2)
+            let trip = try XCTUnwrap(trips.first { $0.name == "Legacy Europe" })
+            XCTAssertEqual(trip.coverPhotoData, Data(repeating: 65, count: 1_100_000))
+            var changed = trip
+            changed.name = "Edited guest"
+            try repository.save(changed)
+            return changed
+        }
+        XCTAssertEqual(try Data(contentsOf: legacy), original)
+        let backup = root.appending(path: "legacy-backup/default.store")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: backup.path))
+        let backupData = try Data(contentsOf: backup)
+        let reopened = SwiftDataTripRepository(container: try factory.open(.guest))
+        XCTAssertEqual(try reopened.fetchTrip(id: migrated.id), migrated)
+        XCTAssertEqual(try Data(contentsOf: backup), backupData)
+        let account = SwiftDataTripRepository(container: try factory.open(.account(projectID: "dev", uid: "A")))
+        XCTAssertTrue(try account.fetchTrips().isEmpty)
+    }
+
+    func testInterruptedPublicationRetriesFromBackupWithoutMergingLegacy() async throws {
+        let directory = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let legacy = directory.appending(path: "default.store")
+        try seedUnversionedStore(at: legacy)
+        let root = directory.appending(path: "scopes")
+        let factory = LocalStoreFactory(root: root, legacyURL: legacy)
+        try autoreleasepool { _ = try factory.open(.guest) }
+        // Recreate the on-disk state after backup commit but before guest publication.
+        try FileManager.default.removeItem(at: factory.storeURL(for: .guest).deletingLastPathComponent())
+        let staging = root.appending(path: "guest-staging")
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        try Data("partial".utf8).write(to: staging.appending(path: "default.store"))
+        let repository = SwiftDataTripRepository(container: try factory.open(.guest))
+        XCTAssertEqual(try repository.fetchTrips().count, 2)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appending(path: "guest/migration-complete").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staging.path))
+    }
+
     func testUnversionedStoreMigrationPreservesDataAndStableIdentityAfterReopening() async throws {
         let directory = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

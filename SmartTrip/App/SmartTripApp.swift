@@ -9,17 +9,22 @@ import SwiftUI
 
 @main
 struct SmartTripApp: App {
-    @State private var dependencies: AppDependencies?
-    @State private var storageError: String?
+    @State private var coordinator = AppDependencies.makeAuthCoordinator()
+
+    private var session: LocalDataSession { coordinator.dataSession }
 
     var body: some Scene {
         WindowGroup {
             Group {
-                if let dependencies {
+                if coordinator.state == .welcome {
+                    SignInView(coordinator: coordinator)
+                } else if let dependencies = session.dependencies {
                     HomeView(
                         repository: dependencies.tripRepository,
-                        locationSearchService: dependencies.locationSearchService
+                        locationSearchService: dependencies.locationSearchService,
+                        sessionCoordinator: coordinator
                     )
+                    .id(session.identity)
                     .environment(\.weatherService, dependencies.weatherService)
                     .environment(\.packingListGenerationService, dependencies.packingListGenerationService)
                     #if DEBUG
@@ -27,7 +32,7 @@ struct SmartTripApp: App {
                         await dependencies.backendHealthCheck.runIfRequested(using: dependencies.backendHTTPClient)
                     }
                     #endif
-                } else if let storageError {
+                } else if let storageError = session.error {
                     ContentUnavailableView {
                         Label("Couldn't open trips", systemImage: "externaldrive.badge.exclamationmark")
                     } description: {
@@ -39,18 +44,12 @@ struct SmartTripApp: App {
                     ProgressView("Opening trips…")
                 }
             }
-            .task {
-                if dependencies == nil && storageError == nil { openStorage() }
-            }
+            .task { coordinator.start() }
+            .onOpenURL { coordinator.handleURL($0) }
         }
     }
 
     private func openStorage() {
-        do {
-            dependencies = try AppDependencies.live()
-            storageError = nil
-        } catch {
-            storageError = error.localizedDescription
-        }
+        session.retry()
     }
 }
