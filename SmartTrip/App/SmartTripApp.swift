@@ -21,6 +21,11 @@ struct SmartTripApp: App {
                         locationSearchService: dependencies.locationSearchService
                     )
                     .environment(\.weatherService, dependencies.weatherService)
+                    #if DEBUG
+                    .task {
+                        await dependencies.backendHealthCheck.runIfRequested(using: dependencies.backendHTTPClient)
+                    }
+                    #endif
                 } else if let storageError {
                     ContentUnavailableView {
                         Label("Couldn't open trips", systemImage: "externaldrive.badge.exclamationmark")

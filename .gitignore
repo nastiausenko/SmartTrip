@@ -1,0 +1,3 @@
+# Private Xcode schemes and launch environment (may contain local access tokens).
+xcuserdata/
+*.xcuserstate
