@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>SmartTrip.Api-ea5da783-7fcc-4fd7-a613-fe228e534782</UserSecretsId>
+  </PropertyGroup>
+</Project>

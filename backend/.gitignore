@@ -1,0 +1,17 @@
+[Bb]in/
+[Oo]bj/
+TestResults/
+.idea/
+.vs/
+*.user
+*.suo
+*.sln.iml
+appsettings.Local.json
+appsettings.*.Local.json
+.env
+.env.*
+secrets.json
+*.pfx
+*.p12
+*.pem
+*.key
