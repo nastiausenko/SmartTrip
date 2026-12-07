@@ -12,6 +12,7 @@ struct ViewTripView: View {
     @State private var showEditTrip = false
     @State private var showDestinations = false
     @State private var showChecklists = false
+    @State private var destinationToViewID: UUID?
     @State private var showDeleteConfirmation = false
     @State private var tripNameToDelete = ""
     @State private var showDeleteError = false
@@ -58,6 +59,9 @@ struct ViewTripView: View {
         }
         .navigationDestination(isPresented: $showChecklists) {
             ChecklistsView(tripID: trip.id, repository: repository, onChange: onChecklistChange)
+        }
+        .navigationDestination(item: $destinationToViewID) { id in
+            DestinationDetailsView(trip: trip, destinationID: id, repository: repository, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip, onChange: onChecklistChange)
         }
         .alert("Are you sure?", isPresented: $showDeleteConfirmation) {
             Button("Delete", role: .destructive, action: removeTrip)
@@ -218,7 +222,9 @@ struct ViewTripView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(destinationDetails) { destination in
-                            destinationCard(destination)
+                            Button { destinationToViewID = destination.id } label: {
+                                destinationCard(destination)
+                            }.buttonStyle(.plain)
                         }
                     }
                 }

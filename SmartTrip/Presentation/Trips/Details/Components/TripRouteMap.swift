@@ -3,6 +3,7 @@ import MapKit
 
 struct TripRouteMap: View {
     let destinations: [DestinationPlan]
+    var showsRoute = true
 
     @State private var camera: MapCameraPosition = .automatic
     @State private var showFullMap = false
@@ -23,7 +24,7 @@ struct TripRouteMap: View {
                     .buttonStyle(.plain)
                     .disabled(stops.isEmpty)
                     .opacity(stops.isEmpty ? 0 : 1)
-                    .accessibilityLabel("Open trip map")
+                    .accessibilityLabel(showsRoute ? "Open trip map" : "Open destination map")
                     .padding(10)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 18))
@@ -38,12 +39,18 @@ struct TripRouteMap: View {
         }
         .padding(4)
         .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 22))
-        .onChange(of: destinations, initial: true) { camera = .automatic }
+        .onChange(of: destinations, initial: true) {
+            if !showsRoute, let stop = stops.first {
+                camera = .region(MKCoordinateRegion(center: stop.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.12, longitudeDelta: 0.12)))
+            } else {
+                camera = .automatic
+            }
+        }
         .sheet(isPresented: $showFullMap) {
             NavigationStack {
                 routeMap
                     .ignoresSafeArea(edges: .bottom)
-                    .navigationTitle("Trip map")
+                    .navigationTitle(showsRoute ? "Trip map" : destinations.first?.name ?? "Destination map")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
@@ -62,7 +69,7 @@ struct TripRouteMap: View {
                     Label(destinations.isEmpty ? "No destinations yet" : "Locations not set", systemImage: "map")
                         .font(.system(size: 16, weight: .semibold))
                 } description: {
-                    Text("Select a city from search in Edit Trip to place it on the map.")
+                    Text(showsRoute ? "Select a city from search in Edit Trip to place it on the map." : "Select a city from search when editing this destination to place it on the map.")
                         .font(.system(size: 13))
                 }
             } else {
@@ -72,7 +79,7 @@ struct TripRouteMap: View {
                             .stroke(TripStyle.blue, style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
                     }
                     ForEach(stops) { stop in
-                        Marker("\(stop.number). \(stop.name)", coordinate: stop.coordinate)
+                        Marker(showsRoute ? "\(stop.number). \(stop.name)" : stop.name, coordinate: stop.coordinate)
                             .tint(TripStyle.blue)
                     }
                 }

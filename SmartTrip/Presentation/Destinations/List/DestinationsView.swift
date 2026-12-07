@@ -11,6 +11,7 @@ struct DestinationsView: View {
     @State private var destinationToDelete: DestinationPlan?
     @State private var listIdentity = UUID()
     let locationSearchService: any LocationSearchService
+    let onSaveTrip: (TripPlan) throws -> Void
 
     init(
         trip: TripPlan,
@@ -22,6 +23,7 @@ struct DestinationsView: View {
         self.repository = repository
         self.onChecklistChange = onChecklistChange
         self.locationSearchService = locationSearchService
+        self.onSaveTrip = onSaveTrip
         _model = State(initialValue: DestinationsViewModel(trip: trip, onSave: onSaveTrip))
     }
 
@@ -101,8 +103,9 @@ struct DestinationsView: View {
             .background(TripStyle.background)
         }
         .navigationDestination(item: $destinationToView) { destination in
-            DestinationDetailsView(tripID: model.trip.id, destination: destination, repository: repository, onChange: onChecklistChange)
+            DestinationDetailsView(trip: model.trip, destinationID: destination.id, repository: repository, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip, onChange: onChecklistChange)
         }
+        .onAppear { model.reload(using: repository) }
         .toolbar(.hidden, for: .navigationBar)
         .preference(key: TripTabBarHiddenKey.self, value: true)
         .sheet(isPresented: $showAddDestination) {

@@ -23,14 +23,33 @@ final class DestinationsViewModel {
         try persist(updated)
     }
 
-    func deleteDestination(id: UUID) {
+    @discardableResult
+    func deleteDestination(id: UUID) -> Bool {
         var updated = trip
         updated.destinations.removeAll { $0.id == id }
         do {
             try persist(updated)
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func reload(using repository: any TripRepository) {
+        do {
+            guard let updated = try repository.fetchTrip(id: trip.id) else { throw TripRepositoryError.tripNotFound }
+            trip = updated
+            errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    func checklistItems(for destinationID: UUID) -> [ChecklistItem] {
+        let filter = ChecklistFilter.destination(destinationID)
+        var seen = Set<UUID>()
+        return trip.checklists.flatMap(\.items).filter { filter.includes($0) && seen.insert($0.id).inserted }
     }
 
     func moveDestinations(from offsets: IndexSet, to destination: Int) -> Bool {
