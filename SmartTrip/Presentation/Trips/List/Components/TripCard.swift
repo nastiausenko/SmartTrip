@@ -21,7 +21,7 @@ struct TripCard: View {
                 Text(trip.tripDescription ?? "")
                     .font(.system(size: 13))
 
-                Text(TripDateFormatting.range(start: trip.startDate, end: trip.endDate))
+                Text(TripDateFormatting.range(start: TripSchedule().availableRange(for: trip).start, end: TripSchedule().availableRange(for: trip).end))
                     .font(.system(size: 12))
             }
             .foregroundStyle(TripStyle.secondary)

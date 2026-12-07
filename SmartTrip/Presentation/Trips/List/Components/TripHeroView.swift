@@ -113,7 +113,7 @@ struct TripHeroView: View {
                 Text(trip.tripDescription ?? "")
                     .font(.system(size: 15))
 
-                Text(TripDateFormatting.range(start: trip.startDate, end: trip.endDate))
+                Text(TripDateFormatting.range(start: TripSchedule().availableRange(for: trip).start, end: TripSchedule().availableRange(for: trip).end))
                     .font(.system(size: 14))
             }
             .foregroundStyle(.white)
@@ -213,7 +213,7 @@ struct TripHeroView: View {
             return "Completed"
         case .inProgress:
             if let day = schedule.currentDay(of: trip, now: now),
-               let total = schedule.days(startDate: trip.startDate, endDate: trip.endDate) {
+               let total = schedule.days(for: trip) {
                 return "Day \(day) of \(total)"
             }
             return "In progress"

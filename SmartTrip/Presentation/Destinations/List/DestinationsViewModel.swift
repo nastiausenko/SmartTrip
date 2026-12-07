@@ -65,6 +65,7 @@ final class DestinationsViewModel {
     }
 
     private func persist(_ updated: TripPlan) throws {
+        try updated.validate()
         try onSave(updated)
         trip = updated
         errorMessage = nil

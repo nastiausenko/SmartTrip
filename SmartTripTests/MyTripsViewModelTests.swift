@@ -45,6 +45,9 @@ final class MyTripsViewModelTests: XCTestCase {
 
 @MainActor
 private final class StubTripRepository: TripRepository {
+    func appendPackingItems(_ items: [ChecklistItem], tripID: UUID, checklistID: UUID?, createIfMissing: Bool) throws -> PackingListAdditionResult {
+        throw ChecklistError.notFound
+    }
     enum Failure: Error { case unavailable }
     var trips: [TripPlan] = []
     var shouldFail = false

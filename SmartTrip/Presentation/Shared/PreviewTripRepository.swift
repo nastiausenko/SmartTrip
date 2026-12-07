@@ -9,6 +9,20 @@ final class PreviewTripRepository: TripRepository {
         self.trips = trips
     }
 
+    func appendPackingItems(_ items: [ChecklistItem], tripID: UUID, checklistID: UUID?, createIfMissing: Bool) throws -> PackingListAdditionResult {
+        guard let index = trips.firstIndex(where: { $0.id == tripID }) else { throw TripRepositoryError.tripNotFound }
+        let trip = trips[index]
+        var checklist = trip.checklists.first { $0.id == checklistID && $0.type == .packing }
+            ?? trip.checklists.first { $0.type == .packing }
+        let plan = try PackingListAdditionPlan(items: items, existingNames: checklist?.items.map(\.name) ?? [], destinationIDs: Set(trip.destinations.map(\.id)))
+        guard checklist != nil || createIfMissing else { throw PackingListAdditionError.packingListMissing }
+        if checklist == nil { checklist = Checklist(name: "Packing list", type: .packing) }
+        guard var checklist else { throw ChecklistError.notFound }
+        checklist.items.append(contentsOf: plan.items)
+        try saveChecklist(checklist, tripID: tripID)
+        return PackingListAdditionResult(checklistID: checklist.id, addedCount: plan.items.count, skippedCount: plan.skippedCount)
+    }
+
     func saveChecklist(_ checklist: Checklist, tripID: UUID) throws {
         guard let index = trips.firstIndex(where: { $0.id == tripID }) else { throw TripRepositoryError.tripNotFound }
         trips[index].checklists.removeAll { $0.id == checklist.id }

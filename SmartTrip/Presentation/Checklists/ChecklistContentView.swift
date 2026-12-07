@@ -4,6 +4,11 @@ struct ChecklistContentView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var model: ChecklistsViewModel
     let checklistID: UUID
+    private let makePackingListModel: (() -> PackingListGenerationViewModel?)?
+    @State private var additionNotice: PackingListAdditionResult?
+    @State private var pendingAddition: PackingListAdditionResult?
+    @State private var savedAddition: PackingListAdditionResult?
+    @State private var presentedGeneration: PackingListGenerationViewModel?
     @State private var filter: ChecklistFilter
     @State private var collapsed: Set<String> = []
     @State private var editing: ChecklistItem?
@@ -11,7 +16,9 @@ struct ChecklistContentView: View {
     @State private var editChecklist = false
     @State private var deleteChecklist = false
 
-    init(model: ChecklistsViewModel, checklistID: UUID, initialDestinationID: UUID?) {
+    init(model: ChecklistsViewModel, checklistID: UUID, initialDestinationID: UUID?, makePackingListModel: (() -> PackingListGenerationViewModel?)? = nil, additionResult: PackingListAdditionResult? = nil) {
+        _additionNotice = State(initialValue: additionResult)
+        self.makePackingListModel = makePackingListModel
         self.model = model; self.checklistID = checklistID
         _filter = State(initialValue: initialDestinationID.map(ChecklistFilter.destination) ?? .all)
     }
@@ -24,6 +31,14 @@ struct ChecklistContentView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
+                if let result = additionNotice {
+                    Label("Added: \(result.addedCount) · Skipped: \(result.skippedCount)", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline).foregroundStyle(.green).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14).background(.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+                }
+                if checklist?.type == .packing, let makePackingListModel {
+                    PackingListGenerationCard { presentedGeneration = makePackingListModel() }
+                }
                 if !items.isEmpty { progressCard }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
@@ -49,6 +64,23 @@ struct ChecklistContentView: View {
                     Button("Edit checklist", systemImage: "pencil") { editChecklist = true }
                     Button("Delete checklist", systemImage: "trash", role: .destructive) { deleteChecklist = true }
                 } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+            }
+        }
+        .navigationDestination(item: $savedAddition) { result in
+            ChecklistContentView(model: model, checklistID: result.checklistID, initialDestinationID: nil,
+                makePackingListModel: makePackingListModel, additionResult: result)
+        }
+        .sheet(item: $presentedGeneration, onDismiss: {
+            if let result = pendingAddition {
+                model.packingItemsAdded()
+                if result.checklistID == checklistID { additionNotice = result; filter = .all }
+                else { savedAddition = result }
+                pendingAddition = nil
+            }
+        }) { generation in
+            PackingListGenerationSheet(model: generation) { result in
+                pendingAddition = result
+                presentedGeneration = nil
             }
         }
         .sheet(item: $editing) { item in

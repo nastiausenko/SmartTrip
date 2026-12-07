@@ -14,18 +14,15 @@ struct PackingListContextBuilder {
         guard language.utf16.count <= 35,
               language.range(of: "\\A[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*\\z", options: .regularExpression) != nil,
               trip.destinations.count <= 20,
-              Set(trip.destinations.map(\.id)).count == trip.destinations.count,
-              TripSchedule(calendar: calendar).isValid(startDate: trip.startDate, endDate: trip.endDate) else {
+              Set(trip.destinations.map(\.id)).count == trip.destinations.count else {
             throw PackingListGenerationError.invalidContext
         }
-        let start = trip.startDate ?? trip.destinations.first?.arrivalDate
-        let end = trip.endDate ?? trip.destinations.last?.departureDate
-        let duration = TripSchedule(calendar: calendar).days(startDate: start, endDate: end)
-        if !TripSchedule(calendar: calendar).isValid(startDate: start, endDate: end) { throw PackingListGenerationError.invalidContext }
+        let schedule = TripSchedule(calendar: calendar)
+        try schedule.validate(trip)
+        let duration = schedule.days(for: trip)
         if let duration, !(1...366).contains(duration) { throw PackingListGenerationError.invalidContext }
         guard !trip.destinations.isEmpty || duration != nil else { throw PackingListGenerationError.invalidContext }
 
-        var knownDates: [String] = []
         let destinations = try trip.destinations.enumerated().map { index, destination in
             let city = destination.name.trimmingCharacters(in: .whitespacesAndNewlines)
             let country = destination.country?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -36,16 +33,7 @@ struct PackingListContextBuilder {
             }
             let arrival = try destination.arrivalDate.map(day)
             let departure = try destination.departureDate.map(day)
-            for date in [arrival, departure].compactMap({ $0 }) {
-                if let previous = knownDates.last, date < previous { throw PackingListGenerationError.invalidContext }
-                knownDates.append(date)
-            }
             return PackingDestinationDTO(ref: "d\(index + 1)", city: city, country: countryValue, arrivalDate: arrival, departureDate: departure)
-        }
-        if let first = knownDates.first, let last = knownDates.last,
-           let firstDate = WeatherPlanning.parse(first), let lastDate = WeatherPlanning.parse(last),
-           let span = TripSchedule(calendar: WeatherPlanning.calendar).days(startDate: firstDate, endDate: lastDate) {
-            guard span <= 366, duration.map({ span <= $0 }) ?? true else { throw PackingListGenerationError.invalidContext }
         }
         let selected = Set(activities)
         return PackingListRequestDTO(

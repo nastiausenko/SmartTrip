@@ -71,13 +71,17 @@ final class PackingListGenerationServiceTests: XCTestCase {
         XCTAssertEqual(weather.calls, 0)
     }
 
-    func testDurationOnlyAndUnknownDurationDoNotInventDatesOrActivities() async throws {
+    func testDurationOnlyAndAvailableDestinationRangePreserveOptionalDatesAndActivities() async throws {
         PackingStubProtocol.handler = { request in
             let body = try Self.body(request)
             XCTAssertNil(body["activities"])
             XCTAssertNil(body["weather"])
             if (body["destinations"] as? [Any])?.isEmpty == true { XCTAssertEqual(body["durationDays"] as? Int, 3) }
-            else { XCTAssertNil(body["durationDays"]) }
+            else {
+                XCTAssertEqual(body["durationDays"] as? Int, 1)
+                let stops = try XCTUnwrap(body["destinations"] as? [[String: Any]])
+                XCTAssertNil(stops[0]["departureDate"])
+            }
             return (200, [:], Data(#"{"items":[{"name":"Passport","category":"Documents","destinationRefs":[]}]}"#.utf8))
         }
         let generator = service()
@@ -111,6 +115,7 @@ final class PackingListGenerationServiceTests: XCTestCase {
         ])] {
             do { _ = try await service().generate(for: input, language: "uk"); XCTFail("Expected invalid context") }
             catch let error as PackingListGenerationError { XCTAssertEqual(error, .invalidContext) }
+            catch is TripSchedule.Conflict { }
         }
     }
 

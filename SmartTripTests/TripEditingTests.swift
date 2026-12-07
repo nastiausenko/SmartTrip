@@ -66,11 +66,11 @@ final class TripEditingTests: XCTestCase {
         editor.draft.name = "Updated"
         var paris = original.destinations[1]
         paris.coordinate = GeographicCoordinate(latitude: 48.86, longitude: 2.35)
-        editor.updateDestination(paris)
+        try editor.updateDestination(paris)
         editor.moveDestination(id: paris.id, by: -1)
         editor.removeDestination(id: original.destinations[2].id)
         let newStop = DestinationPlan(name: "Vienna", coordinate: GeographicCoordinate(latitude: 48.2, longitude: 16.37))
-        editor.updateDestination(newStop)
+        try editor.updateDestination(newStop)
         XCTAssertEqual(try repository.fetchTrip(id: original.id), original)
         XCTAssertTrue(editor.save())
         let saved = try XCTUnwrap(repository.fetchTrip(id: original.id))

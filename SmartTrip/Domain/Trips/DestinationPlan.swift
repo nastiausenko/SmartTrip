@@ -31,9 +31,7 @@ struct DestinationPlan: Identifiable, Hashable {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw TripValidationError.emptyDestinationName
         }
-        guard TripSchedule(calendar: calendar).isValid(startDate: arrivalDate, endDate: departureDate) else {
-            throw TripValidationError.invalidDates
-        }
+        try TripSchedule(calendar: calendar).validate(destination: self)
         if let coordinate, !coordinate.isValid { throw TripValidationError.invalidCoordinate }
     }
 }

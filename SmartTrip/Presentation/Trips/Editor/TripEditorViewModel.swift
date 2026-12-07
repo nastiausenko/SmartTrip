@@ -17,12 +17,13 @@ final class TripEditorViewModel {
         !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    func updateDestination(_ destination: DestinationPlan) {
-        if let index = draft.destinations.firstIndex(where: { $0.id == destination.id }) {
-            draft.destinations[index] = destination
-        } else {
-            draft.destinations.append(destination)
-        }
+    func updateDestination(_ destination: DestinationPlan) throws {
+        var candidate = draft
+        if let index = candidate.destinations.firstIndex(where: { $0.id == destination.id }) { candidate.destinations[index] = destination }
+        else { candidate.destinations.append(destination) }
+        if let conflict = TripSchedule().conflicts(in: candidate).first(where: { $0.destinationIDs.contains(destination.id) }) { throw conflict }
+        draft = candidate
+        errorMessage = nil
     }
 
     func removeDestination(id: UUID) {
@@ -33,8 +34,11 @@ final class TripEditorViewModel {
         guard let index = draft.destinations.firstIndex(where: { $0.id == id }) else { return }
         let target = index + offset
         guard draft.destinations.indices.contains(target) else { return }
-        let destination = draft.destinations.remove(at: index)
-        draft.destinations.insert(destination, at: target)
+        var updated = draft
+        let destination = updated.destinations.remove(at: index)
+        updated.destinations.insert(destination, at: target)
+        do { try TripSchedule().validate(updated); draft = updated; errorMessage = nil }
+        catch { errorMessage = error.localizedDescription }
     }
 
     func save() -> Bool {

@@ -323,12 +323,12 @@ struct ViewTripView: View {
     }
 
     private var tripNights: Int? {
-        TripSchedule().nights(startDate: trip.startDate, endDate: trip.endDate)
+        TripSchedule().nights(for: trip)
     }
 
     private var tripDateSummary: String {
-        let dates = TripDateFormatting.range(start: trip.startDate, end: trip.endDate)
-        guard let days = TripSchedule().days(startDate: trip.startDate, endDate: trip.endDate) else { return dates }
+        let dates = TripDateFormatting.range(start: TripSchedule().availableRange(for: trip).start, end: TripSchedule().availableRange(for: trip).end)
+        guard let days = TripSchedule().days(for: trip) else { return dates }
         return "\(dates) · \(days) days"
     }
 

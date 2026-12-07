@@ -13,19 +13,36 @@ final class DestinationEditorViewModel {
     private(set) var searchErrorMessage: String?
     var resolutionErrorMessage: String?
     var saveErrorMessage: String?
+    private let tripContext: TripPlan?
     private let searchService: any LocationSearchService
     private var confirmedName: String?
     private var activeSearchID: UUID?
     private var activeSelectionID: UUID?
     private var resolutionTask: Task<LocationCandidate, Error>?
 
-    init(destination: DestinationPlan?, searchService: any LocationSearchService) {
+    init(destination: DestinationPlan?, searchService: any LocationSearchService, trip: TripPlan? = nil) {
+        self.tripContext = trip
         let draft = destination ?? DestinationPlan(name: "")
         self.draft = draft
         searchText = draft.name
         confirmedName = destination?.name
         self.searchService = searchService
     }
+
+    private var scheduleTrip: TripPlan {
+        var trip = tripContext ?? TripPlan(name: "")
+        if let index = trip.destinations.firstIndex(where: { $0.id == draft.id }) { trip.destinations[index] = draft }
+        else { trip.destinations.append(draft) }
+        return trip
+    }
+
+    private var scheduleConflict: TripSchedule.Conflict? {
+        TripSchedule().conflicts(in: scheduleTrip).first { $0.destinationIDs.isEmpty || $0.destinationIDs.contains(draft.id) }
+    }
+
+    var dateConflictMessage: String? { scheduleConflict?.localizedDescription }
+    var arrivalLimits: TripSchedule.DateLimits { TripSchedule().limits(for: .arrival(draft.id), in: scheduleTrip) }
+    var departureLimits: TripSchedule.DateLimits { TripSchedule().limits(for: .departure(draft.id), in: scheduleTrip) }
 
     var canSave: Bool {
         !isResolving && !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -135,6 +152,7 @@ final class DestinationEditorViewModel {
         guard !isResolving else { return nil }
         do {
             try draft.validate()
+            if let conflict = scheduleConflict { throw conflict }
             saveErrorMessage = nil
             return draft
         } catch {

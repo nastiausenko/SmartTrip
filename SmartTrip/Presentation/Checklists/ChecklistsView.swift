@@ -2,6 +2,11 @@ import SwiftUI
 
 struct ChecklistsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.packingListGenerationService) private var packingService
+    @State private var pendingAddition: PackingListAdditionResult?
+    @State private var savedAddition: PackingListAdditionResult?
+    @State private var generationModel: PackingListGenerationViewModel?
+    @State private var presentedGeneration: PackingListGenerationViewModel?
     @State private var model: ChecklistsViewModel
     @State private var showingContents = false
     @State private var editing: Checklist?
@@ -18,12 +23,13 @@ struct ChecklistsView: View {
                 Text("Organize everything for your trip")
                     .font(.system(size: 16)).foregroundStyle(TripStyle.secondary)
                 if let trip = model.trip {
+                    PackingListGenerationCard { presentedGeneration = packingListModel() }
                     if trip.checklists.isEmpty {
                         ContentUnavailableView("No checklists yet", systemImage: "checklist")
                     }
                     ForEach(trip.checklists) { checklist in
                         NavigationLink {
-                            ChecklistContentView(model: model, checklistID: checklist.id, initialDestinationID: initialDestinationID)
+                            ChecklistContentView(model: model, checklistID: checklist.id, initialDestinationID: initialDestinationID, makePackingListModel: { packingListModel(checklistID: checklist.id) })
                                 .onAppear { showingContents = true }
                                 .onDisappear { showingContents = false }
                         } label: {
@@ -62,6 +68,22 @@ struct ChecklistsView: View {
         }
         .preference(key: TripTabBarHiddenKey.self, value: true)
         .task { model.load() }
+        .navigationDestination(item: $savedAddition) { result in
+            ChecklistContentView(model: model, checklistID: result.checklistID, initialDestinationID: nil,
+                makePackingListModel: { packingListModel(checklistID: result.checklistID) }, additionResult: result)
+        }
+        .sheet(item: $presentedGeneration, onDismiss: {
+            if let result = pendingAddition {
+                model.packingItemsAdded()
+                savedAddition = result
+                pendingAddition = nil
+            }
+        }) { generation in
+            PackingListGenerationSheet(model: generation) { result in
+                pendingAddition = result
+                presentedGeneration = nil
+            }
+        }
         .sheet(item: $editing) { checklist in ChecklistForm(draft: checklist, onSave: model.save) }
         .confirmationDialog("Delete checklist?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
             if let deleting { Button("Delete \(deleting.name)", role: .destructive) { model.delete(deleting); self.deleting = nil } }
@@ -71,6 +93,18 @@ struct ChecklistsView: View {
             Button("OK", role: .cancel) { }
         } message: { Text(model.errorMessage ?? "") }
     }
+    private func packingListModel(checklistID: UUID? = nil) -> PackingListGenerationViewModel? {
+        if let generationModel, generationModel.saveResult == nil {
+            generationModel.targetChecklistID = checklistID
+            return generationModel
+        }
+        guard let trip = model.trip else { return nil }
+        let generation = PackingListGenerationViewModel(trip: trip, service: packingService, repository: model.repository)
+        generation.targetChecklistID = checklistID
+        generationModel = generation
+        return generation
+    }
+
     private func checklistCard(_ checklist: Checklist) -> some View {
         let destinationID = initialDestinationID.flatMap { id in model.trip?.destinations.contains(where: { $0.id == id }) == true ? id : nil }
         let filter = destinationID.map(ChecklistFilter.destination) ?? .all

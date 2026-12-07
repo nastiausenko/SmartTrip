@@ -21,6 +21,7 @@ struct SmartTripApp: App {
                         locationSearchService: dependencies.locationSearchService
                     )
                     .environment(\.weatherService, dependencies.weatherService)
+                    .environment(\.packingListGenerationService, dependencies.packingListGenerationService)
                     #if DEBUG
                     .task {
                         await dependencies.backendHealthCheck.runIfRequested(using: dependencies.backendHTTPClient)

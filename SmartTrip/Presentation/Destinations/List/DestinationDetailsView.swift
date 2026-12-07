@@ -67,7 +67,7 @@ struct DestinationDetailsView: View {
         }
         .sheet(isPresented: $showEdit) {
             if let destination {
-                AddDestinationView(searchService: locationSearchService, destination: destination) {
+                AddDestinationView(searchService: locationSearchService, destination: destination, trip: model.trip) {
                     try model.saveDestination($0)
                     model.reload(using: repository)
                     onChange()

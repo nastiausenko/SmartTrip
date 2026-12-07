@@ -69,12 +69,13 @@ struct TripDestinationsStepView: View {
         .foregroundStyle(TripStyle.ink)
         .tint(TripStyle.blue)
         .sheet(isPresented: $showAddDestination) {
-            AddDestinationView(searchService: locationSearchService, onSaveDestination: editor.updateDestination)
+            AddDestinationView(searchService: locationSearchService, trip: editor.draft, onSaveDestination: editor.updateDestination)
         }
         .sheet(item: $destinationToEdit) { destination in
             AddDestinationView(
                 searchService: locationSearchService,
                 destination: destination,
+                trip: editor.draft,
                 onSaveDestination: editor.updateDestination
             )
         }

@@ -109,12 +109,13 @@ struct DestinationsView: View {
         .toolbar(.hidden, for: .navigationBar)
         .preference(key: TripTabBarHiddenKey.self, value: true)
         .sheet(isPresented: $showAddDestination) {
-            AddDestinationView(searchService: locationSearchService, onSaveDestination: model.saveDestination)
+            AddDestinationView(searchService: locationSearchService, trip: model.trip, onSaveDestination: model.saveDestination)
         }
         .sheet(item: $destinationToEdit) { destination in
             AddDestinationView(
                 searchService: locationSearchService,
                 destination: destination,
+                trip: model.trip,
                 onSaveDestination: model.saveDestination
             )
         }

@@ -53,8 +53,12 @@ struct TripDetailsStepView: View {
             }
 
             HStack(alignment: .top, spacing: 16) {
-                OptionalDateField("Start date", date: $trip.startDate)
-                OptionalDateField("End date", date: $trip.endDate, earliestDate: trip.startDate ?? .distantPast)
+                OptionalDateField("Start date", date: $trip.startDate, latestDate: TripSchedule().limits(for: .tripStart, in: trip).latest ?? .distantFuture)
+                OptionalDateField("End date", date: $trip.endDate, earliestDate: TripSchedule().limits(for: .tripEnd, in: trip).earliest ?? .distantPast)
+            }
+
+            if let conflict = TripSchedule().conflicts(in: trip).first {
+                Label(conflict.localizedDescription, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(.orange)
             }
 
             VStack(alignment: .leading, spacing: 12) {
@@ -150,12 +154,6 @@ struct TripDetailsStepView: View {
         }
         .foregroundStyle(TripStyle.ink)
         .tint(TripStyle.blue)
-        .onChange(of: trip.startDate) {
-            if let startDate = trip.startDate, let endDate = trip.endDate,
-               !TripSchedule().isValid(startDate: startDate, endDate: endDate) {
-                trip.endDate = startDate
-            }
-        }
         .onChange(of: selectedPhoto) {
             Task {
                 guard let photo = selectedPhoto,

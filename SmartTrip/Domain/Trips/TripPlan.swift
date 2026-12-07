@@ -46,9 +46,7 @@ struct TripPlan: Identifiable, Hashable {
         }
         guard travelersCount > 0 else { throw TripValidationError.invalidTravelersCount }
         let schedule = TripSchedule(calendar: calendar)
-        guard schedule.isValid(startDate: startDate, endDate: endDate) else {
-            throw TripValidationError.invalidDates
-        }
+        try schedule.validate(self)
         guard Set(destinations.map(\.id)).count == destinations.count else {
             throw TripValidationError.duplicateDestinations
         }

@@ -8,7 +8,7 @@ final class ChecklistsViewModel {
     var errorMessage: String?
     private(set) var failedToLoad = false
     let tripID: UUID
-    private let repository: any TripRepository
+    let repository: any TripRepository
     private let onChange: () -> Void
 
     init(tripID: UUID, repository: any TripRepository, onChange: @escaping () -> Void) {
@@ -22,6 +22,8 @@ final class ChecklistsViewModel {
             errorMessage = nil
         } catch { failedToLoad = true; errorMessage = error.localizedDescription }
     }
+    func packingItemsAdded() { load(); onChange() }
+
     func save(_ checklist: Checklist) throws {
         try repository.saveChecklist(checklist, tripID: tripID)
         if var trip {

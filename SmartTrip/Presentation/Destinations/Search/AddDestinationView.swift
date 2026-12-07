@@ -19,12 +19,13 @@ struct AddDestinationView: View {
     init(
         searchService: any LocationSearchService,
         destination: DestinationPlan? = nil,
+        trip: TripPlan? = nil,
         onSaveDestination: @escaping (DestinationPlan) throws -> Void
     ) {
         self.searchService = searchService
         self.onSaveDestination = onSaveDestination
         isEditing = destination != nil
-        _editor = State(initialValue: DestinationEditorViewModel(destination: destination, searchService: searchService))
+        _editor = State(initialValue: DestinationEditorViewModel(destination: destination, searchService: searchService, trip: trip))
     }
 
     var body: some View {
@@ -121,12 +122,6 @@ struct AddDestinationView: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(TripStyle.background)
-        .onChange(of: editor.draft.arrivalDate) {
-            if let arrivalDate = editor.draft.arrivalDate, let departureDate = editor.draft.departureDate,
-               !TripSchedule().isValid(startDate: arrivalDate, endDate: departureDate) {
-                editor.draft.departureDate = arrivalDate
-            }
-        }
         .task(id: "\(destinationFocused):\(searchRetry):\(editor.searchText)") {
             if destinationFocused { await editor.search() }
         }
@@ -257,13 +252,17 @@ struct AddDestinationView: View {
             }
 
             HStack(alignment: .top, spacing: 16) {
-                OptionalDateField("Arrival date", date: $editor.draft.arrivalDate)
+                OptionalDateField("Arrival date", date: $editor.draft.arrivalDate, earliestDate: editor.arrivalLimits.earliest ?? .distantPast, latestDate: editor.arrivalLimits.latest ?? .distantFuture)
 
                 OptionalDateField(
                     "Departure date",
                     date: $editor.draft.departureDate,
-                    earliestDate: editor.draft.arrivalDate ?? .distantPast
+                    earliestDate: editor.departureLimits.earliest ?? .distantPast,
+                    latestDate: editor.departureLimits.latest ?? .distantFuture
                 )
+            }
+            if let message = editor.dateConflictMessage {
+                Label(message, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(.orange)
             }
         }
     }

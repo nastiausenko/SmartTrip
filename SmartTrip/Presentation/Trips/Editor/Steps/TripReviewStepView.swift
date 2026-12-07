@@ -30,9 +30,9 @@ struct TripReviewStepView: View {
                         .font(.system(size: 15))
                         .foregroundStyle(TripStyle.secondary)
                 }
-                Label(TripDateFormatting.range(start: trip.startDate, end: trip.endDate), systemImage: "calendar")
+                Label(TripDateFormatting.range(start: TripSchedule().availableRange(for: trip).start, end: TripSchedule().availableRange(for: trip).end), systemImage: "calendar")
                 Label("\(trip.travelersCount) travelers", systemImage: "person.2")
-                if let days = TripSchedule().days(startDate: trip.startDate, endDate: trip.endDate) {
+                if let days = TripSchedule().days(for: trip) {
                     Label("\(days) days", systemImage: "clock")
                 }
             }
