@@ -9,6 +9,11 @@ struct DestinationDetailsView: View {
     @State private var showWeather = false
     @State private var showEdit = false
     @State private var showDelete = false
+    @State private var showAccommodationEditor = false
+    @State private var showDeleteAccommodation = false
+    @State private var accommodationModel: AccommodationViewModel
+    @Environment(\.accommodationRepository) private var accommodationRepository
+    @Environment(\.accommodationSearchService) private var accommodationSearchService
     let destinationID: UUID
     let repository: any TripRepository
     let locationSearchService: any LocationSearchService
@@ -18,6 +23,7 @@ struct DestinationDetailsView: View {
          locationSearchService: any LocationSearchService,
          onSaveTrip: @escaping (TripPlan) throws -> Void, onChange: @escaping () -> Void) {
         _model = State(initialValue: DestinationsViewModel(trip: trip, onSave: onSaveTrip))
+        _accommodationModel = State(initialValue: AccommodationViewModel(tripID: trip.id, destinationID: destinationID))
         self.destinationID = destinationID
         self.repository = repository
         self.locationSearchService = locationSearchService
@@ -33,7 +39,7 @@ struct DestinationDetailsView: View {
             if let destination {
                 VStack(alignment: .leading, spacing: 14) {
                     summary(destination)
-                    TripRouteMap(destinations: [destination], showsRoute: false)
+                    TripRouteMap(destinations: [destination], showsRoute: false, accommodation: accommodationModel.accommodation)
                     DestinationWeatherCard(destination: destination, model: weatherModel, onRetry: { weatherRetry = UUID() })
                         .contentShape(RoundedRectangle(cornerRadius: 20))
                         .onTapGesture { if weatherModel.weather != nil { showWeather = true } }
@@ -59,7 +65,29 @@ struct DestinationDetailsView: View {
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .preference(key: TripTabBarHiddenKey.self, value: true)
-        .onAppear { model.reload(using: repository) }
+        .onAppear {
+            model.reload(using: repository)
+            if let accommodationRepository { accommodationModel.load(using: accommodationRepository) }
+        }
+        .sheet(isPresented: $showAccommodationEditor) {
+            if let accommodationRepository, let accommodationSearchService {
+                AccommodationEditorView(model: accommodationModel, repository: accommodationRepository,
+                                        searchService: accommodationSearchService,
+                                        destinationCoordinate: destination?.coordinate, onSave: onChange)
+            }
+        }
+        .confirmationDialog("Delete accommodation?", isPresented: $showDeleteAccommodation, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let accommodationRepository, accommodationModel.delete(using: accommodationRepository) { onChange() }
+            }
+            Button("Cancel", role: .cancel) { }
+        }
+        .alert("Couldn't update accommodation", isPresented: Binding(
+            get: { accommodationModel.errorMessage != nil && !showAccommodationEditor },
+            set: { if !$0 { accommodationModel.errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { }
+        } message: { Text(accommodationModel.errorMessage ?? "") }
         .navigationDestination(isPresented: $showWeather) {
             if let weather = weatherModel.weather {
                 WeatherDetailsView(weather: weather, destinationName: destination?.name ?? "")
@@ -189,10 +217,29 @@ struct DestinationDetailsView: View {
                 sectionIcon("bed.double")
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Accommodation").font(.system(size: 15, weight: .semibold))
-                    Text("Not added").font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
+                    Text(accommodationModel.accommodation?.name ?? "Not added")
+                        .font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
+                    if let accommodation = accommodationModel.accommodation {
+                        Text(accommodation.address).font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 0)
-            }.padding(.vertical, 16)
+                if accommodationModel.accommodation != nil {
+                    Menu {
+                        Button("Edit", systemImage: "pencil", action: editAccommodation)
+                        Button("Delete", systemImage: "trash", role: .destructive) { showDeleteAccommodation = true }
+                    } label: {
+                        Image(systemName: "ellipsis").frame(width: 44, height: 44)
+                    }.accessibilityLabel("Accommodation actions")
+                } else {
+                    Button(action: editAccommodation) {
+                        Image(systemName: "plus").frame(width: 44, height: 44)
+                    }.accessibilityLabel("Add accommodation")
+                }
+            }
+            .disabled(accommodationRepository == nil || accommodationSearchService == nil)
+            .padding(.vertical, 16)
             Divider().overlay(TripStyle.panel)
             NavigationLink {
                 ChecklistsView(tripID: model.trip.id, repository: repository, initialDestinationID: destinationID) {
@@ -211,6 +258,11 @@ struct DestinationDetailsView: View {
         }
         .padding(.horizontal, 16)
         .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private func editAccommodation() {
+        accommodationModel.beginEditing()
+        showAccommodationEditor = true
     }
 
     private var checklistRow: some View {

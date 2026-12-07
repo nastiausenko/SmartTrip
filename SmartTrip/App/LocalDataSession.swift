@@ -88,6 +88,14 @@ private struct SessionLocationService: LocationSearchService {
     }
 }
 
+private struct SessionAccommodationSearchService: AccommodationSearchService {
+    let base: any AccommodationSearchService
+    let lifetime: SessionLifetime
+    func search(query: String, near coordinate: GeographicCoordinate) async throws -> [LocationCandidate] {
+        try await lifetime.run { try await base.search(query: query, near: coordinate) }
+    }
+}
+
 extension AppDependencies {
     func scoped(to lifetime: SessionLifetime) -> AppDependencies {
         AppDependencies(backendHTTPClient: backendHTTPClient,
@@ -95,6 +103,8 @@ extension AppDependencies {
                         weatherService: SessionWeatherService(base: weatherService, lifetime: lifetime),
                         tripRepository: tripRepository,
                         locationSearchService: SessionLocationService(base: locationSearchService, lifetime: lifetime),
+                        accommodationRepository: accommodationRepository,
+                        accommodationSearchService: accommodationSearchService.map { SessionAccommodationSearchService(base: $0, lifetime: lifetime) },
                         lifetime: lifetime)
     }
 }

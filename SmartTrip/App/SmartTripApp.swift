@@ -25,6 +25,8 @@ struct SmartTripApp: App {
                         sessionCoordinator: coordinator
                     )
                     .id(session.identity)
+                    .environment(\.accommodationRepository, dependencies.accommodationRepository)
+                    .environment(\.accommodationSearchService, dependencies.accommodationSearchService)
                     .environment(\.weatherService, dependencies.weatherService)
                     .environment(\.packingListGenerationService, dependencies.packingListGenerationService)
                     #if DEBUG

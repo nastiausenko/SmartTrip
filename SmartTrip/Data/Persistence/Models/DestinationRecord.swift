@@ -41,4 +41,4 @@ extension TripSchemaV2 {
     }
 }
 
-typealias DestinationRecord = TripSchemaV2.Destination
+typealias DestinationRecord = TripSchemaV4.Destination

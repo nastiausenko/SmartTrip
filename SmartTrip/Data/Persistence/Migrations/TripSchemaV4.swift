@@ -1,0 +1,125 @@
+import Foundation
+import SwiftData
+
+enum TripSchemaV4: VersionedSchema {
+    static let versionIdentifier = Schema.Version(4, 0, 0)
+    static var models: [any PersistentModel.Type] {
+        [Trip.self, Destination.self, Place.self, Note.self, ChecklistRecord.self, ChecklistItemRecord.self, AccommodationRecord.self]
+    }
+}
+
+extension TripSchemaV4 {
+    @Model
+    class Trip {
+        var stableID: UUID?
+        var name: String
+        var tripDescription: String?
+        var startDate: Date?
+        var endDate: Date?
+        @Relationship(deleteRule: .cascade) var destinations: [Destination]
+        var travelersCount: Int
+        var coverAssetName: String?
+        @Attribute(.externalStorage) var coverPhotoData: Data?
+        var budgetAmount: Double?
+        var budgetCurrencyCode: String?
+        @Relationship(deleteRule: .cascade) var notes: [Note]
+
+        init(
+            id: UUID = UUID(),
+            name: String,
+            tripDescription: String?,
+            destinations: [Destination] = [],
+            startDate: Date? = nil,
+            endDate: Date? = nil,
+            travelersCount: Int,
+            coverAssetName: String? = nil,
+            coverPhotoData: Data? = nil,
+            budgetAmount: Double? = nil,
+            budgetCurrencyCode: String? = nil,
+            notes: [Note] = []
+        ) {
+            self.stableID = id
+            self.name = name
+            self.tripDescription = tripDescription
+            self.startDate = startDate
+            self.endDate = endDate
+            self.destinations = destinations
+            self.travelersCount = travelersCount
+            self.coverAssetName = coverAssetName
+            self.coverPhotoData = coverPhotoData
+            self.budgetAmount = budgetAmount
+            self.budgetCurrencyCode = budgetCurrencyCode
+            self.notes = notes
+        }
+    }
+}
+
+extension TripSchemaV4 {
+    @Model
+    class Destination {
+        var stableID: UUID?
+        var sortIndex: Int?
+        var latitude: Double?
+        var longitude: Double?
+        @Relationship(deleteRule: .cascade, inverse: \AccommodationRecord.destination)
+        var accommodation: AccommodationRecord?
+        var name: String
+        @Relationship(deleteRule: .cascade) var places: [Place]
+        var country: String?
+        var arrivalDate: Date?
+        var departureDate: Date?
+        var coverAssetName: String?
+
+        init(
+            id: UUID = UUID(),
+            name: String,
+            places: [Place] = [],
+            country: String? = nil,
+            arrivalDate: Date? = nil,
+            departureDate: Date? = nil,
+            coverAssetName: String? = nil,
+            sortIndex: Int? = nil,
+            latitude: Double? = nil,
+            longitude: Double? = nil
+        ) {
+            self.stableID = id
+            self.sortIndex = sortIndex
+            self.latitude = latitude
+            self.longitude = longitude
+            self.name = name
+            self.places = places
+            self.country = country
+            self.arrivalDate = arrivalDate
+            self.departureDate = departureDate
+            self.coverAssetName = coverAssetName
+        }
+    }
+}
+
+extension TripSchemaV4 {
+    @Model
+    class Place {
+        var name: String
+        var latitude: Double
+        var longtitude: Double
+        var category: Category
+
+        init(name: String, latitude: Double, longtitude: Double, category: Category) {
+            self.name = name
+            self.latitude = latitude
+            self.longtitude = longtitude
+            self.category = category
+        }
+    }
+}
+
+extension TripSchemaV4 {
+    @Model
+    class Note {
+        var text: String
+
+        init(text: String) {
+            self.text = text
+        }
+    }
+}

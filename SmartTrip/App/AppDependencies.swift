@@ -13,6 +13,9 @@ struct AppDependencies {
     let tripRepository: any TripRepository
     let locationSearchService: any LocationSearchService
 
+    var accommodationRepository: (any AccommodationRepository)? = nil
+    var accommodationSearchService: (any AccommodationSearchService)? = nil
+
     var lifetime: SessionLifetime = SessionLifetime()
 
     func invalidate() {
@@ -44,12 +47,15 @@ struct AppDependencies {
         let packingService: any PackingListGenerationService
         if scope == .guest { packingService = SignInRequiredPackingService() }
         else { packingService = BackendPackingListGenerationService(client: backendClient, weatherService: weatherService) }
+        let repository = SwiftDataTripRepository(container: container)
         return AppDependencies(
             backendHTTPClient: backendClient,
             packingListGenerationService: packingService,
             weatherService: weatherService,
-            tripRepository: SwiftDataTripRepository(container: container),
-            locationSearchService: MapKitLocationSearchService()
+            tripRepository: repository,
+            locationSearchService: MapKitLocationSearchService(),
+            accommodationRepository: repository,
+            accommodationSearchService: MapKitAccommodationSearchService()
         ).scoped(to: SessionLifetime())
     }
 }

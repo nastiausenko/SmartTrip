@@ -4,6 +4,7 @@ import MapKit
 struct TripRouteMap: View {
     let destinations: [DestinationPlan]
     var showsRoute = true
+    var accommodation: Accommodation? = nil
 
     @State private var camera: MapCameraPosition = .automatic
     @State private var showFullMap = false
@@ -22,8 +23,8 @@ struct TripRouteMap: View {
                             .background(.white.opacity(0.95), in: Capsule())
                     }
                     .buttonStyle(.plain)
-                    .disabled(stops.isEmpty)
-                    .opacity(stops.isEmpty ? 0 : 1)
+                    .disabled(stops.isEmpty && accommodation == nil)
+                    .opacity(stops.isEmpty && accommodation == nil ? 0 : 1)
                     .accessibilityLabel(showsRoute ? "Open trip map" : "Open destination map")
                     .padding(10)
                 }
@@ -39,13 +40,8 @@ struct TripRouteMap: View {
         }
         .padding(4)
         .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 22))
-        .onChange(of: destinations, initial: true) {
-            if !showsRoute, let stop = stops.first {
-                camera = .region(MKCoordinateRegion(center: stop.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.12, longitudeDelta: 0.12)))
-            } else {
-                camera = .automatic
-            }
-        }
+        .onChange(of: destinations, initial: true) { updateCamera() }
+        .onChange(of: accommodation) { updateCamera() }
         .sheet(isPresented: $showFullMap) {
             NavigationStack {
                 routeMap
@@ -64,7 +60,7 @@ struct TripRouteMap: View {
 
     private var routeMap: some View {
         Group {
-            if stops.isEmpty {
+            if stops.isEmpty && accommodation == nil {
                 ContentUnavailableView {
                     Label(destinations.isEmpty ? "No destinations yet" : "Locations not set", systemImage: "map")
                         .font(.system(size: 16, weight: .semibold))
@@ -78,6 +74,12 @@ struct TripRouteMap: View {
                         MapPolyline(coordinates: leg.coordinates)
                             .stroke(TripStyle.blue, style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
                     }
+                    if let accommodation {
+                        Marker(accommodation.name, systemImage: "house.fill", coordinate: CLLocationCoordinate2D(
+                            latitude: accommodation.coordinate.latitude, longitude: accommodation.coordinate.longitude
+                        ))
+                        .tint(.orange)
+                    }
                     ForEach(stops) { stop in
                         Marker(showsRoute ? "\(stop.number). \(stop.name)" : stop.name, coordinate: stop.coordinate)
                             .tint(TripStyle.blue)
@@ -86,6 +88,23 @@ struct TripRouteMap: View {
                 .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
             }
         }
+    }
+
+    private func updateCamera() {
+        guard !showsRoute else {
+            camera = .automatic
+            return
+        }
+        let center = accommodation?.coordinate ?? destinations.first?.coordinate
+        guard let center, center.isValid else {
+            camera = .automatic
+            return
+        }
+        // Set a position only when the underlying destination/accommodation changes; gestures remain free.
+        camera = .region(MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude),
+            span: MKCoordinateSpan(latitudeDelta: 0.12, longitudeDelta: 0.12)
+        ))
     }
 
     private var stops: [MapStop] {

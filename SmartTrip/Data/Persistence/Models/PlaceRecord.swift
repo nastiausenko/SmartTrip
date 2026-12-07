@@ -18,7 +18,7 @@ extension TripSchemaV2 {
     }
 }
 
-typealias PlaceRecord = TripSchemaV2.Place
+typealias PlaceRecord = TripSchemaV4.Place
 
 enum Category: String, Codable, CaseIterable {
     case landmark, museum, nature, food, cafe, shopping, enterteinment, nightlife, viewpoint
