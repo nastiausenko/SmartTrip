@@ -38,7 +38,7 @@ internal static class PackingListChecks
     {
         ApplicationName = typeof(SmartTripHost).Assembly.GetName().Name,
         EnvironmentName = "Development",
-        Args = ["--Server:DevelopmentPort=0", "--Server:RequestsPerMinute=1000", $"--DevAccess:Token={Token}", .. args]
+        Args = ["--Authentication:Mode=LocalDevelopment", "--Server:DevelopmentPort=0", "--Server:RequestsPerMinute=1000", $"--DevAccess:Token={Token}", .. args]
     }, services => services.AddSingleton<ILlmClient>(stub));
 
     private static Task<HttpResponseMessage> Post(HttpClient client, string body) =>

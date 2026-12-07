@@ -20,15 +20,18 @@ final class BackendHTTPClient {
     private let configuration: BackendConfiguration
     private let session: URLSession
     private let bearerToken: () async throws -> String?
+    private let refreshBearerToken: (() async throws -> String?)?
     private let redirectDelegate = BackendRedirectDelegate()
 
     init(
         configuration: BackendConfiguration,
         session: URLSession? = nil,
-        bearerToken: @escaping () async throws -> String? = { nil }
+        bearerToken: @escaping () async throws -> String? = { nil },
+        refreshBearerToken: (() async throws -> String?)? = nil
     ) {
         self.configuration = configuration
         self.bearerToken = bearerToken
+        self.refreshBearerToken = refreshBearerToken
         // Do not persist credentials, cookies, or backend responses to disk.
         if let session {
             self.session = session
@@ -83,6 +86,10 @@ final class BackendHTTPClient {
         requiresAuthorization: Bool = true,
         accept: String = "application/json"
     ) async throws -> Data {
+        try await requestData(path: path, method: method, body: body, requiresAuthorization: requiresAuthorization, accept: accept, refreshed: false)
+    }
+
+    private func requestData(path: String, method: Method, body: Data?, requiresAuthorization: Bool, accept: String, refreshed: Bool) async throws -> Data {
         guard isActive else { throw CancellationError() }
         try Task.checkCancellation()
         var request = URLRequest(url: try configuration.url(for: path), timeoutInterval: configuration.timeout)
@@ -92,7 +99,8 @@ final class BackendHTTPClient {
         request.setValue(accept, forHTTPHeaderField: "Accept")
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         if requiresAuthorization {
-            guard let token = try await bearerToken(), !token.isEmpty,
+            let getToken = refreshed ? (refreshBearerToken ?? bearerToken) : bearerToken
+            guard let token = try await getToken(), !token.isEmpty,
                   token.unicodeScalars.allSatisfy({ CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~+/=").contains($0) }) else {
                 throw BackendHTTPError.missingBearerToken
             }
@@ -120,6 +128,14 @@ final class BackendHTTPClient {
         guard (200..<300).contains(response.statusCode) else {
             let isProblem = response.mimeType?.lowercased() == "application/problem+json"
             let problem = isProblem ? try? JSONDecoder().decode(BackendProblemDetails.self, from: result.0) : nil
+            // Only a middleware challenge guarantees that the POST never reached the LLM.
+            if requiresAuthorization, !refreshed, refreshBearerToken != nil,
+               response.statusCode == 401, problem?.code == "unauthorized",
+               response.value(forHTTPHeaderField: "WWW-Authenticate") == "Bearer",
+               path == "/api/v1/ai/packing-list" {
+                return try await requestData(path: path, method: method, body: body,
+                    requiresAuthorization: requiresAuthorization, accept: accept, refreshed: true)
+            }
             throw BackendHTTPError.http(
                 status: response.statusCode, problem: problem,
                 retryAfter: response.value(forHTTPHeaderField: "Retry-After")

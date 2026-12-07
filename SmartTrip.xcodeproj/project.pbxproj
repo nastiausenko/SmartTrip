@@ -88,7 +88,6 @@
 		5D169F1830C74B5100FC7420 /* Recovered References */ = {
 			isa = PBXGroup;
 			children = (
-				A40000000000000000000001 /* GoogleService-Info.plist */,
 				A40000000000000000000001 /* Configuration/GoogleService-Info.plist */,
 			);
 			name = "Recovered References";

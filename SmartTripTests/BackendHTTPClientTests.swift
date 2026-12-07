@@ -39,6 +39,41 @@ final class BackendHTTPClientTests: XCTestCase {
         catch { XCTAssertTrue(error is CancellationError) }
     }
 
+    func testMiddlewareChallengeRefreshesTokenAndRetriesPostOnlyOnce() async throws {
+        var calls = 0
+        var refreshes = 0
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [BackendStubProtocol.self]
+        BackendStubProtocol.handler = { request in
+            calls += 1
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), calls == 1 ? "Bearer expired" : "Bearer fresh")
+            return (401, ["Content-Type": "application/problem+json", "WWW-Authenticate": "Bearer"], Data(#"{"code":"unauthorized"}"#.utf8))
+        }
+        let client = BackendHTTPClient(configuration: BackendConfiguration(baseURL: "https://example.com"),
+            session: URLSession(configuration: configuration), bearerToken: { "expired" },
+            refreshBearerToken: { refreshes += 1; return "fresh" })
+        do { _ = try await client.data(path: "/api/v1/ai/packing-list", method: .post, body: Data("{}".utf8)); XCTFail("Expected unauthorized") }
+        catch { guard case BackendHTTPError.http(status: 401, problem: _, retryAfter: _) = error else { return XCTFail("Unexpected error") } }
+        XCTAssertEqual(calls, 2)
+        XCTAssertEqual(refreshes, 1)
+    }
+
+    func testNonChallengeFailuresNeverRetryAI() async throws {
+        for status in [401, 403, 429, 503] {
+            var calls = 0
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [BackendStubProtocol.self]
+            BackendStubProtocol.handler = { _ in calls += 1; return (status, [:], Data()) }
+            let client = BackendHTTPClient(configuration: BackendConfiguration(baseURL: "https://example.com"),
+                session: URLSession(configuration: configuration), bearerToken: { "token" },
+                refreshBearerToken: { XCTFail("Unexpected refresh"); return "fresh" })
+            do { _ = try await client.data(path: "/api/v1/ai/packing-list", method: .post); XCTFail("Expected error") }
+            catch { }
+            XCTAssertEqual(calls, 1)
+        }
+    }
+
     func testJSONRequestAndResponseWithBearer() async throws {
         BackendStubProtocol.handler = { request in
             XCTAssertEqual(request.url?.absoluteString, "http://127.0.0.1:5080/test")

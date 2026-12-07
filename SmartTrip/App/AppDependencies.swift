@@ -37,19 +37,16 @@ struct AppDependencies {
         let container = try factory.open(scope)
         let weatherService = OpenMeteoWeatherService()
         let configuration = BackendConfiguration.live()
-        let backendClient = BackendHTTPClient(configuration: configuration, bearerToken: {
-            #if DEBUG
-            if let url = configuration.baseURL.flatMap(URL.init(string:)),
-               url.host == "127.0.0.1", let token = ProcessInfo.processInfo.environment["SMARTTRIP_BACKEND_BEARER_TOKEN"],
-               !token.isEmpty { return token }
-            #endif
-            guard configuration.baseURL.flatMap(URL.init(string:))?.scheme == "https",
-                  case let .account(projectID, uid) = scope, let tokenProvider else { return nil }
-            return try await tokenProvider.idToken(for: AuthUser(projectID: projectID, uid: uid, displayName: nil), forceRefresh: false)
-        })
+        let authorization = BackendAuthorization(scope: scope, configuration: configuration, provider: tokenProvider)
+        let backendClient = BackendHTTPClient(configuration: configuration,
+            bearerToken: { try await authorization.token(forceRefresh: false) },
+            refreshBearerToken: { try await authorization.token(forceRefresh: true) })
+        let packingService: any PackingListGenerationService
+        if scope == .guest { packingService = SignInRequiredPackingService() }
+        else { packingService = BackendPackingListGenerationService(client: backendClient, weatherService: weatherService) }
         return AppDependencies(
             backendHTTPClient: backendClient,
-            packingListGenerationService: BackendPackingListGenerationService(client: backendClient, weatherService: weatherService),
+            packingListGenerationService: packingService,
             weatherService: weatherService,
             tripRepository: SwiftDataTripRepository(container: container),
             locationSearchService: MapKitLocationSearchService()

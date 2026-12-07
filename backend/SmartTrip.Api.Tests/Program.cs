@@ -9,6 +9,7 @@ using SmartTrip.Api;
 await LlmChecks.RunAsync();
 await OpenAIChecks.RunAsync();
 await PackingListChecks.RunAsync();
+await FirebaseAuthChecks.RunAsync();
 if (args.Contains("--llm-packing-only", StringComparer.Ordinal)) return;
 
 var token = Guid.NewGuid().ToString("N");
@@ -82,15 +83,12 @@ await using (var app = CreateHost("Development", "--Server:RequestTimeoutSeconds
     await RequireProblem(response, HttpStatusCode.GatewayTimeout, "request_timeout");
 }
 
-await using (var app = CreateHost("Production", "--urls=http://127.0.0.1:0"))
+try
 {
-    app.MapGet("/probe", () => Results.Ok());
-    await app.StartAsync();
-    using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
-    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-    using var response = await client.GetAsync("/probe");
-    await RequireProblem(response, HttpStatusCode.Unauthorized, "unauthorized");
+    await using var invalid = CreateHost("Production", "--urls=http://127.0.0.1:0");
+    throw new Exception("Production accepted LocalDevelopment auth mode.");
 }
+catch (InvalidOperationException) { }
 
 await using (var app = CreateHost("Development"))
 {
@@ -114,7 +112,7 @@ WebApplication CreateHost(string environment, params string[] args) => SmartTrip
 {
     ApplicationName = typeof(SmartTripHost).Assembly.GetName().Name,
     EnvironmentName = environment,
-    Args = ["--Server:DevelopmentPort=0", $"--DevAccess:Token={token}", .. args]
+    Args = ["--Authentication:Mode=LocalDevelopment", "--Server:DevelopmentPort=0", $"--DevAccess:Token={token}", .. args]
 });
 
 static async Task RequireProblem(HttpResponseMessage response, HttpStatusCode status, string code)

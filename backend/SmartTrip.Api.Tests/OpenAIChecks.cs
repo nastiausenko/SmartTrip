@@ -194,7 +194,7 @@ internal static class OpenAIChecks
         await using var app = SmartTripHost.Build(new WebApplicationOptions
         {
             ApplicationName = typeof(SmartTripHost).Assembly.GetName().Name, EnvironmentName = Environments.Development,
-            Args = ["--Server:DevelopmentPort=0", "--Server:RequestsPerMinute=100", "--Ai:Provider=OpenAI", $"--Ai:OpenAI:ApiKey={Key}", "--Ai:OpenAI:Model=gpt-5.4-mini", "--DevAccess:Token=openai-test-token"]
+            Args = ["--Authentication:Mode=LocalDevelopment", "--Server:DevelopmentPort=0", "--Server:RequestsPerMinute=100", "--Ai:Provider=OpenAI", $"--Ai:OpenAI:ApiKey={Key}", "--Ai:OpenAI:Model=gpt-5.4-mini", "--DevAccess:Token=openai-test-token"]
         }, services =>
         {
             services.AddHttpClient<OpenAILlmClient>().ConfigurePrimaryHttpMessageHandler(() => new Handler(async (request, ct) =>

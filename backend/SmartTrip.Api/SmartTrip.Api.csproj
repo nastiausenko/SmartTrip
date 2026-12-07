@@ -5,4 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>SmartTrip.Api-ea5da783-7fcc-4fd7-a613-fe228e534782</UserSecretsId>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FirebaseAdmin" Version="3.7.1" />
+  </ItemGroup>
 </Project>

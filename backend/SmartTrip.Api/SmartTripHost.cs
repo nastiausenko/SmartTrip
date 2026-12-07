@@ -1,4 +1,8 @@
 using System.Diagnostics;
+using System.Security.Claims;
+using FirebaseAdmin;
+using Google.Apis.Auth.OAuth2;
+using SmartTrip.Api.Authentication;
 using SmartTrip.Api.Features.PackingList;
 using SmartTrip.Api.Integrations.LLM;
 using System.Net;
@@ -32,11 +36,35 @@ public static class SmartTripHost
         builder.Services.AddHealthChecks();
         builder.Services.AddLlmClient();
         builder.Services.AddTransient<PackingListGenerator>();
-        builder.Services.AddAuthentication(DevelopmentBearerHandler.SchemeName)
-            .AddScheme<AuthenticationSchemeOptions, DevelopmentBearerHandler>(DevelopmentBearerHandler.SchemeName, _ => { });
-        builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(
-            new AuthorizationPolicyBuilder(DevelopmentBearerHandler.SchemeName)
-                .RequireAuthenticatedUser().Build());
+        var authMode = builder.Configuration["Authentication:Mode"] ?? "Firebase";
+        var localAuth = authMode == "LocalDevelopment";
+        if (authMode != "Firebase" && !localAuth || localAuth && !builder.Environment.IsDevelopment())
+            throw new InvalidOperationException("Invalid Authentication:Mode for this environment.");
+        var scheme = localAuth ? DevelopmentBearerHandler.SchemeName : FirebaseBearerHandler.SchemeName;
+        if (localAuth)
+        {
+            if (string.IsNullOrWhiteSpace(builder.Configuration["DevAccess:Token"]))
+                throw new InvalidOperationException("LocalDevelopment requires DevAccess:Token.");
+            builder.Services.AddAuthentication(scheme)
+                .AddScheme<AuthenticationSchemeOptions, DevelopmentBearerHandler>(scheme, _ => { });
+        }
+        else
+        {
+            var projectId = builder.Configuration["Firebase:ProjectId"];
+            if (string.IsNullOrWhiteSpace(projectId)) throw new InvalidOperationException("Firebase:ProjectId is required.");
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FIREBASE_AUTH_EMULATOR_HOST")))
+                throw new InvalidOperationException("Auth emulator is not supported by this host.");
+            builder.Services.AddSingleton<IFirebaseTokenValidator>(_ => new FirebaseTokenValidator(
+                FirebaseApp.Create(new AppOptions { ProjectId = projectId, Credential = GoogleCredential.GetApplicationDefault() },
+                    "smarttrip-" + Guid.NewGuid().ToString("N"))));
+            builder.Services.AddAuthentication(scheme)
+                .AddScheme<AuthenticationSchemeOptions, FirebaseBearerHandler>(scheme, _ => { });
+        }
+        var authorizationPolicy = new AuthorizationPolicyBuilder(scheme).RequireAuthenticatedUser()
+            .RequireClaim(ClaimTypes.NameIdentifier)
+            .RequireAssertion(context => context.User.FindFirst("sign_in_provider")?.Value != "anonymous").Build();
+        builder.Services.AddAuthorizationBuilder()
+            .SetDefaultPolicy(authorizationPolicy).SetFallbackPolicy(authorizationPolicy);
 
         builder.WebHost.ConfigureKestrel(kestrel =>
         {
@@ -58,19 +86,19 @@ public static class SmartTripHost
             WriteTimeoutResponse = context => WriteProblem(context, StatusCodes.Status504GatewayTimeout)
         });
 
-        // One configured development credential means one local quota partition.
+        // Only verified identities reach these per-process UID partitions.
         builder.Services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
                 PartitionedRateLimiter.Create<HttpContext, string>(context => IsProtected(context)
-                    ? RateLimitPartition.GetConcurrencyLimiter("dev", _ => new ConcurrencyLimiterOptions
+                    ? RateLimitPartition.GetConcurrencyLimiter(PartitionKey(context), _ => new ConcurrencyLimiterOptions
                     {
                         PermitLimit = concurrent, QueueLimit = 0
                     })
                     : RateLimitPartition.GetNoLimiter("unlimited")),
                 PartitionedRateLimiter.Create<HttpContext, string>(context => IsProtected(context)
-                    ? RateLimitPartition.GetFixedWindowLimiter("dev", _ => new FixedWindowRateLimiterOptions
+                    ? RateLimitPartition.GetFixedWindowLimiter(PartitionKey(context), _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = requests, Window = TimeSpan.FromMinutes(1), QueueLimit = 0
                     })
@@ -85,6 +113,7 @@ public static class SmartTripHost
 
         configureServices?.Invoke(builder.Services);
         var app = builder.Build();
+        if (!localAuth) _ = app.Services.GetRequiredService<IFirebaseTokenValidator>();
         if (app.Environment.IsDevelopment())
         {
             var provider = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<LlmOptions>>().Value.Provider;
@@ -139,6 +168,9 @@ public static class SmartTripHost
         return app;
     }
 
+    private static string PartitionKey(HttpContext context) =>
+        context.User.Identity?.AuthenticationType + ":" + context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
     private static bool IsProtected(HttpContext context) =>
         context.GetEndpoint() is { } endpoint &&
         endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null &&
@@ -149,7 +181,7 @@ public static class SmartTripHost
         context.Response.StatusCode = status;
         var problem = new ProblemDetails { Status = status };
         problem.Extensions["traceId"] = context.TraceIdentifier;
-        problem.Extensions["code"] = code ?? CodeFor(status);
+        problem.Extensions["code"] = code ?? (context.Items.ContainsKey("auth_unavailable") ? "auth_unavailable" : CodeFor(status));
         var written = await context.RequestServices.GetRequiredService<IProblemDetailsService>()
             .TryWriteAsync(new ProblemDetailsContext
             {

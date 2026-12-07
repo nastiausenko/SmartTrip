@@ -141,7 +141,7 @@ internal static class GeminiDiagnosticChecks
         {
             ApplicationName = typeof(SmartTripHost).Assembly.GetName().Name,
             EnvironmentName = Environments.Development,
-            Args = ["--Server:DevelopmentPort=0", "--Server:RequestsPerMinute=100", "--DevAccess:Token=diagnostic-test-token"]
+            Args = ["--Authentication:Mode=LocalDevelopment", "--Server:DevelopmentPort=0", "--Server:RequestsPerMinute=100", "--DevAccess:Token=diagnostic-test-token"]
         }, services => services.AddSingleton<ILlmClient>(adapter));
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };

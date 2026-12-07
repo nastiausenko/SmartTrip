@@ -20,7 +20,7 @@ internal sealed class DevelopmentBearerHandler(
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (!environment.IsDevelopment() ||
+        if (!environment.IsDevelopment() || configuration["Authentication:Mode"] != "LocalDevelopment" ||
             Context.Connection.RemoteIpAddress is not { } remote || !IPAddress.IsLoopback(remote) ||
             Context.Connection.LocalIpAddress is not { } local || !IPAddress.IsLoopback(local))
         {
