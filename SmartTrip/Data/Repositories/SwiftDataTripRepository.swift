@@ -75,10 +75,12 @@ final class SwiftDataTripRepository: TripRepository {
                 context.insert(record)
                 // Insert defaults only on creation, in the same transaction as the trip.
                 for (index, checklist) in Checklist.defaultsForNewTrip().enumerated() {
-                    context.insert(ChecklistRecord(
+                    let record = ChecklistRecord(
                         id: checklist.id, tripID: trip.id, name: checklist.name,
                         description: checklist.description, type: checklist.type.rawValue, sortIndex: index
-                    ))
+                    )
+                    record.items = checklist.items.enumerated().map { ChecklistItemRecord(item: $0.element, sortIndex: $0.offset) }
+                    context.insert(record)
                 }
             }
 

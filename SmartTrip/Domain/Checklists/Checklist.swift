@@ -22,7 +22,7 @@ struct Checklist: Identifiable, Hashable {
         [
             Checklist(name: "Packing list", type: .packing),
             Checklist(name: "Before departure", type: .preparation),
-            Checklist(name: "Documents", type: .documents)
+            Checklist(name: "Documents", type: .documents, items: ["ID card", "Passport", "Tickets", "Booking confirmations", "Travel insurance"].map { ChecklistItem(name: $0, category: "Documents") })
         ]
     }
 

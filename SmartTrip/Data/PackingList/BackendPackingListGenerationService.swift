@@ -1,4 +1,7 @@
 import Foundation
+#if DEBUG
+import OSLog
+#endif
 
 @MainActor
 final class BackendPackingListGenerationService: PackingListGenerationService {
@@ -27,9 +30,10 @@ final class BackendPackingListGenerationService: PackingListGenerationService {
         guard try JSONEncoder().encode(request).count <= 32768 else { throw PackingListGenerationError.invalidContext }
         try Task.checkCancellation()
         do {
-            let response = try await client.json(
-                PackingListResponseDTO.self, path: "/api/v1/ai/packing-list", method: .post, body: request
+            let data = try await client.data(
+                path: "/api/v1/ai/packing-list", method: .post, body: JSONEncoder().encode(request)
             )
+            let response = try decode(data)
             try Task.checkCancellation()
             let refs = Dictionary(uniqueKeysWithValues: trip.destinations.enumerated().map { ("d\($0.offset + 1)", $0.element.id) })
             return try makeDraft(response, refs: refs)
@@ -37,20 +41,38 @@ final class BackendPackingListGenerationService: PackingListGenerationService {
         catch let error as BackendHTTPError { throw map(error) }
     }
 
+    private func decode(_ data: Data) throws -> PackingListResponseDTO {
+        do { return try JSONDecoder().decode(PackingListResponseDTO.self, from: data) }
+        catch {
+            let reason: String
+            switch error {
+            case DecodingError.keyNotFound: reason = "missing_field"
+            case DecodingError.typeMismatch: reason = "wrong_type"
+            case DecodingError.valueNotFound: reason = "null_required_field"
+            case DecodingError.dataCorrupted: reason = "malformed_json"
+            default: reason = "unsupported_fields"
+            }
+            diagnose("ios_decode: " + reason)
+            throw PackingListGenerationError.invalidResponse
+        }
+    }
+
     private func makeDraft(_ response: PackingListResponseDTO, refs: [String: UUID]) throws -> Checklist {
-        guard (1...60).contains(response.items.count) else { throw PackingListGenerationError.invalidResponse }
-        let categories: Set<String> = ["Clothing", "Footwear", "Toiletries", "Health", "Documents", "Electronics", "Accessories", "Other"]
+        guard (1...60).contains(response.items.count) else { throw invalidDraft("item_count") }
+        let categories: Set<String> = ["Clothing", "Footwear", "Toiletries", "Health", "Electronics", "Accessories", "Other"]
         var names: Set<String> = []
         let items = try response.items.map { item in
             let key = String(String.UnicodeScalarView(item.name.precomposedStringWithCompatibilityMapping.unicodeScalars.filter {
                 CharacterSet.letters.contains($0) || CharacterSet.decimalDigits.contains($0)
             })).uppercased()
-            guard validPackingText(item.name, limit: 100), categories.contains(item.category),
-                  item.quantity.map({ (1...100).contains($0) }) ?? true,
-                  item.note.map({ $0.utf16.count <= 300 && !$0.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) }) ?? true,
-                  names.insert(key).inserted,
-                  Set(item.destinationRefs).count == item.destinationRefs.count,
-                  item.destinationRefs.allSatisfy({ refs[$0] != nil }) else { throw PackingListGenerationError.invalidResponse }
+            guard validPackingText(item.name, limit: 100) else { throw invalidDraft("name") }
+            guard categories.contains(item.category) else { throw invalidDraft("category") }
+            guard item.quantity.map({ (1...100).contains($0) }) ?? true else { throw invalidDraft("quantity") }
+            guard item.note.map({ $0.utf16.count <= 300 && !$0.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) }) ?? true
+            else { throw invalidDraft("note") }
+            guard names.insert(key).inserted else { throw invalidDraft("duplicate_name") }
+            guard Set(item.destinationRefs).count == item.destinationRefs.count,
+                  item.destinationRefs.allSatisfy({ refs[$0] != nil }) else { throw invalidDraft("destination_refs") }
             return ChecklistItem(
                 name: item.name.trimmingCharacters(in: .whitespacesAndNewlines), category: item.category,
                 quantity: item.quantity, note: item.note ?? "", isCompleted: false,
@@ -60,15 +82,37 @@ final class BackendPackingListGenerationService: PackingListGenerationService {
         return Checklist(name: String(localized: "Packing list"), type: .packing, items: items)
     }
 
+    private func invalidDraft(_ reason: String) -> PackingListGenerationError {
+        diagnose("ios_validation: " + reason)
+        return .invalidResponse
+    }
+
+    private func diagnose(_ reason: String) {
+        #if DEBUG
+        // Only application-owned codes, never response values, context or credentials.
+        Logger(subsystem: "SmartTrip", category: "PackingList").warning("Packing list rejected: \(reason, privacy: .public)")
+        #endif
+    }
+
     private func map(_ error: BackendHTTPError) -> PackingListGenerationError {
         switch error {
         case .notConfigured, .invalidConfiguration, .invalidPath: return .notConfigured
         case .missingBearerToken: return .accessDenied
         case .timedOut: return .timedOut
         case .network: return .networkUnavailable
-        case .invalidResponse, .decoding: return .invalidResponse
+        case .invalidResponse:
+            diagnose("http_response: invalid_envelope")
+            return .invalidResponse
+        case .decoding:
+            diagnose("ios_decode: invalid_contract")
+            return .invalidResponse
         case .encoding: return .invalidContext
         case let .http(status, problem, retryAfter):
+            let knownCodes: Set<String> = ["llm_not_configured", "llm_quota_exceeded", "llm_provider_rejected", "llm_invalid_response", "llm_incomplete_response", "llm_refused", "llm_unavailable", "llm_timeout"]
+            let code = problem?.code.flatMap { knownCodes.contains($0) ? $0 : nil } ?? "unknown"
+            diagnose("backend_http: \(status) code: \(code)")
+            if status == 502 && code == "llm_incomplete_response" { return .incompleteResponse }
+            if status == 502 && code == "llm_provider_rejected" { return .serviceUnavailable }
             if status == 503 && problem?.code == "llm_not_configured" { return .notConfigured }
             if status == 429 || problem?.code == "llm_quota_exceeded" { return .rateLimited(retryAfter: retryAfter) }
             switch status {

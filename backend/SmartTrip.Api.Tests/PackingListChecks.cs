@@ -49,6 +49,7 @@ internal static class PackingListChecks
         foreach (var body in new[]
         {
             Minimal,
+            """{"language":"uk","durationDays":16,"destinations":[{"ref":"d1","city":"Ottawa","country":"Canada"}]}""",
             """{"language":"en-US","destinations":[{"ref":"d1","city":"Kyiv","country":"Ukraine"}]}""",
             """{"language":"uk","durationDays":5,"destinations":null,"weather":null,"activities":null}""",
             """{"language":"uk","destinations":[{"ref":"d1","city":"Kyiv","country":"Ukraine","arrivalDate":"2026-06-01"}]}"""
@@ -65,6 +66,9 @@ internal static class PackingListChecks
             Require(stub.LastRequest.SystemInstruction.Contains("ENTIRE trip") && stub.LastRequest.SystemInstruction.Contains("historicalEstimate"), "Specialized server instruction");
             var itemsSchema = stub.LastRequest.ResponseSchema.GetProperty("properties").GetProperty("items");
             Require(itemsSchema.GetProperty("type").GetString() == "array" && !itemsSchema.TryGetProperty("maxItems", out _), "Gemini schema avoids array state expansion");
+            var categories = itemsSchema.GetProperty("items").GetProperty("properties").GetProperty("category").GetProperty("enum");
+            Require(categories.EnumerateArray().Select(value => value.GetString()).SequenceEqual(
+                new[] { "Clothing", "Footwear", "Toiletries", "Health", "Electronics", "Accessories", "Other" }), "Exact AI categories exclude Documents");
             var refsSchema = itemsSchema.GetProperty("items").GetProperty("properties").GetProperty("destinationRefs");
             Require(!refsSchema.TryGetProperty("maxItems", out _) && !refsSchema.TryGetProperty("uniqueItems", out _), "Gemini-compatible destination refs schema");
         }
@@ -136,7 +140,7 @@ internal static class PackingListChecks
         {
             "null", "[]", "{}", """{"items":null}""", """{"items":[]}""", """{"items":[null]}""",
             """{"items":[{"name":"Shirt","category":"Clothing"}]}""",
-            Item("\"category\":\"Unknown\""), Item("\"quantity\":0"), Item("\"quantity\":101"),
+            Item("\"category\":\"Documents\""), Item("\"category\":\"Unknown\""), Item("\"quantity\":0"), Item("\"quantity\":101"),
             Item("\"quantity\":1.5"), Item("\"quantity\":\"2\""),
             Item("\"destinationRefs\":[\"other\"]"), Item("\"destinationRefs\":[null]"),
             """{"items":[{"name":"Shirt","category":"Clothing","destinationRefs":["d1","d1"]}]}""",

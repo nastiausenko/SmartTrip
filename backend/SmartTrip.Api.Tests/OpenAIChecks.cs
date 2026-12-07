@@ -206,7 +206,7 @@ internal static class OpenAIChecks
                 var item = schema.GetProperty("properties").GetProperty("items").GetProperty("items");
                 Require(!schema.GetProperty("additionalProperties").GetBoolean() && !item.GetProperty("additionalProperties").GetBoolean(), "Closed strict objects");
                 Require(item.GetProperty("required").GetArrayLength() == 5 && item.GetProperty("properties").GetProperty("quantity").GetProperty("type")[1].GetString() == "null", "Packing optional fields required but nullable for OpenAI");
-                Require(item.GetProperty("properties").GetProperty("category").GetProperty("enum").GetArrayLength() == 8, "Packing categories preserved");
+                Require(item.GetProperty("properties").GetProperty("category").GetProperty("enum").GetArrayLength() == 7, "Packing categories preserved");
                 return Response(reply, status);
             }));
             services.AddHttpClient<GeminiLlmClient>().ConfigurePrimaryHttpMessageHandler(() => new Handler((_, _) =>

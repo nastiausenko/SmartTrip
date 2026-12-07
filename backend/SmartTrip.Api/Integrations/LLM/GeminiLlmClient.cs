@@ -74,6 +74,8 @@ public sealed class GeminiLlmClient(
             var envelope = JsonSerializer.Deserialize<GeminiResponse>(bytes, JsonOptions)
                 ?? throw new LlmException(LlmFailure.InvalidResponse);
             deadline.Token.ThrowIfCancellationRequested();
+            if (diagnosticsEnabled && envelope.Candidates is { Length: 1 } && envelope.Candidates[0]?.FinishReason == "MAX_TOKENS")
+                logger?.LogWarning("Gemini output incomplete: max_output_tokens");
             var result = ReadResult(envelope);
             deadline.Token.ThrowIfCancellationRequested();
             return result;

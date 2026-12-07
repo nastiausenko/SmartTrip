@@ -82,7 +82,7 @@ final class PackingListGenerationServiceTests: XCTestCase {
                 let stops = try XCTUnwrap(body["destinations"] as? [[String: Any]])
                 XCTAssertNil(stops[0]["departureDate"])
             }
-            return (200, [:], Data(#"{"items":[{"name":"Passport","category":"Documents","destinationRefs":[]}]}"#.utf8))
+            return (200, [:], Data(#"{"items":[{"name":"Shirt","category":"Clothing","destinationRefs":[]}]}"#.utf8))
         }
         let generator = service()
         _ = try await generator.generate(for: TripPlan(name: "Trip", startDate: try date("2026-12-10"), endDate: try date("2026-12-12")), language: "uk")
@@ -188,8 +188,29 @@ final class PackingListGenerationServiceTests: XCTestCase {
         pending?.resume(returning: StayWeather(timezone: "UTC", days: [], issues: []))
     }
 
+    func testOttawaSixteenDaysAcceptsAllCurrentCategoriesAndNullableFields() async throws {
+        let categories = ["Clothing", "Footwear", "Toiletries", "Health", "Electronics", "Accessories", "Other"]
+        let items = categories.enumerated().map { index, category in
+            ["name": "Item \(index)", "category": category, "quantity": index == 0 ? 16 : NSNull(),
+             "note": NSNull(), "destinationRefs": index == 0 ? ["d1"] : []] as [String: Any]
+        }
+        let data = try JSONSerialization.data(withJSONObject: ["items": items])
+        PackingStubProtocol.handler = { request in
+            XCTAssertEqual(try Self.body(request)["durationDays"] as? Int, 16)
+            return (200, [:], data)
+        }
+        let destination = DestinationPlan(name: "Ottawa", country: "Canada")
+        let trip = TripPlan(name: "Trip", destinations: [destination], startDate: try date("2026-12-01"), endDate: try date("2026-12-16"))
+        let draft = try await service().generate(for: trip, language: "uk")
+        XCTAssertEqual(draft.items.map(\.category), categories)
+        XCTAssertEqual(draft.items[0].quantity, 16)
+        XCTAssertEqual(draft.items[0].destinationIDs, [destination.id])
+        XCTAssertTrue(draft.items.dropFirst().allSatisfy(\.isGeneral))
+    }
+
     func testInvalidProviderPayloadIsRejectedAsAWhole() async throws {
         let invalid = [
+            #"{"items":[{"name":"Passport","category":"Documents","destinationRefs":[]}]}"#,
             #"{"items":[]}"#, #"{"items":[null]}"#,
             #"{"items":[{"name":"Shirt","category":"Unknown","destinationRefs":[]}]}"#,
             #"{"items":[{"name":"Shirt","category":"Clothing","quantity":0,"destinationRefs":[]}]}"#,
@@ -213,7 +234,8 @@ final class PackingListGenerationServiceTests: XCTestCase {
         for (status, code, expected): (Int, String, PackingListGenerationError) in [
             (400, "invalid_request", .invalidContext), (401, "unauthorized", .accessDenied),
             (422, "llm_refused", .refused), (429, "rate_limit_exceeded", .rateLimited(retryAfter: "12")),
-            (502, "llm_incomplete_response", .invalidResponse), (503, "llm_unavailable", .serviceUnavailable),
+            (502, "llm_incomplete_response", .incompleteResponse), (502, "llm_provider_rejected", .serviceUnavailable),
+            (502, "llm_invalid_response", .invalidResponse), (503, "llm_unavailable", .serviceUnavailable),
             (503, "llm_quota_exceeded", .rateLimited(retryAfter: "12")), (503, "llm_not_configured", .notConfigured),
             (504, "llm_timeout", .timedOut)
         ] {

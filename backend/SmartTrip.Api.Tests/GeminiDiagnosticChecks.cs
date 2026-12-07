@@ -126,7 +126,7 @@ internal static class GeminiDiagnosticChecks
             var item = schema.GetProperty("properties").GetProperty("items");
             Require(!item.TryGetProperty("maxItems", out _), "Packing wire schema avoids item-count grammar expansion");
             var fields = item.GetProperty("items").GetProperty("properties");
-            Require(fields.GetProperty("category").GetProperty("enum").GetArrayLength() == 8, "Category enum is serialized as enum");
+            Require(fields.GetProperty("category").GetProperty("enum").GetArrayLength() == 7, "Category enum is serialized as enum");
             Require(fields.GetProperty("quantity").GetProperty("type")[1].GetString() == "null", "Nullable quantity remains a JSON Schema type array");
             Require(!fields.GetProperty("destinationRefs").TryGetProperty("maxItems", out _), "Packing wire schema avoids nested array bounds");
             return new HttpResponseMessage(status)

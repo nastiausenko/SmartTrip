@@ -18,13 +18,18 @@ final class ChecklistTests: XCTestCase {
             let defaults = try XCTUnwrap(repository.fetchTrip(id: trip.id)).checklists
             XCTAssertEqual(defaults.map(\.name), ["Packing list", "Before departure", "Documents"])
             XCTAssertEqual(defaults.map(\.type), [.packing, .preparation, .documents])
-            XCTAssertTrue(defaults.allSatisfy { $0.items.isEmpty })
+            XCTAssertTrue(defaults.filter { $0.type != .documents }.allSatisfy { $0.items.isEmpty })
+            XCTAssertEqual(defaults.first { $0.type == .documents }?.items.map(\.name), ["ID card", "Passport", "Tickets", "Booking confirmations", "Travel insurance"])
+            var documents = try XCTUnwrap(defaults.first { $0.type == .documents })
+            documents.items.removeAll()
+            try repository.saveChecklist(documents, tripID: trip.id)
             originalIDs = defaults.map(\.id)
             var editedTrip = trip
             editedTrip.name = "Edited trip"
             editedTrip.destinations = [DestinationPlan(name: "City")]
             try repository.save(editedTrip)
             XCTAssertEqual(try repository.fetchTrip(id: trip.id)?.checklists.map(\.id), originalIDs)
+            XCTAssertTrue(try XCTUnwrap(repository.fetchTrip(id: trip.id)?.checklists.first { $0.type == .documents }).items.isEmpty)
 
             var renamed = defaults[0]
             renamed.name = "My luggage"

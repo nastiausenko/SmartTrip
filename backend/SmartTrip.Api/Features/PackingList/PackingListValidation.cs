@@ -101,24 +101,25 @@ internal static class PackingListValidation
         return errors;
     }
 
-    internal static void Validate(PackingListResponse response, PackingListRequest request)
+    internal static void Validate(PackingListResponse response, PackingListRequest request, ILogger? diagnostics = null)
     {
-        if (response.Items is not { Length: > 0 and <= PackingListContract.MaxItems }) Invalid();
+        if (response.Items is not { Length: > 0 and <= PackingListContract.MaxItems }) Invalid("item_count", diagnostics);
         var refs = (request.Destinations ?? []).Select(destination => destination!.Ref!).ToHashSet(StringComparer.Ordinal);
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in response.Items!)
         {
-            if (item is null || !ValidText(item.Name, PackingListContract.MaxNameLength) ||
-                !PackingListContract.Categories.Contains(item.Category, StringComparer.Ordinal) ||
-                item.Quantity is <= 0 or > PackingListContract.MaxQuantity ||
-                (item.Note is not null && (item.Note.Length > PackingListContract.MaxNoteLength || item.Note.Any(char.IsControl))) ||
-                item.DestinationRefs is null || item.DestinationRefs.Length > refs.Count)
-                Invalid();
-            if (!names.Add(string.Concat(item!.Name.Normalize(NormalizationForm.FormKC).Where(char.IsLetterOrDigit)).ToUpperInvariant()))
-                Invalid();
+            if (item is null) Invalid("null_item", diagnostics);
+            if (!ValidText(item.Name, PackingListContract.MaxNameLength)) Invalid("name", diagnostics);
+            if (!PackingListContract.Categories.Contains(item.Category, StringComparer.Ordinal)) Invalid("category", diagnostics);
+            if (item.Quantity is <= 0 or > PackingListContract.MaxQuantity) Invalid("quantity", diagnostics);
+            if (item.Note is not null && (item.Note.Length > PackingListContract.MaxNoteLength || item.Note.Any(char.IsControl)))
+                Invalid("note", diagnostics);
+            if (item.DestinationRefs is null || item.DestinationRefs.Length > refs.Count) Invalid("destination_refs", diagnostics);
+            if (!names.Add(string.Concat(item.Name.Normalize(NormalizationForm.FormKC).Where(char.IsLetterOrDigit)).ToUpperInvariant()))
+                Invalid("duplicate_name", diagnostics);
             var itemRefs = new HashSet<string>(StringComparer.Ordinal);
             foreach (var reference in item.DestinationRefs!)
-                if (reference is null || !refs.Contains(reference) || !itemRefs.Add(reference)) Invalid();
+                if (reference is null || !refs.Contains(reference) || !itemRefs.Add(reference)) Invalid("destination_refs", diagnostics);
         }
     }
 
@@ -127,5 +128,9 @@ internal static class PackingListValidation
         !value.Any(char.IsControl) && value.Any(char.IsLetterOrDigit);
 
     [System.Diagnostics.CodeAnalysis.DoesNotReturn]
-    private static void Invalid() => throw new LlmException(LlmFailure.InvalidResponse);
+    private static void Invalid(string reason, ILogger? diagnostics)
+    {
+        diagnostics?.LogWarning("Packing list rejected at domain_validation: {Reason}", reason);
+        throw new LlmException(LlmFailure.InvalidResponse);
+    }
 }

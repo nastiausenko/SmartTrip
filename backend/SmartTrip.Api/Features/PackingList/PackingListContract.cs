@@ -12,7 +12,7 @@ internal static class PackingListContract
     internal const int MaxNoteLength = 300;
     internal const int MaxQuantity = 100;
     internal static readonly string[] Categories =
-        ["Clothing", "Footwear", "Toiletries", "Health", "Documents", "Electronics", "Accessories", "Other"];
+        ["Clothing", "Footwear", "Toiletries", "Health", "Electronics", "Accessories", "Other"];
     internal static readonly string[] Activities =
         ["walking", "sightseeing", "hiking", "beach", "swimming", "business", "sports", "camping", "skiing"];
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -46,7 +46,7 @@ internal static class PackingListContract
         Never describe historical observations or climate estimates as a forecast or a guaranteed future condition.
         Do not fill gaps with imagined temperatures, rain or other weather data; use conservative general advice.
         Keep the list practical and concise, at most 60 items. Notes are optional and must be brief.
-        Documents may include generic travel essentials; do not invent nationality-specific legal requirements.
+        Exclude all documents and paperwork from the packing list, including identity documents, passports, tickets, booking confirmations and insurance. Never generate country-specific document requirements. Documents are managed in a separate checklist.
         """;
 
     internal static readonly JsonElement Schema = JsonSerializer.SerializeToElement(new

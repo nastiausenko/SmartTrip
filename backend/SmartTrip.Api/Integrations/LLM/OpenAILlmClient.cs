@@ -65,6 +65,16 @@ public sealed class OpenAILlmClient(
             var envelope = JsonSerializer.Deserialize<OpenAIResponse>(bytes, JsonOptions)
                 ?? throw new LlmException(LlmFailure.InvalidResponse);
             deadline.Token.ThrowIfCancellationRequested();
+            if (diagnosticsEnabled && envelope.Status == "incomplete")
+            {
+                var reason = envelope.IncompleteDetails?.Reason switch
+                {
+                    "max_output_tokens" => "max_output_tokens",
+                    "content_filter" => "content_filter",
+                    _ => "unknown"
+                };
+                logger?.LogWarning("OpenAI output incomplete: {Reason}", reason);
+            }
             var result = ReadResult(envelope);
             deadline.Token.ThrowIfCancellationRequested();
             return result;
