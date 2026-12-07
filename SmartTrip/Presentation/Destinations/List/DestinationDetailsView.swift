@@ -3,6 +3,10 @@ import SwiftUI
 struct DestinationDetailsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: DestinationsViewModel
+    @Environment(\.weatherService) private var weatherService
+    @State private var weatherModel = DestinationWeatherModel()
+    @State private var weatherRetry = UUID()
+    @State private var showWeather = false
     @State private var showEdit = false
     @State private var showDelete = false
     let destinationID: UUID
@@ -30,7 +34,12 @@ struct DestinationDetailsView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     summary(destination)
                     TripRouteMap(destinations: [destination], showsRoute: false)
-                    weatherCard(destination)
+                    DestinationWeatherCard(destination: destination, model: weatherModel, onRetry: { weatherRetry = UUID() })
+                        .contentShape(RoundedRectangle(cornerRadius: 20))
+                        .onTapGesture { if weatherModel.weather != nil { showWeather = true } }
+                        .task(id: DestinationWeatherRequest(coordinate: destination.coordinate, arrival: destination.arrivalDate, departure: destination.departureDate, retry: weatherRetry)) {
+                            await weatherModel.load(destination: destination, service: weatherService)
+                        }
                     itineraryCard
                     placeholderRow("Places", subtitle: "No places saved", icon: "mappin.and.ellipse")
                         .padding(16)
@@ -51,6 +60,11 @@ struct DestinationDetailsView: View {
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .preference(key: TripTabBarHiddenKey.self, value: true)
         .onAppear { model.reload(using: repository) }
+        .navigationDestination(isPresented: $showWeather) {
+            if let weather = weatherModel.weather {
+                WeatherDetailsView(weather: weather, destinationName: destination?.name ?? "")
+            }
+        }
         .sheet(isPresented: $showEdit) {
             if let destination {
                 AddDestinationView(searchService: locationSearchService, destination: destination) {
@@ -138,27 +152,6 @@ struct DestinationDetailsView: View {
         let dates = TripDateFormatting.range(start: destination.arrivalDate, end: destination.departureDate)
         guard let days = TripSchedule().days(startDate: destination.arrivalDate, endDate: destination.departureDate) else { return dates }
         return "\(dates) · \(days) \(days == 1 ? "day" : "days")"
-    }
-
-    private func weatherCard(_ destination: DestinationPlan) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 14) {
-                sectionIcon("cloud.sun")
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Weather").font(.system(size: 15, weight: .semibold))
-                    if destination.arrivalDate != nil || destination.departureDate != nil {
-                        Text(TripDateFormatting.range(start: destination.arrivalDate, end: destination.departureDate))
-                            .font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
-                    }
-                }
-            }
-            Text("Forecast unavailable")
-                .font(.system(size: 14)).foregroundStyle(TripStyle.secondary)
-                .frame(maxWidth: .infinity, minHeight: 46)
-                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14))
-        }
-        .padding(16)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
     }
 
     private var itineraryCard: some View {

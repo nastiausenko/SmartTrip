@@ -20,6 +20,7 @@ struct SmartTripApp: App {
                         repository: dependencies.tripRepository,
                         locationSearchService: dependencies.locationSearchService
                     )
+                    .environment(\.weatherService, dependencies.weatherService)
                 } else if let storageError {
                     ContentUnavailableView {
                         Label("Couldn't open trips", systemImage: "externaldrive.badge.exclamationmark")
