@@ -49,6 +49,16 @@ private final class StubTripRepository: TripRepository {
     var trips: [TripPlan] = []
     var shouldFail = false
 
+    func saveChecklist(_ checklist: Checklist, tripID: UUID) throws {
+        guard let index = trips.firstIndex(where: { $0.id == tripID }) else { throw TripRepositoryError.tripNotFound }
+        trips[index].checklists.removeAll { $0.id == checklist.id }
+        trips[index].checklists.append(checklist)
+    }
+    func deleteChecklist(id: UUID, tripID: UUID) throws {
+        guard let index = trips.firstIndex(where: { $0.id == tripID }) else { throw TripRepositoryError.tripNotFound }
+        trips[index].checklists.removeAll { $0.id == id }
+    }
+
     func fetchTrips() throws -> [TripPlan] {
         if shouldFail { throw Failure.unavailable }
         return trips

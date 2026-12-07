@@ -10,6 +10,7 @@ struct TripPlan: Identifiable, Hashable {
     var travelersCount: Int
     var coverAssetName: String?
     var coverPhotoData: Data?
+    var checklists: [Checklist] = []
     var budgetAmount: Double?
     var budgetCurrencyCode: String?
 

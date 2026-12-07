@@ -6,10 +6,11 @@ final class TripEditingTests: XCTestCase {
     func testImmediateDestinationChangesPersistOrderAndPreserveStateOnFailure() async throws {
         enum Failure: Error { case unavailable }
         let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(inMemory: true))
-        let original = TripPlan(name: "Route", destinations: [
+        var original = TripPlan(name: "Route", destinations: [
             DestinationPlan(name: "Rome"), DestinationPlan(name: "Paris"), DestinationPlan(name: "Vienna")
         ])
         try repository.save(original)
+        original = try XCTUnwrap(repository.fetchTrip(id: original.id))
         let parent = MyTripsViewModel(repository: repository)
         parent.load()
         var rejectSave = true
@@ -47,10 +48,11 @@ final class TripEditingTests: XCTestCase {
 
     func testDraftIsIndependentAndSavingPreservesIdentityOrderAndCoordinates() async throws {
         let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(inMemory: true))
-        let original = TripPlan(name: "Original", destinations: [
+        var original = TripPlan(name: "Original", destinations: [
             DestinationPlan(name: "Rome"), DestinationPlan(name: "Paris"), DestinationPlan(name: "Berlin")
         ])
         try repository.save(original)
+        original = try XCTUnwrap(repository.fetchTrip(id: original.id))
         let list = MyTripsViewModel(repository: repository)
         list.load()
 
@@ -81,8 +83,9 @@ final class TripEditingTests: XCTestCase {
     func testFailedSaveKeepsDraftAndStoredTripUntilSuccessfulRetry() async throws {
         enum Failure: Error { case unavailable }
         let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(inMemory: true))
-        let original = TripPlan(name: "Saved")
+        var original = TripPlan(name: "Saved")
         try repository.save(original)
+        original = try XCTUnwrap(repository.fetchTrip(id: original.id))
         var rejectSave = true
         let editor = TripEditorViewModel(trip: original) { trip in
             if rejectSave { throw Failure.unavailable }

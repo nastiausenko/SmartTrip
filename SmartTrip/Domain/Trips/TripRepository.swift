@@ -2,6 +2,8 @@ import Foundation
 
 @MainActor
 protocol TripRepository {
+    func saveChecklist(_ checklist: Checklist, tripID: UUID) throws
+    func deleteChecklist(id: UUID, tripID: UUID) throws
     func fetchTrips() throws -> [TripPlan]
     func fetchTrip(id: UUID) throws -> TripPlan?
     func save(_ trip: TripPlan) throws

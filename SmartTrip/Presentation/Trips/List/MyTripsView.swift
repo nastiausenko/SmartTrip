@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct MyTripsView: View {
+    let repository: any TripRepository
     let locationSearchService: any LocationSearchService
     @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel: MyTripsViewModel
@@ -28,6 +29,7 @@ struct MyTripsView: View {
         locationSearchService: any LocationSearchService,
         onOpenProfile: @escaping () -> Void = {}
     ) {
+        self.repository = repository
         self.locationSearchService = locationSearchService
         _viewModel = State(initialValue: MyTripsViewModel(repository: repository))
         self.onOpenProfile = onOpenProfile
@@ -94,6 +96,8 @@ struct MyTripsView: View {
                 if let trip = viewModel.trips.first(where: { $0.id == id }) {
                     ViewTripView(
                         trip: trip,
+                        repository: repository,
+                        onChecklistChange: viewModel.load,
                         locationSearchService: locationSearchService,
                         onSaveTrip: viewModel.save,
                         onDeleteTrip: viewModel.deleteTrip

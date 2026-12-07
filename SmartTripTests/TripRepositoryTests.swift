@@ -7,8 +7,9 @@ final class TripRepositoryTests: XCTestCase {
     func testMinimalTripAndOrderedCoordinatesRoundTrip() async throws {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let repository = SwiftDataTripRepository(container: container)
-        let minimal = TripPlan(name: "Idea")
+        var minimal = TripPlan(name: "Idea")
         try repository.save(minimal)
+        minimal = try XCTUnwrap(repository.fetchTrip(id: minimal.id))
         XCTAssertEqual(try repository.fetchTrip(id: minimal.id), minimal)
 
         var trip = minimal
@@ -68,10 +69,12 @@ final class TripRepositoryTests: XCTestCase {
     func testFailureRollsBackOnlyItsOwnContext() async throws {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let repository = SwiftDataTripRepository(container: container)
-        let first = TripPlan(name: "First", destinations: [DestinationPlan(name: "First stop")])
-        let second = TripPlan(name: "Second", destinations: [DestinationPlan(name: "Second stop")])
+        var first = TripPlan(name: "First", destinations: [DestinationPlan(name: "First stop")])
+        var second = TripPlan(name: "Second", destinations: [DestinationPlan(name: "Second stop")])
         try repository.save(first)
+        first = try XCTUnwrap(repository.fetchTrip(id: first.id))
         try repository.save(second)
+        second = try XCTUnwrap(repository.fetchTrip(id: second.id))
         let unrelatedContext = ModelContext(container)
         unrelatedContext.autosaveEnabled = false
         let unsaved = TripRecord(name: "Unsaved", tripDescription: nil, travelersCount: 1)
@@ -106,10 +109,12 @@ final class TripRepositoryTests: XCTestCase {
     func testRepositoryDeleteCascadesAndKeepsOtherTrip() async throws {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let repository = SwiftDataTripRepository(container: container)
-        let first = TripPlan(name: "Delete", destinations: [DestinationPlan(name: "Delete stop")])
-        let other = TripPlan(name: "Keep", destinations: [DestinationPlan(name: "Keep stop")])
+        var first = TripPlan(name: "Delete", destinations: [DestinationPlan(name: "Delete stop")])
+        var other = TripPlan(name: "Keep", destinations: [DestinationPlan(name: "Keep stop")])
         try repository.save(first)
+        first = try XCTUnwrap(repository.fetchTrip(id: first.id))
         try repository.save(other)
+        other = try XCTUnwrap(repository.fetchTrip(id: other.id))
         try repository.deleteTrip(id: first.id)
         XCTAssertNil(try repository.fetchTrip(id: first.id))
         XCTAssertEqual(try repository.fetchTrips(), [other])

@@ -3,7 +3,7 @@ import SwiftData
 
 enum TripPersistence {
     static func makeContainer(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: TripSchemaV2.self)
+        let schema = Schema(versionedSchema: TripSchemaV3.self)
         let configuration: ModelConfiguration
         if let url {
             configuration = ModelConfiguration(schema: schema, url: url)

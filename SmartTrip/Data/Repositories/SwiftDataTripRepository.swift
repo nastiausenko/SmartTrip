@@ -3,7 +3,7 @@ import SwiftData
 
 @MainActor
 final class SwiftDataTripRepository: TripRepository {
-    private let container: ModelContainer
+    let container: ModelContainer
 
     init(container: ModelContainer) {
         self.container = container
@@ -12,7 +12,7 @@ final class SwiftDataTripRepository: TripRepository {
     func fetchTrips() throws -> [TripPlan] {
         let context = makeContext()
         return try context.fetch(FetchDescriptor<TripRecord>())
-            .map { try TripRecordMapping.plan(from: $0) }
+            .map { try plan(from: $0, in: context) }
             .sorted {
                 let lhs = $0.startDate ?? .distantFuture
                 let rhs = $1.startDate ?? .distantFuture
@@ -22,7 +22,7 @@ final class SwiftDataTripRepository: TripRepository {
 
     func fetchTrip(id: UUID) throws -> TripPlan? {
         let context = makeContext()
-        return try record(id: id, in: context).map { try TripRecordMapping.plan(from: $0) }
+        return try record(id: id, in: context).map { try plan(from: $0, in: context) }
     }
 
     func save(_ trip: TripPlan) throws {
@@ -71,13 +71,27 @@ final class SwiftDataTripRepository: TripRepository {
             record.budgetAmount = trip.budgetAmount
             record.budgetCurrencyCode = trip.budgetCurrencyCode
             record.destinations = destinations
-            if storedTrip == nil { context.insert(record) }
+            if storedTrip == nil {
+                context.insert(record)
+                // Insert defaults only on creation, in the same transaction as the trip.
+                for (index, checklist) in Checklist.defaultsForNewTrip().enumerated() {
+                    context.insert(ChecklistRecord(
+                        id: checklist.id, tripID: trip.id, name: checklist.name,
+                        description: checklist.description, type: checklist.type.rawValue, sortIndex: index
+                    ))
+                }
+            }
 
             // Reuse retained stops so their places and the trip's notes survive an edit.
             let retainedIDs = Set(trip.destinations.map(\.id))
             for destination in oldDestinations {
                 guard let id = destination.stableID else { throw TripRepositoryError.invalidStoredIdentity }
                 if !retainedIDs.contains(id) { context.delete(destination) }
+            }
+            for checklist in try checklistRecords(tripID: trip.id, in: context) {
+                for item in checklist.items where !item.isGeneral {
+                    item.destinationIDs.removeAll { !retainedIDs.contains($0) }
+                }
             }
             try context.save()
         } catch {
@@ -90,6 +104,7 @@ final class SwiftDataTripRepository: TripRepository {
         let context = makeContext()
         guard let trip = try record(id: id, in: context) else { throw TripRepositoryError.tripNotFound }
         do {
+            for checklist in try checklistRecords(tripID: id, in: context) { context.delete(checklist) }
             context.delete(trip)
             try context.save()
         } catch {

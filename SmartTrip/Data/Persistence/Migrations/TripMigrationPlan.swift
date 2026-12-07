@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 enum TripMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [TripSchemaV1.self, TripSchemaV2.self] }
+    static var schemas: [any VersionedSchema.Type] { [TripSchemaV1.self, TripSchemaV2.self, TripSchemaV3.self] }
 
     static var stages: [MigrationStage] {
         [.custom(
@@ -29,6 +29,6 @@ enum TripMigrationPlan: SchemaMigrationPlan {
                 }
                 try context.save()
             }
-        )]
+        ), .lightweight(fromVersion: TripSchemaV2.self, toVersion: TripSchemaV3.self)]
     }
 }

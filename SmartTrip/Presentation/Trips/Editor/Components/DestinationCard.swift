@@ -3,6 +3,7 @@ import SwiftUI
 struct DestinationCard: View {
     let destination: DestinationPlan
     let number: Int
+    var onOpen: (() -> Void)?
     var onEdit: (() -> Void)?
     var onRemove: (() -> Void)?
     var onMoveUp: (() -> Void)?
@@ -17,7 +18,8 @@ struct DestinationCard: View {
                         .accessibilityLabel("Edit \(destination.name)")
                     actionsMenu(onEdit: onEdit)
                 } else {
-                    content
+                    if let onOpen { Button(action: onOpen) { content }.buttonStyle(.plain) }
+                    else { content }
                     Button(action: onEdit) {
                         Image(systemName: "pencil")
                             .font(.system(size: 19))

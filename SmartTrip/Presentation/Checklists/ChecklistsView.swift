@@ -1,0 +1,116 @@
+import SwiftUI
+
+struct ChecklistsView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var model: ChecklistsViewModel
+    @State private var showingContents = false
+    @State private var editing: Checklist?
+    @State private var deleting: Checklist?
+    let initialDestinationID: UUID?
+
+    init(tripID: UUID, repository: any TripRepository, initialDestinationID: UUID? = nil, onChange: @escaping () -> Void) {
+        self.initialDestinationID = initialDestinationID
+        _model = State(initialValue: ChecklistsViewModel(tripID: tripID, repository: repository, onChange: onChange))
+    }
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Organize everything for your trip")
+                    .font(.system(size: 16)).foregroundStyle(TripStyle.secondary)
+                if let trip = model.trip {
+                    if trip.checklists.isEmpty {
+                        ContentUnavailableView("No checklists yet", systemImage: "checklist")
+                    }
+                    ForEach(trip.checklists) { checklist in
+                        NavigationLink {
+                            ChecklistContentView(model: model, checklistID: checklist.id, initialDestinationID: initialDestinationID)
+                                .onAppear { showingContents = true }
+                                .onDisappear { showingContents = false }
+                        } label: {
+                            checklistCard(checklist)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Edit", systemImage: "pencil") { editing = checklist }
+                            Button("Delete", systemImage: "trash", role: .destructive) { deleting = checklist }
+                        }
+                    }
+                    Button { editing = Checklist(name: "") } label: {
+                        Label("New checklist", systemImage: "plus")
+                            .font(.system(size: 16, weight: .semibold))
+                            .frame(maxWidth: .infinity).padding(16)
+                            .overlay(Capsule().stroke(TripStyle.blue, lineWidth: 1))
+                    }.padding(.top, 12)
+                } else if model.failedToLoad {
+                    ContentUnavailableView {
+                        Label("Couldn't load checklists", systemImage: "externaldrive.badge.exclamationmark")
+                    } actions: {
+                        Button("Retry") { model.load() }
+                    }
+                } else { ProgressView() }
+            }.padding(24)
+        }
+        .background(TripStyle.background.ignoresSafeArea())
+        .tint(TripStyle.blue)
+        .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            ChecklistHeader(title: "Checklists", onBack: { dismiss() }) {
+                Menu {
+                    Button("New checklist", systemImage: "plus") { editing = Checklist(name: "") }
+                } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+            }
+        }
+        .preference(key: TripTabBarHiddenKey.self, value: true)
+        .task { model.load() }
+        .sheet(item: $editing) { checklist in ChecklistForm(draft: checklist, onSave: model.save) }
+        .confirmationDialog("Delete checklist?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            if let deleting { Button("Delete \(deleting.name)", role: .destructive) { model.delete(deleting); self.deleting = nil } }
+            Button("Cancel", role: .cancel) { deleting = nil }
+        } message: { Text("All items in this checklist will also be deleted.") }
+        .alert("Couldn't update checklists", isPresented: Binding(get: { !showingContents && model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+            Button("OK", role: .cancel) { }
+        } message: { Text(model.errorMessage ?? "") }
+    }
+    private func checklistCard(_ checklist: Checklist) -> some View {
+        let destinationID = initialDestinationID.flatMap { id in model.trip?.destinations.contains(where: { $0.id == id }) == true ? id : nil }
+        let filter = destinationID.map(ChecklistFilter.destination) ?? .all
+        let items = checklist.visibleItems(filter)
+        let done = items.filter(\.isCompleted).count
+        return HStack(spacing: 14) {
+            Image(systemName: checklist.type.icon).font(.system(size: 29)).foregroundStyle(TripStyle.blue)
+                .frame(width: 56, height: 64).background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top) {
+                    Text(checklist.name).font(.system(size: 18, weight: .bold)).foregroundStyle(TripStyle.ink)
+                    Spacer(minLength: 6)
+                    if !items.isEmpty {
+                        Text("\(done)/\(items.count)").foregroundStyle(TripStyle.secondary)
+                    }
+                }
+                if !checklist.description.isEmpty {
+                    Text(checklist.description).font(.system(size: 14)).foregroundStyle(TripStyle.secondary)
+                }
+                if items.isEmpty {
+                    Text("No items yet").font(.system(size: 14)).foregroundStyle(TripStyle.secondary)
+                } else {
+                    ProgressView(value: Double(done) / Double(items.count)).tint(TripStyle.blue)
+                }
+            }
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(TripStyle.secondary)
+        }.padding(16).background(Color.white, in: RoundedRectangle(cornerRadius: 22))
+    }
+}
+
+struct ChecklistHeader<Actions: View>: View {
+    let title: String
+    let onBack: () -> Void
+    @ViewBuilder let actions: () -> Actions
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: onBack) { Image(systemName: "arrow.left").frame(width: 44, height: 44) }.accessibilityLabel("Back")
+            Text(title).font(.system(size: 21, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
+            actions()
+        }.foregroundStyle(TripStyle.ink).buttonStyle(.plain).padding(.horizontal, 12)
+            .frame(minHeight: 56).background(TripStyle.background)
+    }
+}

@@ -51,13 +51,15 @@ final class TripMigrationTests: XCTestCase {
         let directory = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let url = directory.appending(path: "default.store")
-        let trip = TripPlan(name: "Undated", destinations: [
+        var trip = TripPlan(name: "Undated", destinations: [
             DestinationPlan(name: "Second alphabetically", coordinate: GeographicCoordinate(latitude: 41, longitude: 12)),
             DestinationPlan(name: "First alphabetically")
         ])
         try autoreleasepool {
             let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(url: url))
             try repository.save(trip)
+            trip = try XCTUnwrap(repository.fetchTrip(id: trip.id))
+            XCTAssertEqual(trip.checklists.count, 3)
         }
         try autoreleasepool {
             let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(url: url))

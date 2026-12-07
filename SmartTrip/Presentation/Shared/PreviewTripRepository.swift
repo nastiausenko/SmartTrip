@@ -9,6 +9,16 @@ final class PreviewTripRepository: TripRepository {
         self.trips = trips
     }
 
+    func saveChecklist(_ checklist: Checklist, tripID: UUID) throws {
+        guard let index = trips.firstIndex(where: { $0.id == tripID }) else { throw TripRepositoryError.tripNotFound }
+        trips[index].checklists.removeAll { $0.id == checklist.id }
+        trips[index].checklists.append(checklist)
+    }
+    func deleteChecklist(id: UUID, tripID: UUID) throws {
+        guard let index = trips.firstIndex(where: { $0.id == tripID }) else { throw TripRepositoryError.tripNotFound }
+        trips[index].checklists.removeAll { $0.id == id }
+    }
+
     func fetchTrips() throws -> [TripPlan] { trips }
 
     func fetchTrip(id: UUID) throws -> TripPlan? {
@@ -17,6 +27,8 @@ final class PreviewTripRepository: TripRepository {
 
     func save(_ trip: TripPlan) throws {
         try trip.validate()
+        var trip = trip
+        trip.checklists = trips.first(where: { $0.id == trip.id })?.checklists ?? Checklist.defaultsForNewTrip()
         trips.removeAll { $0.id == trip.id }
         trips.append(trip)
     }

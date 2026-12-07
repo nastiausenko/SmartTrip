@@ -3,6 +3,9 @@ import SwiftUI
 struct DestinationsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: DestinationsViewModel
+    @State private var destinationToView: DestinationPlan?
+    let repository: any TripRepository
+    let onChecklistChange: () -> Void
     @State private var showAddDestination = false
     @State private var destinationToEdit: DestinationPlan?
     @State private var destinationToDelete: DestinationPlan?
@@ -11,9 +14,13 @@ struct DestinationsView: View {
 
     init(
         trip: TripPlan,
+        repository: any TripRepository,
+        onChecklistChange: @escaping () -> Void,
         locationSearchService: any LocationSearchService,
         onSaveTrip: @escaping (TripPlan) throws -> Void
     ) {
+        self.repository = repository
+        self.onChecklistChange = onChecklistChange
         self.locationSearchService = locationSearchService
         _model = State(initialValue: DestinationsViewModel(trip: trip, onSave: onSaveTrip))
     }
@@ -25,6 +32,7 @@ struct DestinationsView: View {
                     DestinationCard(
                         destination: destination,
                         number: index + 1,
+                        onOpen: { destinationToView = destination },
                         onEdit: { destinationToEdit = destination }
                     )
                     .listRowSeparator(.hidden)
@@ -91,6 +99,9 @@ struct DestinationsView: View {
             .buttonStyle(.plain)
             .padding(.horizontal, 12)
             .background(TripStyle.background)
+        }
+        .navigationDestination(item: $destinationToView) { destination in
+            DestinationDetailsView(tripID: model.trip.id, destination: destination, repository: repository, onChange: onChecklistChange)
         }
         .toolbar(.hidden, for: .navigationBar)
         .preference(key: TripTabBarHiddenKey.self, value: true)

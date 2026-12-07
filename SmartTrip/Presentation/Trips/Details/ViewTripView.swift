@@ -11,11 +11,14 @@ struct ViewTripView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showEditTrip = false
     @State private var showDestinations = false
+    @State private var showChecklists = false
     @State private var showDeleteConfirmation = false
     @State private var tripNameToDelete = ""
     @State private var showDeleteError = false
     @State private var deleteErrorMessage = ""
     let trip: TripPlan
+    let repository: any TripRepository
+    let onChecklistChange: () -> Void
     let locationSearchService: any LocationSearchService
     let onSaveTrip: (TripPlan) throws -> Void
     let onDeleteTrip: (UUID) throws -> Void
@@ -51,7 +54,10 @@ struct ViewTripView: View {
             EditView(trip: trip, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip)
         }
         .navigationDestination(isPresented: $showDestinations) {
-            DestinationsView(trip: trip, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip)
+            DestinationsView(trip: trip, repository: repository, onChecklistChange: onChecklistChange, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip)
+        }
+        .navigationDestination(isPresented: $showChecklists) {
+            ChecklistsView(tripID: trip.id, repository: repository, onChange: onChecklistChange)
         }
         .alert("Are you sure?", isPresented: $showDeleteConfirmation) {
             Button("Delete", role: .destructive, action: removeTrip)
@@ -264,7 +270,9 @@ struct ViewTripView: View {
     private var additionalDetails: some View {
         VStack(spacing: 1) {
             detailRow("Notes", subtitle: "Trip ideas, important info, links", icon: "note.text")
-            detailRow("Checklist", subtitle: "0 items completed", icon: "checkmark.circle")
+            Button { showChecklists = true } label: {
+                detailRow("Checklists", subtitle: "\(trip.checklists.count) checklists", icon: "checklist")
+            }.buttonStyle(.plain)
 
             VStack(spacing: 8) {
                 detailRow("Budget", subtitle: budgetText.map { "0 of \($0)" } ?? "Budget not set", icon: "wallet.bifold")
@@ -388,7 +396,7 @@ struct ViewTripView: View {
         budgetCurrencyCode: "EUR"
     )
     return NavigationStack {
-        ViewTripView(trip: trip, locationSearchService: PreviewLocationSearchService(), onSaveTrip: { _ in }, onDeleteTrip: { _ in })
+        ViewTripView(trip: trip, repository: PreviewTripRepository(trips: [trip]), onChecklistChange: { }, locationSearchService: PreviewLocationSearchService(), onSaveTrip: { _ in }, onDeleteTrip: { _ in })
     }
 }
 #endif
