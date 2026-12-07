@@ -26,6 +26,16 @@ struct DestinationPlan: Identifiable, Hashable {
         self.coverAssetName = coverAssetName
         self.coordinate = coordinate
     }
+
+    func validate(calendar: Calendar = .current) throws {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw TripValidationError.emptyDestinationName
+        }
+        guard TripSchedule(calendar: calendar).isValid(startDate: arrivalDate, endDate: departureDate) else {
+            throw TripValidationError.invalidDates
+        }
+        if let coordinate, !coordinate.isValid { throw TripValidationError.invalidCoordinate }
+    }
 }
 
 struct GeographicCoordinate: Hashable {

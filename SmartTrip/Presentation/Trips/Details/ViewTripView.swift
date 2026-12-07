@@ -10,12 +10,14 @@ import UIKit
 struct ViewTripView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showEditTrip = false
+    @State private var showDestinations = false
     @State private var showDeleteConfirmation = false
     @State private var tripNameToDelete = ""
     @State private var showDeleteError = false
     @State private var deleteErrorMessage = ""
     let trip: TripPlan
     let locationSearchService: any LocationSearchService
+    let onSaveTrip: (TripPlan) throws -> Void
     let onDeleteTrip: (UUID) throws -> Void
 
     var body: some View {
@@ -29,7 +31,7 @@ struct ViewTripView: View {
                         tripSummary
                         destinationsSection
 
-                        TripRouteMap(destinations: trip.destinations, searchService: locationSearchService)
+                        TripRouteMap(destinations: trip.destinations)
 
                         additionalDetails
                     }
@@ -46,7 +48,10 @@ struct ViewTripView: View {
         .toolbar(.hidden, for: .navigationBar)
         .preference(key: TripTabBarHiddenKey.self, value: true)
         .navigationDestination(isPresented: $showEditTrip) {
-            EditView(trip: trip)
+            EditView(trip: trip, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip)
+        }
+        .navigationDestination(isPresented: $showDestinations) {
+            DestinationsView(trip: trip, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip)
         }
         .alert("Are you sure?", isPresented: $showDeleteConfirmation) {
             Button("Delete", role: .destructive, action: removeTrip)
@@ -193,7 +198,7 @@ struct ViewTripView: View {
                 Text("Destinations")
                     .font(.system(size: 18, weight: .bold))
                 Spacer()
-                NavigationLink("See all") { EditView(trip: trip) }
+                Button("See all") { showDestinations = true }
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(TripStyle.blue)
             }
@@ -383,7 +388,7 @@ struct ViewTripView: View {
         budgetCurrencyCode: "EUR"
     )
     return NavigationStack {
-        ViewTripView(trip: trip, locationSearchService: PreviewLocationSearchService(), onDeleteTrip: { _ in })
+        ViewTripView(trip: trip, locationSearchService: PreviewLocationSearchService(), onSaveTrip: { _ in }, onDeleteTrip: { _ in })
     }
 }
 #endif

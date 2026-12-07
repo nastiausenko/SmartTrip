@@ -27,6 +27,6 @@ final class PreviewTripRepository: TripRepository {
 }
 
 struct PreviewLocationSearchService: LocationSearchService {
-    func search(query: String, addressesOnly: Bool) async throws -> [LocationCandidate] { [] }
+    func search(query: String) async throws -> [LocationCandidate] { [] }
 }
 #endif

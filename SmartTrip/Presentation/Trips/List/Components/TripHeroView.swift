@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct TripHeroView: View {
     let trip: TripPlan?
@@ -143,7 +144,7 @@ struct TripHeroView: View {
             .padding(.top, 12)
         }
         .padding(18)
-        .background { coverPhoto(named: coverAssetName) }
+        .background { coverPhoto(named: coverAssetName, data: trip.coverPhotoData) }
         .contentShape(RoundedRectangle(cornerRadius: 20))
     }
 
@@ -158,10 +159,15 @@ struct TripHeroView: View {
         )
     }
 
-    private func coverPhoto(named assetName: String) -> some View {
+    private func coverPhoto(named assetName: String, data: Data? = nil) -> some View {
         GeometryReader { geometry in
-            Image(assetName)
-                .resizable()
+            Group {
+                if let data, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable()
+                } else {
+                    Image(assetName).resizable()
+                }
+            }
                 .scaledToFill()
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .clipped()

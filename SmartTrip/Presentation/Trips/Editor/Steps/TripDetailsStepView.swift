@@ -8,13 +8,7 @@ import SwiftUI
 import PhotosUI
 
 struct TripDetailsStepView: View {
-    @Binding var tripName: String
-    @Binding var tripDescription: String
-    @Binding var startDate: Date?
-    @Binding var endDate: Date?
-    @Binding var coverPhotoData: Data?
-    @Binding var selectedCoverPhoto: String?
-    @Binding var travelers: Int
+    @Binding var trip: TripPlan
 
     @State private var selectedPhoto: PhotosPickerItem?
     private let coverPhotos = ["Image", "Image 1", "Image 2"]
@@ -30,7 +24,7 @@ struct TripDetailsStepView: View {
 
                     TextField(
                         "",
-                        text: $tripName,
+                        text: $trip.name,
                         prompt: Text("e.g. Summer Europe").foregroundStyle(TripStyle.secondary)
                     )
                     .textInputAutocapitalization(.words)
@@ -46,7 +40,7 @@ struct TripDetailsStepView: View {
 
                 TextField(
                     "",
-                    text: $tripDescription,
+                    text: Binding(get: { trip.tripDescription ?? "" }, set: { trip.tripDescription = $0 }),
                     prompt: Text("A few words about your trip...").foregroundStyle(TripStyle.secondary),
                     axis: .vertical
                 )
@@ -59,8 +53,8 @@ struct TripDetailsStepView: View {
             }
 
             HStack(alignment: .top, spacing: 16) {
-                dateField("Start date", selection: $startDate, earliestDate: .distantPast)
-                dateField("End date", selection: $endDate, earliestDate: startDate ?? .distantPast)
+                OptionalDateField("Start date", date: $trip.startDate)
+                OptionalDateField("End date", date: $trip.endDate, earliestDate: trip.startDate ?? .distantPast)
             }
 
             VStack(alignment: .leading, spacing: 12) {
@@ -86,11 +80,11 @@ struct TripDetailsStepView: View {
                             coverPhotoButton(name)
                         }
 
-                        if selectedCoverPhoto == nil,
-                           let coverPhotoData,
+                        if trip.coverAssetName == nil,
+                           let coverPhotoData = trip.coverPhotoData,
                            let image = UIImage(data: coverPhotoData) {
                             Button {
-                                self.coverPhotoData = nil
+                                trip.coverPhotoData = nil
                                 selectedPhoto = nil
                             } label: {
                                 Image(uiImage: image)
@@ -118,26 +112,26 @@ struct TripDetailsStepView: View {
                     Image(systemName: "person.2")
                         .foregroundStyle(TripStyle.blue)
 
-                    Text(travelers.formatted())
+                    Text(trip.travelersCount.formatted())
                         .font(.system(size: 16))
                         .monospacedDigit()
-                        .accessibilityLabel("\(travelers) travelers")
+                        .accessibilityLabel("\(trip.travelersCount) travelers")
 
                     Spacer()
 
                     Button {
-                        travelers -= 1
+                        trip.travelersCount -= 1
                     } label: {
                         Image(systemName: "minus")
                             .frame(width: 42, height: 42)
                             .background(TripStyle.blue.opacity(0.05), in: RoundedRectangle(cornerRadius: 14))
                     }
                     .foregroundStyle(TripStyle.blue)
-                    .disabled(travelers <= 1)
+                    .disabled(trip.travelersCount <= 1)
                     .accessibilityLabel("Remove traveler")
 
                     Button {
-                        travelers += 1
+                        trip.travelersCount += 1
                     } label: {
                         Image(systemName: "plus")
                             .frame(width: 42, height: 42)
@@ -156,9 +150,10 @@ struct TripDetailsStepView: View {
         }
         .foregroundStyle(TripStyle.ink)
         .tint(TripStyle.blue)
-        .onChange(of: startDate) {
-            if let startDate, let endDate, !TripSchedule().isValid(startDate: startDate, endDate: endDate) {
-                self.endDate = startDate
+        .onChange(of: trip.startDate) {
+            if let startDate = trip.startDate, let endDate = trip.endDate,
+               !TripSchedule().isValid(startDate: startDate, endDate: endDate) {
+                trip.endDate = startDate
             }
         }
         .onChange(of: selectedPhoto) {
@@ -167,8 +162,8 @@ struct TripDetailsStepView: View {
                       let data = try? await photo.loadTransferable(type: Data.self),
                       selectedPhoto == photo else { return }
 
-                coverPhotoData = data
-                selectedCoverPhoto = nil
+                trip.coverPhotoData = data
+                trip.coverAssetName = nil
             }
         }
     }
@@ -185,52 +180,14 @@ struct TripDetailsStepView: View {
         .font(.system(size: 15))
     }
 
-    private func dateField(_ title: String, selection: Binding<Date?>, earliestDate: Date) -> some View {
-        let defaultDate = max(Calendar.current.startOfDay(for: Date()), earliestDate)
-        let date = Binding<Date>(
-            get: { selection.wrappedValue ?? defaultDate },
-            set: { selection.wrappedValue = $0 }
-        )
-        return VStack(alignment: .leading, spacing: 8) {
-            fieldLabel(title)
-
-            HStack(spacing: 6) {
-                Image(systemName: "calendar")
-                    .font(.system(size: 19))
-                    .foregroundStyle(TripStyle.blue)
-
-                if selection.wrappedValue == nil {
-                    Button("Set date") { selection.wrappedValue = defaultDate }
-                        .font(.system(size: 13))
-                        .accessibilityLabel("Set \(title.lowercased())")
-                } else {
-                    DatePicker(title, selection: date, in: earliestDate..., displayedComponents: .date)
-                        .labelsHidden()
-                        .datePickerStyle(.compact)
-                        .font(.system(size: 13))
-                    Button {
-                        selection.wrappedValue = nil
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 13))
-                    }
-                    .accessibilityLabel("Clear \(title.lowercased())")
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     private func coverPhotoButton(_ name: String) -> some View {
         Button {
-            if selectedCoverPhoto == name {
-                selectedCoverPhoto = nil
-                coverPhotoData = nil
+            if trip.coverAssetName == name {
+                trip.coverAssetName = nil
+                trip.coverPhotoData = nil
             } else {
-                selectedCoverPhoto = name
-                coverPhotoData = nil
+                trip.coverAssetName = name
+                trip.coverPhotoData = nil
             }
             selectedPhoto = nil
         } label: {
@@ -240,7 +197,7 @@ struct TripDetailsStepView: View {
                 .frame(width: 88, height: 90)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
                 .overlay(alignment: .topTrailing) {
-                    if selectedCoverPhoto == name {
+                    if trip.coverAssetName == name {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(.white, TripStyle.blue)
                             .padding(5)
@@ -248,7 +205,7 @@ struct TripDetailsStepView: View {
                 }
         }
         .accessibilityLabel("Cover photo \(name)")
-        .accessibilityAddTraits(selectedCoverPhoto == name ? .isSelected : [])
+        .accessibilityAddTraits(trip.coverAssetName == name ? .isSelected : [])
     }
 }
 

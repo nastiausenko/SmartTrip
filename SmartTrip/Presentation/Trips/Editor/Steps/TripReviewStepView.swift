@@ -5,9 +5,66 @@
 //  Created by Анастасія on 24.10.2026.
 //
 import SwiftUI
+import UIKit
 
 struct TripReviewStepView: View {
+    let trip: TripPlan
+
     var body: some View {
-        Text("Result")
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Review your trip")
+                .font(.system(size: 20, weight: .bold))
+
+            if let data = trip.coverPhotoData, let image = UIImage(data: data) {
+                cover(Image(uiImage: image))
+            } else if let asset = trip.coverAssetName {
+                cover(Image(asset))
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                Text(trip.name.trimmingCharacters(in: .whitespacesAndNewlines))
+                    .font(.system(size: 22, weight: .bold))
+                if let description = trip.tripDescription,
+                   !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(description)
+                        .font(.system(size: 15))
+                        .foregroundStyle(TripStyle.secondary)
+                }
+                Label(TripDateFormatting.range(start: trip.startDate, end: trip.endDate), systemImage: "calendar")
+                Label("\(trip.travelersCount) travelers", systemImage: "person.2")
+                if let days = TripSchedule().days(startDate: trip.startDate, endDate: trip.endDate) {
+                    Label("\(days) days", systemImage: "clock")
+                }
+            }
+            .font(.system(size: 15))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 20))
+
+            Text("Destinations")
+                .font(.system(size: 18, weight: .semibold))
+            if trip.destinations.isEmpty {
+                Text("No destinations yet. You can add them later.")
+                    .font(.system(size: 15))
+                    .foregroundStyle(TripStyle.secondary)
+            } else {
+                ForEach(Array(trip.destinations.enumerated()), id: \.element.id) { index, destination in
+                    DestinationCard(destination: destination, number: index + 1)
+                }
+            }
+            Text("You can continue planning and update these details after creating your trip.")
+                .font(.system(size: 14))
+                .foregroundStyle(TripStyle.secondary)
+        }
+        .foregroundStyle(TripStyle.ink)
+    }
+
+    private func cover(_ image: Image) -> some View {
+        image.resizable()
+            .scaledToFill()
+            .frame(maxWidth: .infinity)
+            .frame(height: 150)
+            .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: 20))
     }
 }

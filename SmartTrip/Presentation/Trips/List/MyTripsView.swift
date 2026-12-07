@@ -11,7 +11,7 @@ struct MyTripsView: View {
     let locationSearchService: any LocationSearchService
     @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel: MyTripsViewModel
-    @State private var tripToView: TripPlan?
+    @State private var tripToViewID: UUID?
     @State private var createTrip = false
     @State private var tripToEdit: TripPlan?
     @State private var showDeleteConfirmation = false
@@ -60,10 +60,10 @@ struct MyTripsView: View {
                     UpcomingTripsView(
                         trips: upcomingTrips,
                         hasCurrentTrip: !currentTrips.isEmpty,
-                        onOpenTrip: { tripToView = $0 }
+                        onOpenTrip: { tripToViewID = $0.id }
                     )
 
-                    PastTripsView(trips: pastTrips, onOpenTrip: { tripToView = $0 })
+                    PastTripsView(trips: pastTrips, onOpenTrip: { tripToViewID = $0.id })
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 18)
@@ -90,14 +90,23 @@ struct MyTripsView: View {
             .fullScreenCover(isPresented: $createTrip) {
                 CreateTripView(locationSearchService: locationSearchService, onCreateTrip: viewModel.save)
             }
-            .navigationDestination(item: $tripToView) { trip in
-                ViewTripView(trip: trip, locationSearchService: locationSearchService, onDeleteTrip: viewModel.deleteTrip)
+            .navigationDestination(item: $tripToViewID) { id in
+                if let trip = viewModel.trips.first(where: { $0.id == id }) {
+                    ViewTripView(
+                        trip: trip,
+                        locationSearchService: locationSearchService,
+                        onSaveTrip: viewModel.save,
+                        onDeleteTrip: viewModel.deleteTrip
+                    )
+                }
             }
             .navigationDestination(isPresented: Binding(
                 get: { tripToEdit != nil },
                 set: { if !$0 { tripToEdit = nil } }
             )) {
-                if let tripToEdit { EditView(trip: tripToEdit) }
+                if let tripToEdit {
+                    EditView(trip: tripToEdit, locationSearchService: locationSearchService, onSaveTrip: viewModel.save)
+                }
             }
             .alert("Are you sure?", isPresented: $showDeleteConfirmation, presenting: tripToDelete) { trip in
                 Button("Delete", role: .destructive) {
@@ -143,7 +152,7 @@ struct MyTripsView: View {
                     trip: nil,
                     hasPastTrips: !pastTrips.isEmpty,
                     onCreateTrip: { createTrip = true },
-                    onOpenTrip: { tripToView = $0 },
+                    onOpenTrip: { tripToViewID = $0.id },
                     onEditTrip: { _ in },
                     onDeleteTrip: { }
                 )
@@ -155,7 +164,7 @@ struct MyTripsView: View {
                                 trip: trip,
                                 hasPastTrips: !pastTrips.isEmpty,
                                 onCreateTrip: { createTrip = true },
-                                onOpenTrip: { tripToView = $0 },
+                                onOpenTrip: { tripToViewID = $0.id },
                                 onEditTrip: { trip in
                                     tripToEdit = trip
                                 },

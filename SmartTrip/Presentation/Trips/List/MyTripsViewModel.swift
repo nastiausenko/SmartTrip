@@ -25,6 +25,11 @@ final class MyTripsViewModel {
 
     func save(_ trip: TripPlan) throws {
         try repository.save(trip)
+        if let index = trips.firstIndex(where: { $0.id == trip.id }) {
+            trips[index] = trip
+        } else {
+            trips.append(trip)
+        }
         load()
     }
 

@@ -52,15 +52,7 @@ struct TripPlan: Identifiable, Hashable {
             throw TripValidationError.duplicateDestinations
         }
         for destination in destinations {
-            guard !destination.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw TripValidationError.emptyDestinationName
-            }
-            guard schedule.isValid(startDate: destination.arrivalDate, endDate: destination.departureDate) else {
-                throw TripValidationError.invalidDates
-            }
-            if let coordinate = destination.coordinate, !coordinate.isValid {
-                throw TripValidationError.invalidCoordinate
-            }
+            try destination.validate(calendar: calendar)
         }
     }
 

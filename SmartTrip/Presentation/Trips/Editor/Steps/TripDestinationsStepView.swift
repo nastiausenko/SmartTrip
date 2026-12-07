@@ -7,8 +7,13 @@
 import SwiftUI
 
 struct TripDestinationsStepView: View {
-    let destinations: [DestinationPlan]
-    let onAddDestination: () -> Void
+    @Bindable var editor: TripEditorViewModel
+    let locationSearchService: any LocationSearchService
+    @State private var showAddDestination = false
+    @State private var destinationToEdit: DestinationPlan?
+    @State private var destinationToRemove: DestinationPlan?
+
+    private var destinations: [DestinationPlan] { editor.draft.destinations }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -19,12 +24,19 @@ struct TripDestinationsStepView: View {
                 emptyDestinations
             } else {
                 VStack(spacing: 12) {
-                    ForEach(destinations.indices, id: \.self) { index in
-                        DestinationCard(destination: destinations[index], number: index + 1)
+                    ForEach(Array(destinations.enumerated()), id: \.element.id) { index, destination in
+                        DestinationCard(
+                            destination: destination,
+                            number: index + 1,
+                            onEdit: { destinationToEdit = destination },
+                            onRemove: { destinationToRemove = destination },
+                            onMoveUp: index > 0 ? { editor.moveDestination(id: destination.id, by: -1) } : nil,
+                            onMoveDown: index < destinations.count - 1 ? { editor.moveDestination(id: destination.id, by: 1) } : nil
+                        )
                     }
                 }
 
-                Button(action: onAddDestination) {
+                Button { showAddDestination = true } label: {
                     addLabel("Add destination")
                         .frame(maxWidth: .infinity)
                         .frame(height: 54)
@@ -41,7 +53,7 @@ struct TripDestinationsStepView: View {
                         .fill(TripStyle.blue.opacity(0.12))
                         .frame(width: 1, height: 34)
 
-                    Text("You can change dates, reorder stops and add more details later.")
+                    Text("Tap a stop to edit it. Use its menu to move or remove it. Changes are kept when you save the trip.")
                         .font(.system(size: 14))
                         .foregroundStyle(TripStyle.secondary)
                         .lineSpacing(4)
@@ -56,6 +68,28 @@ struct TripDestinationsStepView: View {
         .padding(.top, 20)
         .foregroundStyle(TripStyle.ink)
         .tint(TripStyle.blue)
+        .sheet(isPresented: $showAddDestination) {
+            AddDestinationView(searchService: locationSearchService, onSaveDestination: editor.updateDestination)
+        }
+        .sheet(item: $destinationToEdit) { destination in
+            AddDestinationView(
+                searchService: locationSearchService,
+                destination: destination,
+                onSaveDestination: editor.updateDestination
+            )
+        }
+        .alert("Remove destination?", isPresented: Binding(
+            get: { destinationToRemove != nil },
+            set: { if !$0 { destinationToRemove = nil } }
+        ), presenting: destinationToRemove) { destination in
+            Button("Remove", role: .destructive) {
+                editor.removeDestination(id: destination.id)
+                destinationToRemove = nil
+            }
+            Button("Cancel", role: .cancel) { destinationToRemove = nil }
+        } message: { destination in
+            Text("Remove \(destination.name) from the route? Its saved places will also be removed when you save the trip.")
+        }
     }
 
     private var emptyDestinations: some View {
@@ -70,7 +104,7 @@ struct TripDestinationsStepView: View {
                 .foregroundStyle(TripStyle.secondary)
                 .multilineTextAlignment(.center)
 
-            Button(action: onAddDestination) {
+            Button { showAddDestination = true } label: {
                 addLabel("Add your first stop")
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
@@ -148,36 +182,18 @@ struct TripDestinationsStepView: View {
     }
 }
 
-#Preview("No destinations") {
-    ScrollView {
-        TripDestinationsStepView(destinations: [], onAddDestination: { })
-            .padding(24)
-    }
-    .background(TripStyle.background)
-}
-
-#Preview("Added destinations") {
+#if DEBUG
+#Preview("Destinations") {
     ScrollView {
         TripDestinationsStepView(
-            destinations: [
-                DestinationPlan(
-                    name: "Rome",
-                    country: "Italy",
-                    arrivalDate: Calendar.current.date(from: DateComponents(year: 2027, month: 6, day: 10)),
-                    departureDate: Calendar.current.date(from: DateComponents(year: 2027, month: 6, day: 14)),
-                    coverAssetName: "Image 2"
-                ),
-                DestinationPlan(
-                    name: "Santorini",
-                    country: "Greece",
-                    arrivalDate: Calendar.current.date(from: DateComponents(year: 2027, month: 6, day: 14)),
-                    departureDate: Calendar.current.date(from: DateComponents(year: 2027, month: 6, day: 17)),
-                    coverAssetName: "Image 1"
-                )
-            ],
-            onAddDestination: { }
+            editor: TripEditorViewModel(
+                trip: TripPlan(name: "Europe", destinations: [DestinationPlan(name: "Rome"), DestinationPlan(name: "Paris")]),
+                onSave: { _ in }
+            ),
+            locationSearchService: PreviewLocationSearchService()
         )
         .padding(24)
     }
     .background(TripStyle.background)
 }
+#endif

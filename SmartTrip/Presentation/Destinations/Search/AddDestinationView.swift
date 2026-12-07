@@ -10,14 +10,22 @@ struct AddDestinationView: View {
     let searchService: any LocationSearchService
     @Environment(\.dismiss) private var dismiss
 
-    var onAddDestination: (DestinationPlan) -> Void = { _ in }
+    let onSaveDestination: (DestinationPlan) throws -> Void
+    private let isEditing: Bool
+    @State private var editor: DestinationEditorViewModel
+    @State private var searchRetry = 0
+    @FocusState private var destinationFocused: Bool
 
-    @State private var searchText = ""
-    @State private var searchResult: [LocationCandidate] = []
-    @State private var searchTask: Task<Void, Never>?
-    @State private var selectedDestination: LocationCandidate?
-    @State private var arrivalDate: Date?
-    @State private var departureDate: Date?
+    init(
+        searchService: any LocationSearchService,
+        destination: DestinationPlan? = nil,
+        onSaveDestination: @escaping (DestinationPlan) throws -> Void
+    ) {
+        self.searchService = searchService
+        self.onSaveDestination = onSaveDestination
+        isEditing = destination != nil
+        _editor = State(initialValue: DestinationEditorViewModel(destination: destination, searchService: searchService))
+    }
 
     var body: some View {
         NavigationStack {
@@ -38,7 +46,7 @@ struct AddDestinationView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Add Destination")
+                            Text(isEditing ? "Edit Destination" : "Add Destination")
                                 .font(.system(size: 26, weight: .bold))
 
                             Text("Fill in the details for this stop")
@@ -48,7 +56,7 @@ struct AddDestinationView: View {
                         }
 
                         destinationField
-                            .zIndex(1)
+                            .zIndex(10)
 
                         stayDates
 
@@ -82,9 +90,16 @@ struct AddDestinationView: View {
             .background(TripStyle.background.ignoresSafeArea())
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 Button {
-                    addDestination()
+                    if let destination = editor.destinationToSave() {
+                        do {
+                            try onSaveDestination(destination)
+                            dismiss()
+                        } catch {
+                            editor.saveErrorMessage = error.localizedDescription
+                        }
+                    }
                 } label: {
-                    Text("Add Destination")
+                    Text(isEditing ? "Save Destination" : "Add Destination")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
@@ -92,8 +107,8 @@ struct AddDestinationView: View {
                         .background(TripStyle.blue, in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .disabled(searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .opacity(searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.55 : 1)
+                .disabled(!editor.canSave)
+                .opacity(editor.canSave ? 1 : 0.55)
                 .padding(.horizontal, 24)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
@@ -106,14 +121,34 @@ struct AddDestinationView: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(TripStyle.background)
-        .onChange(of: arrivalDate) {
-            if let arrivalDate, let departureDate,
+        .onChange(of: editor.draft.arrivalDate) {
+            if let arrivalDate = editor.draft.arrivalDate, let departureDate = editor.draft.departureDate,
                !TripSchedule().isValid(startDate: arrivalDate, endDate: departureDate) {
-                self.departureDate = arrivalDate
+                editor.draft.departureDate = arrivalDate
             }
         }
-        .onDisappear {
-            searchTask?.cancel()
+        .task(id: "\(destinationFocused):\(searchRetry):\(editor.searchText)") {
+            if destinationFocused { await editor.search() }
+        }
+        .onChange(of: destinationFocused) {
+            if !destinationFocused { editor.dismissSuggestions() }
+        }
+        .onDisappear { editor.cancel() }
+        .alert("Couldn't get location", isPresented: Binding(
+            get: { editor.resolutionErrorMessage != nil },
+            set: { if !$0 { editor.resolutionErrorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(editor.resolutionErrorMessage ?? "")
+        }
+        .alert("Couldn't save destination", isPresented: Binding(
+            get: { editor.saveErrorMessage != nil },
+            set: { if !$0 { editor.saveErrorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(editor.saveErrorMessage ?? "")
         }
     }
 
@@ -128,38 +163,81 @@ struct AddDestinationView: View {
 
                 TextField(
                     "",
-                    text: $searchText,
-                    prompt: Text("Search city or country").foregroundStyle(TripStyle.secondary)
+                    text: Binding(get: { editor.searchText }, set: editor.updateQuery),
+                    prompt: Text("Search city or town").foregroundStyle(TripStyle.secondary)
                 )
                 .font(.system(size: 15))
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
                 .accessibilityLabel("Destination")
-                .onChange(of: searchText) {
-                    if searchText != selectedDestination?.name {
-                        selectedDestination = nil
-                        search()
+                .focused($destinationFocused)
+                .submitLabel(.search)
+                .onSubmit { searchRetry += 1 }
+
+                ZStack {
+                    if editor.isSearching || editor.isResolving {
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityLabel("Loading locations")
+                    } else {
+                        Image(systemName: "map")
+                            .font(.system(size: 23))
+                            .foregroundStyle(TripStyle.blue)
+                            .accessibilityHidden(true)
                     }
                 }
-
-                Image(systemName: "map")
-                    .font(.system(size: 23))
-                    .foregroundStyle(TripStyle.blue)
-                    .frame(width: 40, height: 42)
-                    .background(TripStyle.blue.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
-                    .accessibilityHidden(true)
+                .frame(width: 40, height: 42)
+                .background(TripStyle.blue.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
             }
             .padding(.leading, 14)
             .padding(.trailing, 6)
             .frame(minHeight: 54)
             .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(alignment: .top) {
-                if !searchResult.isEmpty {
-                    searchSuggestions
-                        .offset(y: 62)
+            .overlay(alignment: .topLeading) {
+                GeometryReader { field in
+                    if showsSearchPopup {
+                        searchPopup
+                            .frame(width: field.size.width, alignment: .leading)
+                            .offset(y: field.size.height + 4)
+                    }
                 }
             }
         }
+    }
+
+    private var showsSearchPopup: Bool {
+        destinationFocused && !editor.isSearching && !editor.isResolving
+            && (!editor.results.isEmpty || editor.hasSearched || editor.searchErrorMessage != nil)
+    }
+
+    private var searchPopup: some View {
+        VStack(spacing: 0) {
+            if let message = editor.searchErrorMessage {
+                HStack(alignment: .top, spacing: 12) {
+                    Text(message)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button("Retry") { searchRetry += 1 }
+                }
+                .font(.system(size: 14))
+                .padding(14)
+            } else if editor.results.isEmpty {
+                Text("No places found.")
+                    .font(.system(size: 14))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+            } else {
+                searchSuggestions
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .background(Color(uiColor: .systemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(TripStyle.secondary.opacity(0.2), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.14), radius: 8, y: 4)
     }
 
     private var stayDates: some View {
@@ -169,22 +247,22 @@ struct AddDestinationView: View {
 
                 Spacer()
 
-                if arrivalDate != nil || departureDate != nil {
+                if editor.draft.arrivalDate != nil || editor.draft.departureDate != nil {
                     Button("Clear") {
-                        arrivalDate = nil
-                        departureDate = nil
+                        editor.draft.arrivalDate = nil
+                        editor.draft.departureDate = nil
                     }
                     .font(.system(size: 14))
                 }
             }
 
             HStack(alignment: .top, spacing: 16) {
-                dateField("Arrival date", date: $arrivalDate)
+                OptionalDateField("Arrival date", date: $editor.draft.arrivalDate)
 
-                dateField(
+                OptionalDateField(
                     "Departure date",
-                    date: $departureDate,
-                    earliestDate: arrivalDate ?? .distantPast
+                    date: $editor.draft.departureDate,
+                    earliestDate: editor.draft.arrivalDate ?? .distantPast
                 )
             }
         }
@@ -228,62 +306,32 @@ struct AddDestinationView: View {
         .font(.system(size: 16))
     }
 
-    private func dateField(
-        _ title: String,
-        date: Binding<Date?>,
-        earliestDate: Date = .distantPast
-    ) -> some View {
-        let defaultDate = max(Calendar.current.startOfDay(for: Date()), earliestDate)
-        let selection = Binding<Date>(
-            get: { date.wrappedValue ?? defaultDate },
-            set: { date.wrappedValue = $0 }
-        )
-
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 15))
-
-            HStack(spacing: 6) {
-                Image(systemName: "calendar")
-                    .font(.system(size: 19))
-                    .foregroundStyle(TripStyle.blue)
-
-                DatePicker(title, selection: selection, in: earliestDate..., displayedComponents: .date)
-                    .labelsHidden()
-                    .datePickerStyle(.compact)
-                    .font(.system(size: 13))
-                    .simultaneousGesture(TapGesture().onEnded {
-                        if date.wrappedValue == nil {
-                            date.wrappedValue = defaultDate
-                        }
-                    })
-            }
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     private var searchSuggestions: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(searchResult) { item in
+                ForEach(editor.results) { item in
                     Button {
-                        selectDestination(item)
+                        destinationFocused = false
+                        Task { await editor.select(item) }
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(item.name)
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(TripStyle.ink)
+                                .lineLimit(1)
 
-                            if let address = item.address {
+                            if let address = item.address ?? item.country {
                                 Text(address)
                                     .font(.system(size: 13))
                                     .foregroundStyle(TripStyle.secondary)
+                                    .lineLimit(2)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .frame(minHeight: 64)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
 
@@ -291,59 +339,14 @@ struct AddDestinationView: View {
                 }
             }
         }
-        .frame(height: min(CGFloat(searchResult.count) * 70, 220))
-        .background(TripStyle.background)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .shadow(color: .black.opacity(0.08), radius: 8, y: 4)
+        .frame(height: min(CGFloat(editor.results.count) * 76, 240))
+        .scrollDismissesKeyboard(.never)
     }
 
-    private func search() {
-        searchTask?.cancel()
-        searchResult = []
-
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return }
-
-        searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled else { return }
-
-            do {
-                let results = try await searchService.search(query: query, addressesOnly: false)
-                guard !Task.isCancelled else { return }
-                searchResult = results
-            } catch {
-                if !Task.isCancelled {
-                    print("Search error:", error)
-                }
-            }
-        }
-    }
-
-    private func selectDestination(_ item: LocationCandidate) {
-        searchTask?.cancel()
-        selectedDestination = item
-        searchText = item.name
-        searchResult = []
-    }
-
-    private func addDestination() {
-        let name = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
-
-        onAddDestination(DestinationPlan(
-            name: name,
-            country: selectedDestination?.country,
-            arrivalDate: arrivalDate,
-            departureDate: departureDate,
-            coordinate: selectedDestination?.coordinate
-        ))
-        dismiss()
-    }
 }
 
 #if DEBUG
 #Preview {
-    AddDestinationView(searchService: PreviewLocationSearchService())
+    AddDestinationView(searchService: PreviewLocationSearchService(), onSaveDestination: { _ in })
 }
 #endif

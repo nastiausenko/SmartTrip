@@ -5,10 +5,32 @@ struct LocationCandidate: Identifiable {
     let name: String
     let country: String?
     let address: String?
-    let coordinate: GeographicCoordinate
+    // Autocomplete suggestions receive coordinates only after selection.
+    let coordinate: GeographicCoordinate?
 }
 
 @MainActor
 protocol LocationSearchService {
-    func search(query: String, addressesOnly: Bool) async throws -> [LocationCandidate]
+    func search(query: String) async throws -> [LocationCandidate]
+    func resolve(_ candidate: LocationCandidate) async throws -> LocationCandidate
+}
+
+extension LocationSearchService {
+    func resolve(_ candidate: LocationCandidate) async throws -> LocationCandidate {
+        try Task.checkCancellation()
+        guard candidate.coordinate?.isValid == true else { throw LocationSearchError.locationUnavailable }
+        return candidate
+    }
+}
+
+enum LocationSearchError: LocalizedError {
+    case suggestionExpired
+    case locationUnavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .suggestionExpired: "This suggestion is no longer available. Search again."
+        case .locationUnavailable: "Couldn't get coordinates for this location. Choose another result."
+        }
+    }
 }

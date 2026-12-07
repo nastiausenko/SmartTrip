@@ -3,104 +3,115 @@ import MapKit
 
 struct TripRouteMap: View {
     let destinations: [DestinationPlan]
-    let searchService: any LocationSearchService
 
-    @State private var stops: [MapStop] = []
-    @State private var camera: MapCameraPosition = .region(MKCoordinateRegion(
-        center: CLLocationCoordinate2D(latitude: 48, longitude: 12),
-        span: MKCoordinateSpan(latitudeDelta: 30, longitudeDelta: 40)
-    ))
+    @State private var camera: MapCameraPosition = .automatic
     @State private var showFullMap = false
 
     var body: some View {
-        routeMap
-            .frame(height: 170)
-            .overlay(alignment: .bottomTrailing) {
-                Button {
-                    showFullMap = true
-                } label: {
-                   Image(systemName: "map")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(TripStyle.blue)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 10)
-                        .background(.white.opacity(0.95), in: Capsule())
+        VStack(spacing: 8) {
+            routeMap
+                .frame(height: 170)
+                .overlay(alignment: .bottomTrailing) {
+                    Button { showFullMap = true } label: {
+                        Image(systemName: "map")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(TripStyle.blue)
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 10)
+                            .background(.white.opacity(0.95), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(stops.isEmpty)
+                    .opacity(stops.isEmpty ? 0 : 1)
+                    .accessibilityLabel("Open trip map")
+                    .padding(10)
                 }
-                .buttonStyle(.plain)
-                .padding(.trailing, 10)
-                .padding(.bottom, 10)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+
+            if !stops.isEmpty && stops.count < destinations.count {
+                Text("Locations are missing for \(destinations.count - stops.count) stops. Choose them in Edit Trip to complete the map.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(TripStyle.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 6)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 18))
-            .padding(4)
-            .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 22))
-            .task(id: destinations) {
-                await loadStops()
-            }
-            .sheet(isPresented: $showFullMap) {
-                NavigationStack {
-                    routeMap
-                        .ignoresSafeArea(edges: .bottom)
-                        .navigationTitle("Trip map")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                Button("Done") { showFullMap = false }
-                            }
+        }
+        .padding(4)
+        .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 22))
+        .onChange(of: destinations, initial: true) { camera = .automatic }
+        .sheet(isPresented: $showFullMap) {
+            NavigationStack {
+                routeMap
+                    .ignoresSafeArea(edges: .bottom)
+                    .navigationTitle("Trip map")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Done") { showFullMap = false }
                         }
-                }
-                .tint(TripStyle.blue)
+                    }
             }
+            .tint(TripStyle.blue)
+        }
     }
 
     private var routeMap: some View {
-        Map(position: $camera) {
-            if stops.count > 1 {
-                MapPolyline(coordinates: stops.map(\.coordinate))
-                    .stroke(TripStyle.blue, style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
-            }
-
-            ForEach(stops) { stop in
-                Marker(stop.name, coordinate: stop.coordinate)
-                    .tint(TripStyle.blue)
-                    .annotationTitles(.hidden)
+        Group {
+            if stops.isEmpty {
+                ContentUnavailableView {
+                    Label(destinations.isEmpty ? "No destinations yet" : "Locations not set", systemImage: "map")
+                        .font(.system(size: 16, weight: .semibold))
+                } description: {
+                    Text("Select a city from search in Edit Trip to place it on the map.")
+                        .font(.system(size: 13))
+                }
+            } else {
+                Map(position: $camera) {
+                    ForEach(legs) { leg in
+                        MapPolyline(coordinates: leg.coordinates)
+                            .stroke(TripStyle.blue, style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
+                    }
+                    ForEach(stops) { stop in
+                        Marker("\(stop.number). \(stop.name)", coordinate: stop.coordinate)
+                            .tint(TripStyle.blue)
+                    }
+                }
+                .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
             }
         }
-        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
     }
 
-    private func loadStops() async {
-        stops = []
-        for destination in destinations {
-            guard !Task.isCancelled else { return }
+    private var stops: [MapStop] {
+        destinations.enumerated().compactMap { index, destination in
+            guard let coordinate = destination.coordinate, coordinate.isValid else { return nil }
+            return MapStop(
+                id: destination.id, name: destination.name, number: index + 1,
+                coordinate: CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
+            )
+        }
+    }
 
-            if let coordinate = destination.coordinate, coordinate.isValid {
-                stops.append(MapStop(
-                    id: destination.id,
-                    name: destination.name,
-                    coordinate: CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
-                ))
-                camera = .automatic
-                continue
-            }
-
-            // Keep the existing lookup fallback for legacy stops whose coordinates are not stored yet.
-            let query = [destination.name, destination.country].compactMap { $0 }.joined(separator: ", ")
-            if let results = try? await searchService.search(query: query, addressesOnly: true),
-               let item = results.first {
-                guard !Task.isCancelled else { return }
-                stops.append(MapStop(
-                    id: destination.id,
-                    name: destination.name,
-                    coordinate: CLLocationCoordinate2D(latitude: item.coordinate.latitude, longitude: item.coordinate.longitude)
-                ))
-                camera = .automatic
-            }
+    private var legs: [MapLeg] {
+        // Only connect adjacent known stops; a missing location leaves a gap in the route.
+        destinations.indices.dropLast().compactMap { index in
+            guard let start = destinations[index].coordinate, start.isValid,
+                  let end = destinations[index + 1].coordinate, end.isValid else { return nil }
+            return MapLeg(id: destinations[index].id, coordinates: [
+                CLLocationCoordinate2D(latitude: start.latitude, longitude: start.longitude),
+                CLLocationCoordinate2D(latitude: end.latitude, longitude: end.longitude)
+            ])
         }
     }
 
     private struct MapStop: Identifiable {
         let id: UUID
         let name: String
+        let number: Int
         let coordinate: CLLocationCoordinate2D
+    }
+
+    private struct MapLeg: Identifiable {
+        let id: UUID
+        let coordinates: [CLLocationCoordinate2D]
     }
 }

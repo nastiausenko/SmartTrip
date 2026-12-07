@@ -10,23 +10,18 @@ import SwiftUI
 struct CreateTripView: View {
     @Environment(\.dismiss) private var dismiss
     let locationSearchService: any LocationSearchService
-    let onCreateTrip: (TripPlan) throws -> Void
+    @State private var editor: TripEditorViewModel
 
     @State private var currentStep = 1
-    @State private var tripName = ""
-    @State private var tripDescription = ""
-    @State private var startDate: Date?
-    @State private var endDate: Date?
-    @State private var coverPhotoData: Data?
-    @State private var selectedCoverPhoto: String?
-    @State private var travelers = 2
-    @State private var budgetAmount: Double?
-    private let budgetCurrencyCode = Locale.current.currency?.identifier ?? "USD"
-    @State private var addDestination = false
-    @State private var destinations: [DestinationPlan] = []
-    @State private var showSaveError = false
-    @State private var saveErrorMessage = ""
     private let totalSteps = 3
+
+    init(locationSearchService: any LocationSearchService, onCreateTrip: @escaping (TripPlan) throws -> Void) {
+        self.locationSearchService = locationSearchService
+        _editor = State(initialValue: TripEditorViewModel(
+            trip: TripPlan(name: "", travelersCount: 2),
+            onSave: onCreateTrip
+        ))
+    }
 
     var body: some View {
         NavigationStack {
@@ -46,22 +41,11 @@ struct CreateTripView: View {
                         }
 
                         if currentStep == 1 {
-                            TripDetailsStepView(
-                                tripName: $tripName,
-                                tripDescription: $tripDescription,
-                                startDate: $startDate,
-                                endDate: $endDate,
-                                coverPhotoData: $coverPhotoData,
-                                selectedCoverPhoto: $selectedCoverPhoto,
-                                travelers: $travelers
-                            )
+                            TripDetailsStepView(trip: $editor.draft)
                         } else if currentStep == 2 {
-                            TripDestinationsStepView(
-                                destinations: destinations,
-                                onAddDestination: { addDestination = true }
-                            )
+                            TripDestinationsStepView(editor: editor, locationSearchService: locationSearchService)
                         } else {
-                            TripReviewStepView()
+                            TripReviewStepView(trip: editor.draft)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -77,15 +61,13 @@ struct CreateTripView: View {
                 nextButton
             }
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $addDestination) {
-                AddDestinationView(searchService: locationSearchService) { destination in
-                    destinations.append(destination)
-                }
-            }
-            .alert("Couldn't save trip", isPresented: $showSaveError) {
+            .alert("Couldn't save trip", isPresented: Binding(
+                get: { editor.errorMessage != nil },
+                set: { if !$0 { editor.errorMessage = nil } }
+            )) {
                 Button("OK", role: .cancel) { }
             } message: {
-                Text(saveErrorMessage)
+                Text(editor.errorMessage ?? "")
             }
         }
         .tint(TripStyle.blue)
@@ -119,8 +101,8 @@ struct CreateTripView: View {
         Button {
             if currentStep < totalSteps {
                 currentStep += 1
-            } else {
-                createTrip()
+            } else if editor.save() {
+                dismiss()
             }
         } label: {
             Text(currentStep == totalSteps ? "Create Trip" : "Next")
@@ -131,35 +113,12 @@ struct CreateTripView: View {
                 .background(TripStyle.blue, in: Capsule())
         }
         .buttonStyle(.plain)
-        .disabled(tripName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        .opacity(tripName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.55 : 1)
+        .disabled(!editor.canSave)
+        .opacity(editor.canSave ? 1 : 0.55)
         .padding(.horizontal, 24)
         .padding(.top, 12)
         .padding(.bottom, 8)
         .background(TripStyle.background)
-    }
-
-    private func createTrip() {
-        let newTrip = TripPlan(
-            name: tripName.trimmingCharacters(in: .whitespacesAndNewlines),
-            tripDescription: tripDescription.isEmpty ? nil : tripDescription,
-            destinations: destinations,
-            startDate: startDate,
-            endDate: endDate,
-            travelersCount: travelers,
-            coverAssetName: selectedCoverPhoto,
-            coverPhotoData: coverPhotoData,
-            budgetAmount: budgetAmount,
-            budgetCurrencyCode: budgetAmount == nil ? nil : budgetCurrencyCode
-        )
-
-        do {
-            try onCreateTrip(newTrip)
-            dismiss()
-        } catch {
-            saveErrorMessage = error.localizedDescription
-            showSaveError = true
-        }
     }
 }
 

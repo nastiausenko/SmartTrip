@@ -3,8 +3,56 @@ import SwiftUI
 struct DestinationCard: View {
     let destination: DestinationPlan
     let number: Int
+    var onEdit: (() -> Void)?
+    var onRemove: (() -> Void)?
+    var onMoveUp: (() -> Void)?
+    var onMoveDown: (() -> Void)?
 
     var body: some View {
+        HStack(spacing: 4) {
+            if let onEdit {
+                if onRemove != nil || onMoveUp != nil || onMoveDown != nil {
+                    Button(action: onEdit) { content }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Edit \(destination.name)")
+                    actionsMenu(onEdit: onEdit)
+                } else {
+                    content
+                    Button(action: onEdit) {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 19))
+                            .foregroundStyle(TripStyle.blue)
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Edit \(destination.name)")
+                }
+            } else {
+                content
+            }
+        }
+        .padding(12)
+        .background(.white.opacity(0.95), in: RoundedRectangle(cornerRadius: 22))
+    }
+
+    private func actionsMenu(onEdit: @escaping () -> Void) -> some View {
+        Menu {
+            Button("Edit", systemImage: "pencil", action: onEdit)
+            if let onMoveUp { Button("Move up", systemImage: "arrow.up", action: onMoveUp) }
+            if let onMoveDown { Button("Move down", systemImage: "arrow.down", action: onMoveDown) }
+            if let onRemove {
+                Button("Remove", systemImage: "trash", role: .destructive, action: onRemove)
+            }
+        } label: {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 19))
+                .foregroundStyle(TripStyle.secondary)
+                .frame(width: 44, height: 44)
+        }
+        .accessibilityLabel("Actions for \(destination.name)")
+    }
+
+    private var content: some View {
         HStack(spacing: 12) {
             Text(number.formatted())
                 .font(.system(size: 15, weight: .semibold))
@@ -37,13 +85,7 @@ struct DestinationCard: View {
             .foregroundStyle(TripStyle.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 19))
-                .foregroundStyle(TripStyle.secondary)
-                .accessibilityHidden(true)
         }
-        .padding(12)
-        .background(.white.opacity(0.95), in: RoundedRectangle(cornerRadius: 22))
         .accessibilityElement(children: .combine)
     }
 
