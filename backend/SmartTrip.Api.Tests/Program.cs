@@ -7,6 +7,9 @@ using Microsoft.AspNetCore.Hosting;
 using SmartTrip.Api;
 
 await LlmChecks.RunAsync();
+await OpenAIChecks.RunAsync();
+await PackingListChecks.RunAsync();
+if (args.Contains("--llm-packing-only", StringComparer.Ordinal)) return;
 
 var token = Guid.NewGuid().ToString("N");
 var entered = new SemaphoreSlim(0);

@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -6,7 +5,11 @@ using Microsoft.Extensions.Options;
 
 namespace SmartTrip.Api.Integrations.LLM;
 
-public sealed class GeminiLlmClient(HttpClient httpClient, IOptions<GeminiOptions> options) : ILlmClient
+public sealed class GeminiLlmClient(
+    HttpClient httpClient,
+    IOptions<GeminiOptions> options,
+    ILogger<GeminiLlmClient>? logger = null,
+    IHostEnvironment? environment = null) : ILlmClient
 {
     internal const long MaxResponseBytes = 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -43,12 +46,25 @@ public sealed class GeminiLlmClient(HttpClient httpClient, IOptions<GeminiOption
             }
         });
 
+        var diagnosticsEnabled = environment?.IsDevelopment() == true;
+        if (diagnosticsEnabled) logger?.LogInformation("Gemini request model {Model}", settings.Model);
         try
         {
             // The same deadline covers headers and the bounded response body.
             using var response = await httpClient.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
             if (!response.IsSuccessStatusCode)
-                throw ProviderError(response);
+            {
+                if (diagnosticsEnabled)
+                {
+                    var diagnostic = await LlmDiagnostics.ReadAsync(response.Content, deadline.Token);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    logger?.LogWarning("Gemini model {Model} HTTP {ProviderStatus} code {ProviderCode}: {ProviderMessage}",
+                        settings.Model, (int)response.StatusCode, diagnostic.Code, diagnostic.Message);
+                }
+                throw LlmHttpErrors.FromResponse(response);
+            }
+            if (diagnosticsEnabled)
+                logger?.LogInformation("Gemini model {Model} HTTP {ProviderStatus}", settings.Model, (int)response.StatusCode);
             if (response.Content.Headers.ContentLength > MaxResponseBytes)
                 throw new LlmException(LlmFailure.InvalidResponse);
             await response.Content.LoadIntoBufferAsync(MaxResponseBytes, deadline.Token);
@@ -86,20 +102,6 @@ public sealed class GeminiLlmClient(HttpClient httpClient, IOptions<GeminiOption
         {
             throw new LlmException(LlmFailure.InvalidResponse);
         }
-    }
-
-    private static LlmException ProviderError(HttpResponseMessage response)
-    {
-        var failure = response.StatusCode switch
-        {
-            HttpStatusCode.TooManyRequests => LlmFailure.QuotaExceeded,
-            HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout => LlmFailure.Timeout,
-            >= HttpStatusCode.InternalServerError => LlmFailure.Unavailable,
-            _ => LlmFailure.ProviderRejected
-        };
-        var retry = response.Headers.RetryAfter;
-        var delay = retry?.Delta ?? (retry?.Date - DateTimeOffset.UtcNow);
-        return new LlmException(failure, delay > TimeSpan.Zero ? delay : null);
     }
 
     private static JsonElement ReadResult(GeminiResponse response)

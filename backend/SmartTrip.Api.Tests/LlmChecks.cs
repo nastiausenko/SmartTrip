@@ -24,6 +24,7 @@ internal static class LlmChecks
         await CancellationAndDeadline();
         await BodyDeadlineAndSize();
         await ConfigurationAndDI();
+        await GeminiDiagnosticChecks.RunAsync();
         Console.WriteLine("LLM checks passed: structured request, complete JSON, refusal, invalid/incomplete/oversized responses, HTTP errors, quota, cancellation, body deadline, configuration and typed DI. No external requests.");
     }
 

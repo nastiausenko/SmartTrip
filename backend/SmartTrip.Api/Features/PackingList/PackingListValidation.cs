@@ -1,0 +1,131 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using SmartTrip.Api.Integrations.LLM;
+
+namespace SmartTrip.Api.Features.PackingList;
+
+internal static class PackingListValidation
+{
+    internal static Dictionary<string, string[]> Validate(PackingListRequest request)
+    {
+        var errors = new Dictionary<string, string[]>();
+        void Add(string field, string message) => errors[field] = [message];
+        if (request.Language is not { Length: >= 2 and <= 35 } language ||
+            !Regex.IsMatch(language, @"\A[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*\z"))
+            Add("language", "Use a language tag such as uk or en-US (maximum 35 characters).");
+        if (request.DurationDays is <= 0 or > PackingListContract.MaxDays)
+            Add("durationDays", "Duration must be between 1 and 366 days.");
+        var destinations = request.Destinations ?? [];
+        if (destinations.Length == 0 && request.DurationDays is null)
+            Add("destinations", "Provide at least one destination or a known durationDays.");
+        if (destinations.Length > PackingListContract.MaxDestinations)
+            Add("destinations", "At most 20 destinations are allowed.");
+        var refs = new HashSet<string>(StringComparer.Ordinal);
+        DateOnly? firstKnown = null;
+        DateOnly? lastKnown = null;
+        for (var i = 0; i < destinations.Length; i++)
+        {
+            var field = $"destinations[{i}]";
+            if (destinations[i] is not { } destination) { Add(field, "Destination must be an object."); continue; }
+            if (destination.Ref is not { Length: >= 1 and <= 32 } reference ||
+                !Regex.IsMatch(reference, @"\A[a-zA-Z0-9][a-zA-Z0-9_-]*\z") || !refs.Add(reference))
+                Add(field + ".ref", "Use a unique temporary ref of 1 to 32 ASCII letters, digits, underscores or hyphens.");
+            if (!ValidText(destination.City, 100)) Add(field + ".city", "City is required (maximum 100 characters).");
+            if (!ValidText(destination.Country, 100)) Add(field + ".country", "Country is required (maximum 100 characters).");
+            foreach (var (value, name) in new[] { (destination.ArrivalDate, "arrivalDate"), (destination.DepartureDate, "departureDate") })
+            {
+                if (value is null) continue;
+                if (!DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+                {
+                    Add(field + "." + name, "Use a valid calendar date YYYY-MM-DD.");
+                    continue;
+                }
+                if (lastKnown is { } previous && date < previous)
+                    Add(field + "." + name, "Known dates must follow the supplied route order.");
+                firstKnown ??= date;
+                lastKnown = date;
+            }
+        }
+        if (request.DurationDays is { } duration && firstKnown is { } first && lastKnown is { } last &&
+            last.DayNumber - first.DayNumber + 1 > duration)
+            Add("durationDays", "Duration cannot be shorter than the known route date span.");
+        if (firstKnown is { } start && lastKnown is { } end && end.DayNumber - start.DayNumber + 1 > PackingListContract.MaxDays)
+            Add("destinations", "The known route date span cannot exceed 366 days.");
+
+        var activities = request.Activities ?? [];
+        if (activities.Length > PackingListContract.Activities.Length ||
+            activities.Any(activity => activity is null || !PackingListContract.Activities.Contains(activity, StringComparer.Ordinal)) ||
+            activities.Distinct(StringComparer.Ordinal).Count() != activities.Length)
+            Add("activities", "Use unique activities from the supported activity list.");
+
+        var weather = request.Weather ?? [];
+        if (weather.Length > PackingListContract.MaxDestinations * 3)
+            Add("weather", "At most 60 weather summaries are allowed.");
+        var groups = new HashSet<(string?, string?)>();
+        for (var i = 0; i < weather.Length; i++)
+        {
+            var field = $"weather[{i}]";
+            if (weather[i] is not { } summary) { Add(field, "Weather summary must be an object."); continue; }
+            if (summary.DestinationRef is null || !refs.Contains(summary.DestinationRef))
+                Add(field + ".destinationRef", "Weather must reference a supplied destination.");
+            if (summary.Source is not ("forecast" or "historical" or "historicalEstimate"))
+                Add(field + ".source", "Use forecast, historical or historicalEstimate.");
+            if (!groups.Add((summary.DestinationRef, summary.Source)))
+                Add(field, "Aggregate weather into one summary per destination and source.");
+            if (summary.TotalDays is < 1 or > PackingListContract.MaxDays || summary.CoveredDays < 1 || summary.CoveredDays > summary.TotalDays)
+                Add(field + ".coveredDays", "Coverage must satisfy 1 <= coveredDays <= totalDays <= 366.");
+            if (summary.Source != "forecast" && summary.PrecipitationProbabilityPercent is not null)
+                Add(field + ".precipitationProbabilityPercent", "Precipitation probability is only valid for forecast data.");
+            if (summary.Source == "forecast" && summary.HistoricalRainFrequency is not null)
+                Add(field + ".historicalRainFrequency", "Historical rain frequency is not forecast probability.");
+            foreach (var (value, name, min, max) in new[]
+            {
+                (summary.MinTemperatureCelsius, "minTemperatureCelsius", -100d, 70d),
+                (summary.MaxTemperatureCelsius, "maxTemperatureCelsius", -100d, 70d),
+                (summary.PrecipitationMillimeters, "precipitationMillimeters", 0d, 10000d),
+                (summary.PrecipitationProbabilityPercent, "precipitationProbabilityPercent", 0d, 100d),
+                (summary.HistoricalRainFrequency, "historicalRainFrequency", 0d, 1d),
+                (summary.MaxWindSpeedKmh, "maxWindSpeedKmh", 0d, 500d),
+                (summary.MaxUvIndex, "maxUvIndex", 0d, 30d)
+            })
+                if (value is { } number && (!double.IsFinite(number) || number < min || number > max))
+                    Add(field + "." + name, "Weather metric is outside the supported range.");
+            if (summary.MinTemperatureCelsius > summary.MaxTemperatureCelsius)
+                Add(field, "Minimum temperature cannot exceed maximum temperature.");
+            if (summary.MinTemperatureCelsius is null && summary.MaxTemperatureCelsius is null &&
+                summary.PrecipitationMillimeters is null && summary.PrecipitationProbabilityPercent is null &&
+                summary.HistoricalRainFrequency is null && summary.MaxWindSpeedKmh is null && summary.MaxUvIndex is null)
+                Add(field, "Provide at least one known weather metric, or omit this summary.");
+        }
+        return errors;
+    }
+
+    internal static void Validate(PackingListResponse response, PackingListRequest request)
+    {
+        if (response.Items is not { Length: > 0 and <= PackingListContract.MaxItems }) Invalid();
+        var refs = (request.Destinations ?? []).Select(destination => destination!.Ref!).ToHashSet(StringComparer.Ordinal);
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in response.Items!)
+        {
+            if (item is null || !ValidText(item.Name, PackingListContract.MaxNameLength) ||
+                !PackingListContract.Categories.Contains(item.Category, StringComparer.Ordinal) ||
+                item.Quantity is <= 0 or > PackingListContract.MaxQuantity ||
+                (item.Note is not null && (item.Note.Length > PackingListContract.MaxNoteLength || item.Note.Any(char.IsControl))) ||
+                item.DestinationRefs is null || item.DestinationRefs.Length > refs.Count)
+                Invalid();
+            if (!names.Add(string.Concat(item!.Name.Normalize(NormalizationForm.FormKC).Where(char.IsLetterOrDigit)).ToUpperInvariant()))
+                Invalid();
+            var itemRefs = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var reference in item.DestinationRefs!)
+                if (reference is null || !refs.Contains(reference) || !itemRefs.Add(reference)) Invalid();
+        }
+    }
+
+    private static bool ValidText(string? value, int maxLength) =>
+        !string.IsNullOrWhiteSpace(value) && value.Length <= maxLength &&
+        !value.Any(char.IsControl) && value.Any(char.IsLetterOrDigit);
+
+    [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+    private static void Invalid() => throw new LlmException(LlmFailure.InvalidResponse);
+}

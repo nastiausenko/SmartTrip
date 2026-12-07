@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SmartTrip.Api.Features.PackingList;
 using SmartTrip.Api.Integrations.LLM;
 using System.Net;
 using System.Threading.RateLimiting;
@@ -12,7 +13,7 @@ namespace SmartTrip.Api;
 
 public static class SmartTripHost
 {
-    public static WebApplication Build(WebApplicationOptions options)
+    public static WebApplication Build(WebApplicationOptions options, Action<IServiceCollection>? configureServices = null)
     {
         var builder = WebApplication.CreateBuilder(options);
         var server = builder.Configuration.GetSection("Server");
@@ -30,6 +31,7 @@ public static class SmartTripHost
         });
         builder.Services.AddHealthChecks();
         builder.Services.AddLlmClient();
+        builder.Services.AddTransient<PackingListGenerator>();
         builder.Services.AddAuthentication(DevelopmentBearerHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, DevelopmentBearerHandler>(DevelopmentBearerHandler.SchemeName, _ => { });
         builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(
@@ -81,7 +83,16 @@ public static class SmartTripHost
             };
         });
 
+        configureServices?.Invoke(builder.Services);
         var app = builder.Build();
+        if (app.Environment.IsDevelopment())
+        {
+            var provider = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<LlmOptions>>().Value.Provider;
+            var model = provider.Equals("OpenAI", StringComparison.OrdinalIgnoreCase)
+                ? app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<OpenAIOptions>>().Value.Model
+                : app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<GeminiOptions>>().Value.Model;
+            app.Logger.LogInformation("LLM configured provider {Provider} model {Model}", provider, model);
+        }
         app.Use(async (context, next) =>
         {
             var started = Stopwatch.GetTimestamp();
@@ -124,6 +135,7 @@ public static class SmartTripHost
         app.UseRateLimiter();
 
         app.MapHealthChecks("/healthz").AllowAnonymous();
+        app.MapPackingList();
         return app;
     }
 
