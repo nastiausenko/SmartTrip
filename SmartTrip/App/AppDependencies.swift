@@ -15,6 +15,9 @@ struct AppDependencies {
 
     var accommodationRepository: (any AccommodationRepository)? = nil
     var accommodationSearchService: (any AccommodationSearchService)? = nil
+    
+    var placesRepository: (any PlacesRepository)? = nil
+    var placeSearchService: (any PlaceSearchService)? = nil
 
     var lifetime: SessionLifetime = SessionLifetime()
 
@@ -55,7 +58,9 @@ struct AppDependencies {
             tripRepository: repository,
             locationSearchService: MapKitLocationSearchService(),
             accommodationRepository: repository,
-            accommodationSearchService: MapKitAccommodationSearchService()
+            accommodationSearchService: MapKitAccommodationSearchService(),
+            placesRepository: repository,
+            placeSearchService: MapKitPlaceSearchService()
         ).scoped(to: SessionLifetime())
     }
 }

@@ -14,6 +14,10 @@ struct DestinationDetailsView: View {
     @State private var accommodationModel: AccommodationViewModel
     @Environment(\.accommodationRepository) private var accommodationRepository
     @Environment(\.accommodationSearchService) private var accommodationSearchService
+    @Environment(\.placesRepository) private var placesRepository
+    @Environment(\.placeSearchService) private var placeSearchService
+
+    @State private var savedPlacesCount: Int?
     let destinationID: UUID
     let repository: any TripRepository
     let locationSearchService: any LocationSearchService
@@ -47,9 +51,7 @@ struct DestinationDetailsView: View {
                             await weatherModel.load(destination: destination, service: weatherService)
                         }
                     itineraryCard
-                    placeholderRow("Places", subtitle: "No places saved", icon: "mappin.and.ellipse")
-                        .padding(16)
-                        .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
+                    placesCard(destination)
                     planningCard
                 }
                 .padding(.horizontal, 16)
@@ -67,7 +69,10 @@ struct DestinationDetailsView: View {
         .preference(key: TripTabBarHiddenKey.self, value: true)
         .onAppear {
             model.reload(using: repository)
-            if let accommodationRepository { accommodationModel.load(using: accommodationRepository) }
+            if let accommodationRepository {
+                accommodationModel.load(using: accommodationRepository)
+            }
+            reloadPlaces()
         }
         .sheet(isPresented: $showAccommodationEditor) {
             if let accommodationRepository, let accommodationSearchService {
@@ -292,5 +297,77 @@ struct DestinationDetailsView: View {
     private func sectionIcon(_ symbol: String) -> some View {
         Image(systemName: symbol).font(.system(size: 23))
             .foregroundStyle(TripStyle.blue).frame(width: 26)
+    }
+    
+    @ViewBuilder
+    private func placesCard(_ destination: DestinationPlan) -> some View {
+        if let placesRepository, let placeSearchService {
+            NavigationLink {
+                PlacesView(
+                    tripID: model.trip.id,
+                    destination: destination,
+                    accommodation: accommodationModel.accommodation,
+                    repository: placesRepository,
+                    searchService: placeSearchService
+                ) {
+                    reloadPlaces()
+                    onChange()
+                }
+            } label: {
+                placesRow
+            }
+            .buttonStyle(.plain)
+        } else {
+            placesRow
+                .opacity(0.5)
+        }
+    }
+
+    private var placesRow: some View {
+        HStack(spacing: 14) {
+            sectionIcon("mappin.and.ellipse")
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Places")
+                    .font(.system(size: 15, weight: .semibold))
+
+                Text(placesSubtitle)
+                    .font(.system(size: 12))
+                    .foregroundStyle(TripStyle.secondary)
+            }
+
+            Spacer()
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(TripStyle.secondary)
+        }
+        .padding(16)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private var placesSubtitle: String {
+        guard let count = savedPlacesCount else {
+            return "Explore and save places"
+        }
+
+        switch count {
+        case 0: return "No places saved"
+        case 1: return "1 saved place"
+        default: return "\(count) saved places"
+        }
+    }
+
+    private func reloadPlaces() {
+        guard let placesRepository else {
+            savedPlacesCount = nil
+            return
+        }
+
+        do {
+            savedPlacesCount = try placesRepository.fetchPlaces(tripID: model.trip.id, destinationID: destinationID).count
+        } catch {
+            savedPlacesCount = nil
+        }
     }
 }

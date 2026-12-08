@@ -1,0 +1,518 @@
+import SwiftUI
+
+private enum PlacesTab: String, CaseIterable {
+    case explore = "Explore"
+    case saved = "Saved"
+}
+
+private struct PlaceSearchRequest: Hashable {
+    let text: String
+    let categories: Set<PlaceCategory>
+    let tags: Set<String>
+    let center: GeographicCoordinate?
+    let radius: Double
+    let retry: Int
+}
+
+struct PlacesView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var model: PlacesViewModel
+    @State private var selectedTab: PlacesTab = .explore
+    @State private var searchRetry = 0
+
+    let destination: DestinationPlan
+    let accommodation: Accommodation?
+    let repository: any PlacesRepository
+    let searchService: any PlaceSearchService
+    let onChange: () -> Void
+
+    private let interests = [
+        "Architecture",
+        "History",
+        "Art",
+        "Culture",
+        "Nature",
+        "Local food",
+        "Photography",
+        "Hidden gems",
+        "Family friendly"
+    ]
+
+    init(
+        tripID: UUID,
+        destination: DestinationPlan,
+        accommodation: Accommodation?,
+        repository: any PlacesRepository,
+        searchService: any PlaceSearchService,
+        onChange: @escaping () -> Void
+    ) {
+        self.destination = destination
+        self.accommodation = accommodation
+        self.repository = repository
+        self.searchService = searchService
+        self.onChange = onChange
+
+        _model = State(
+            initialValue: PlacesViewModel(
+                tripID: tripID,
+                destinationID: destination.id
+            )
+        )
+    }
+
+    private var distanceOrigin: GeographicCoordinate? {
+        accommodation?.coordinate ?? destination.coordinate
+    }
+
+    private var distanceReference: String {
+        accommodation != nil ? "accommodation" : "city center"
+    }
+
+    private var searchRequest: PlaceSearchRequest {
+        PlaceSearchRequest(
+            text: model.searchText,
+            categories: model.searchCategories,
+            tags: model.searchTags,
+            center: destination.coordinate,
+            radius: model.searchRadius,
+            retry: searchRetry
+        )
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                summary
+                tabSelector
+
+                switch selectedTab {
+                case .explore:
+                    exploreContent
+
+                case .saved:
+                    savedContent
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .background(TripStyle.background.ignoresSafeArea())
+        .foregroundStyle(TripStyle.ink)
+        .tint(TripStyle.blue)
+        .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            header
+        }
+        .preference(
+            key: TripTabBarHiddenKey.self,
+            value: true
+        )
+        .onAppear {
+            model.load(using: repository)
+        }
+        .alert(
+            "Couldn't update places",
+            isPresented: Binding(
+                get: { model.errorMessage != nil },
+                set: {
+                    if !$0 {
+                        model.errorMessage = nil
+                    }
+                }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
+    }
+    
+    private var header: some View {
+        HStack {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "arrow.left").frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Back")
+
+            Spacer()
+        }
+        .font(.system(size: 21))
+        .buttonStyle(.plain)
+        .padding(.horizontal, 12)
+        .background(TripStyle.background)
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Places").font(.system(size: 27, weight: .bold))
+
+            Label(
+                [destination.name, destination.country]
+                    .compactMap { $0 }
+                    .filter { !$0.isEmpty }
+                    .joined(separator: ", "),
+                systemImage: "mappin.circle"
+            )
+            .font(.system(size: 14))
+            .foregroundStyle(TripStyle.secondary)
+        }
+    }
+    
+    private var tabSelector: some View {
+        HStack(spacing: 4) {
+            ForEach(PlacesTab.allCases, id: \.self) { tab in
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        selectedTab = tab
+                    }
+                } label: {
+                    Text(tab == .saved ? "Saved (\(model.savedPlaces.count))" : tab.rawValue)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(selectedTab == tab ? .white : TripStyle.secondary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 42)
+                    .background(selectedTab == tab ? TripStyle.blue : Color.clear, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(TripStyle.panel, in: Capsule())
+    }
+    
+    private func searchField(_ placeholder: String, text: Binding<String>) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 21))
+                .foregroundStyle(TripStyle.blue)
+
+            TextField(placeholder, text: text)
+                .font(.system(size: 15))
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+
+            if !text.wrappedValue.isEmpty {
+                Button {
+                    text.wrappedValue = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(TripStyle.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 54)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 16))
+    }
+    
+    private var exploreContent: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            searchField("Search places", text: $model.searchText)
+
+            PlaceCategoryFilter(selection: $model.searchCategories)
+
+            interestsCard
+
+            HStack {
+                Text(
+                    model.searchText.isEmpty &&
+                    model.searchTags.isEmpty &&
+                    model.searchCategories.isEmpty ? "Places nearby" : "Search results"
+                )
+                .font(.system(size: 20, weight: .bold))
+
+                Spacer()
+
+                radiusMenu
+            }
+
+            exploreResults
+        }
+        .task(id: searchRequest) {
+            await model.search(
+                using: searchService,
+                near: destination.coordinate
+            )
+        }
+        .onDisappear {
+            model.cancelSearch()
+        }
+    }
+    
+    private var interestsCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Image(systemName: "scope")
+                    .font(.system(size: 20))
+                    .foregroundStyle(TripStyle.blue)
+
+                Text("Interests")
+                    .font(.system(size: 16, weight: .semibold))
+
+                Spacer()
+
+                if !model.searchTags.isEmpty {
+                    Button("Clear") {
+                        model.searchTags.removeAll()
+                    }
+                    .font(.system(size: 13))
+                }
+            }
+
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(interests, id: \.self) { interest in
+                        interestChip(interest)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+        }
+        .padding(16)
+        .background(
+            Color.white,
+            in: RoundedRectangle(cornerRadius: 20)
+        )
+    }
+
+    private func interestChip(_ interest: String) -> some View {
+        let selected = model.searchTags.contains(interest)
+
+        return Button {
+            if selected {
+                model.searchTags.remove(interest)
+            } else {
+                model.searchTags.insert(interest)
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(selected ? TripStyle.blue : TripStyle.secondary)
+
+                Text(interest).fixedSize()
+            }
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(TripStyle.ink)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(selected ? TripStyle.blue.opacity(0.12) : TripStyle.panel, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+    
+    private var radiusMenu: some View {
+        Menu {
+            ForEach([2, 5, 10, 20, 30], id: \.self) { radius in
+                Button {
+                    model.searchRadius = Double(radius * 1000)
+                } label: {
+                    if model.searchRadius == Double(radius * 1000) {
+                        Label("\(radius) km", systemImage: "checkmark")
+                    } else {
+                        Text("\(radius) km")
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "location")
+
+                Text("\(Int(model.searchRadius / 1000)) km")
+
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10))
+            }
+            .font(.system(size: 13, weight: .medium))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(Color.white, in: Capsule())
+        }
+    }
+    
+    @ViewBuilder
+    private var exploreResults: some View {
+        if model.isSearching {
+            ProgressView("Finding places…")
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40)
+
+        } else if let error = model.searchError {
+            ContentUnavailableView {
+                Label("Couldn't find places", systemImage: "magnifyingglass")
+            } description: {
+                Text(error)
+            } actions: {
+                Button("Try again") {
+                    searchRetry += 1
+                }
+            }
+
+        } else if model.hasSearched && model.results.isEmpty {
+            ContentUnavailableView(
+                "No places found",
+                systemImage: "mappin.slash",
+                description: Text("Try another search or change your filters.")
+            )
+
+        } else {
+            LazyVStack(spacing: 10) {
+                ForEach(model.results) { candidate in
+                    PlaceCard(
+                        name: candidate.name,
+                        address: candidate.address,
+                        category: candidate.category,
+                        distance: distance(to: candidate.coordinate),
+                        distanceReference: distanceReference,
+                        isSaved: model.isSaved(candidate),
+                        onAdd: {
+                            if model.save(candidate, using: repository) {
+                                onChange()
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    private func distance(to coordinate: GeographicCoordinate) -> Double? {
+        guard let distanceOrigin else {
+            return nil
+        }
+
+        return model.distance(from: distanceOrigin, to: coordinate)
+    }
+    
+    private var savedContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            searchField(
+                "Search in saved",
+                text: $model.savedSearchText
+            )
+
+            priorityFilters
+
+            HStack {
+                sortMenu
+                Spacer()
+            }
+
+            savedResults
+        }
+    }
+    
+    private var priorityFilters: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                PlaceFilterChip(title: "All", isSelected: model.savedPriorities.isEmpty) {
+                    model.savedPriorities.removeAll()
+                }
+
+                ForEach(PlacePriority.allCases) { priority in
+                    PlaceFilterChip(
+                        title: "\(priority.title) (\(model.count(for: priority)))",
+                        systemImage: priority.systemImage,
+                        accentColor: priority.color,
+                        isSelected: model.savedPriorities.contains(priority)
+                    ) {
+                        if model.savedPriorities.contains(priority) {
+                            model.savedPriorities.remove(priority)
+                        } else {
+                            model.savedPriorities.insert(priority)
+                        }
+                    }
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+    
+    private var sortMenu: some View {
+        Menu {
+            ForEach(PlaceSortOption.allCases) { option in
+                Button {
+                    model.sortOption = option
+                } label: {
+                    if model.sortOption == option {
+                        Label(option.rawValue, systemImage: "checkmark")
+                    } else {
+                        Text(option.rawValue)
+                    }
+                }
+                .disabled(option == .distance && distanceOrigin == nil)
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "arrow.up.arrow.down")
+
+                Text("Sort: \(model.sortOption.rawValue)")
+
+                Image(systemName: "chevron.down").font(.system(size: 11))
+            }
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(TripStyle.ink)
+            .padding(.horizontal, 16)
+            .frame(height: 46)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 14))
+        }
+    }
+    
+    @ViewBuilder
+    private var savedResults: some View {
+        let places = model.sortedSavedPlaces(near: distanceOrigin)
+
+        if model.savedPlaces.isEmpty {
+            ContentUnavailableView {
+                Label("No saved places", systemImage: "bookmark")
+            } description: {
+                Text("Save places you would like to visit.")
+            } actions: {
+                Button("Explore places") {
+                    selectedTab = .explore
+                }
+            }
+
+        } else if places.isEmpty {
+            ContentUnavailableView(
+                "No matching places",
+                systemImage: "magnifyingglass",
+                description: Text("Try changing your search or filters.")
+            )
+
+        } else {
+            LazyVStack(spacing: 10) {
+                ForEach(places) { place in
+                    PlaceCard(
+                        name: place.name,
+                        address: place.address,
+                        category: place.category,
+                        distance: distance(to: place.coordinate),
+                        distanceReference: distanceReference,
+                        priority: place.priority,
+                        tags: place.tags,
+                        onPriorityChange: { priority in
+                            if model.updatePriority(
+                                priority,
+                                for: place,
+                                using: repository
+                            ) {
+                                onChange()
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+    
+}

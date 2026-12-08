@@ -96,6 +96,14 @@ private struct SessionAccommodationSearchService: AccommodationSearchService {
     }
 }
 
+private struct SessionPlaceSearchService: PlaceSearchService {
+    let base: any PlaceSearchService
+    let lifetime: SessionLifetime
+    func search(_ query: PlaceSearchQuery) async throws -> [PlaceCandidate] {
+        try await lifetime.run { try await base.search(query) }
+    }
+}
+
 extension AppDependencies {
     func scoped(to lifetime: SessionLifetime) -> AppDependencies {
         AppDependencies(backendHTTPClient: backendHTTPClient,
@@ -105,6 +113,8 @@ extension AppDependencies {
                         locationSearchService: SessionLocationService(base: locationSearchService, lifetime: lifetime),
                         accommodationRepository: accommodationRepository,
                         accommodationSearchService: accommodationSearchService.map { SessionAccommodationSearchService(base: $0, lifetime: lifetime) },
+                        placesRepository: placesRepository,
+                        placeSearchService: placeSearchService.map { SessionPlaceSearchService(base: $0, lifetime: lifetime) },
                         lifetime: lifetime)
     }
 }
