@@ -16,6 +16,7 @@ public static class PlaceCatalogConfiguration
         services.AddDbContext<PlaceCatalogDbContext>(options => options.UseNpgsql(connectionString));
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<CatalogFetchRepository>();
+        services.AddScoped<IGeographicCatalog, GeographicCatalogRepository>();
         return services;
     }
 }

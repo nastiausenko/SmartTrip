@@ -1,0 +1,88 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using SmartTrip.Api.Integrations.Wikidata;
+
+namespace SmartTrip.Api.Features.PlaceEnrichment;
+
+public sealed class GeographicResolver(IGeographicCatalog catalog, IWikidataClient wikidata, TimeProvider clock)
+{
+    public async Task<ResolveResult> ResolveAsync(ResolveRequest request, CancellationToken ct)
+    {
+        var local = await catalog.FindAsync(request, ct);
+        if (request.EntityId is { } knownId && request.KnownIdentity is { } identity && local.Any(x => x.CatalogId == knownId && x.Qid != identity.ExternalId))
+            throw new ResolveIdentityConflictException();
+        var localMatch = GeographicMatcher.Match(request, local.Where(x => x.ExpiresAt > clock.GetUtcNow()), local.Length >= 33);
+        if (localMatch.Status == "resolved") return Result(request, localMatch.Status, localMatch.Candidates);
+        var qid = request.KnownIdentity?.ExternalId ?? local.FirstOrDefault(x => x.CatalogId == request.EntityId)?.Qid;
+        var remote = await wikidata.FindAsync(request.Name, request.Language, qid, ct);
+        var candidates = remote.Entities.Select(x => x with { CatalogId = local.FirstOrDefault(l => l.Qid == x.Qid)?.CatalogId }).ToArray();
+        var remoteIds = candidates.Select(x => x.Qid).ToHashSet();
+        var combined = candidates.Concat(local.Where(x => x.ExpiresAt > clock.GetUtcNow() && !remoteIds.Contains(x.Qid))).ToArray();
+        var match = GeographicMatcher.Match(request, combined, remote.Truncated || local.Length >= 33);
+        if (match.Status == "resolved")
+        {
+            var candidate = match.Candidates[0];
+            var id = await catalog.SaveConfirmedAsync(candidate, request.Kind == "city" ? GeoEntityKind.City : GeoEntityKind.Place, ct);
+            match.Candidates[0] = candidate with { CatalogId = id };
+        }
+        return Result(request, match.Status, match.Candidates);
+    }
+
+    private static ResolveResult Result(ResolveRequest request, string status, WikidataEntity[] entities) => new(status,
+        status == "resolved" ? entities[0].CatalogId : null, entities.Select(x => new ResolveCandidate(x.CatalogId, x.Qid,
+            x.Names.FirstOrDefault(n => n.Preferred && n.Language == request.Language)?.Value ?? x.Names.FirstOrDefault(n => n.Preferred && n.Language == "en")?.Value ?? x.Names.FirstOrDefault()?.Value ?? x.Qid,
+            GeographicMatcher.Kind(x) switch { GeoEntityKind.City => "city", GeoEntityKind.Place => "place", _ => "unknown" }, x.Coordinate, x.CountryCode, x.AdminQids, x.AdminNames.Take(12).ToArray())).ToArray());
+}
+
+// Process-wide coordination. Each shared operation owns a scope and deadline;
+// cancellation of one HTTP waiter cannot dispose another waiter's DbContext.
+public sealed class ResolveCoordinator(IServiceScopeFactory scopes, IOptions<WikidataOptions> options,
+    IOptions<CatalogCacheOptions> cache, TimeProvider clock)
+{
+    private readonly object sync = new();
+    private readonly Dictionary<string, Task<ResolveResult>> flights = [];
+    private readonly Dictionary<string, (ResolveResult Result, DateTimeOffset Expires)> negatives = [];
+    public Task<ResolveResult> ResolveAsync(ResolveRequest request, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var normalized = ResolveContract.Normalize(request);
+        var key = CatalogCacheKey.Resolve(normalized);
+        Task<ResolveResult> task;
+        lock (sync)
+        {
+            if (negatives.TryGetValue(key, out var hit))
+            {
+                if (hit.Expires > clock.GetUtcNow()) return Task.FromResult(hit.Result);
+                negatives.Remove(key);
+            }
+            if (!flights.TryGetValue(key, out task!))
+            {
+                if (flights.Count >= 8) throw new WikidataUnavailableException("place_resolver_busy", 1);
+                task = RunAsync(key, normalized);
+                flights.Add(key, task);
+            }
+        }
+        return task.WaitAsync(ct);
+    }
+    private async Task<ResolveResult> RunAsync(string key, ResolveRequest request)
+    {
+        await Task.Yield();
+        try
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.TimeoutSeconds + 2));
+            await using var scope = scopes.CreateAsyncScope();
+            ResolveResult result;
+            try { result = await scope.ServiceProvider.GetRequiredService<GeographicResolver>().ResolveAsync(request, deadline.Token); }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested) { throw new WikidataUnavailableException("place_resolver_timeout"); }
+            if (result.Status != "resolved")
+                lock (sync)
+                {
+                    foreach (var expired in negatives.Where(x => x.Value.Expires <= clock.GetUtcNow()).Select(x => x.Key).ToArray()) negatives.Remove(expired);
+                    if (negatives.Count >= 512) negatives.Remove(negatives.Keys.First());
+                    negatives[key] = (result, clock.GetUtcNow() + (result.Status == "notFound" ? cache.Value.NegativeTtl : TimeSpan.FromMinutes(15)));
+                }
+            return result;
+        }
+        finally { lock (sync) flights.Remove(key); }
+    }
+}

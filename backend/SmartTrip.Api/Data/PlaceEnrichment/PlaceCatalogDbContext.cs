@@ -6,6 +6,7 @@ namespace SmartTrip.Api.Data.PlaceEnrichment;
 
 public sealed class PlaceCatalogDbContext(DbContextOptions<PlaceCatalogDbContext> options) : DbContext(options)
 {
+    public DbSet<EntitySitelink> Sitelinks => Set<EntitySitelink>();
     public DbSet<GeoEntity> Entities => Set<GeoEntity>();
     public DbSet<ExternalIdentity> ExternalIdentities => Set<ExternalIdentity>();
     public DbSet<EntityName> Names => Set<EntityName>();
@@ -57,6 +58,7 @@ public sealed class PlaceCatalogDbContext(DbContextOptions<PlaceCatalogDbContext
         name.HasIndex(x => new { x.EntityId, x.Language, x.NormalizedValue }).IsUnique();
         name.HasIndex(x => new { x.EntityId, x.Language }).IsUnique().HasFilter("\"IsPreferred\"");
         name.HasIndex(x => new { x.Language, x.NormalizedValue });
+        name.HasIndex(x => x.NormalizedValue);
         name.HasOne(x => x.Entity).WithMany().HasForeignKey(x => x.EntityId).OnDelete(DeleteBehavior.Cascade);
         Provenance(name, "Wikidata");
 
@@ -116,6 +118,16 @@ public sealed class PlaceCatalogDbContext(DbContextOptions<PlaceCatalogDbContext
         link.HasOne(x => x.Entity).WithMany().HasForeignKey(x => x.EntityId).OnDelete(DeleteBehavior.Cascade);
         link.HasOne(x => x.Image).WithMany().HasForeignKey(x => x.ImageId).OnDelete(DeleteBehavior.Cascade);
         link.HasIndex(x => new { x.EntityId, x.Role, x.Rank });
+
+        var sitelink = model.Entity<EntitySitelink>();
+        sitelink.ToTable("Sitelinks", t => t.HasCheckConstraint("CK_Sitelinks_Values", "length(btrim(\"Wiki\")) > 0 AND length(btrim(\"Title\")) > 0 AND \"Url\" LIKE 'https://%'"));
+        sitelink.HasKey(x => new { x.EntityId, x.Wiki });
+        sitelink.Property(x => x.Wiki).HasMaxLength(64);
+        sitelink.Property(x => x.Title).HasMaxLength(512).IsRequired();
+        sitelink.Property(x => x.Url).HasMaxLength(4096).IsRequired();
+        sitelink.HasIndex(x => new { x.Wiki, x.Title }).IsUnique();
+        sitelink.HasOne(x => x.Entity).WithMany().HasForeignKey(x => x.EntityId).OnDelete(DeleteBehavior.Cascade);
+        Provenance(sitelink, "Wikidata");
 
         var fetch = model.Entity<FetchState>();
         fetch.ToTable("FetchStates", t =>

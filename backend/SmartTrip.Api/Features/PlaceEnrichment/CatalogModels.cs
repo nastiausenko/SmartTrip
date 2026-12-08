@@ -120,3 +120,14 @@ public sealed class FetchState
     public DateTimeOffset FetchedAt { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
 }
+
+public sealed class EntitySitelink
+{
+    public Guid EntityId { get; set; }
+    public GeoEntity Entity { get; set; } = null!;
+    public string Wiki { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Url { get; set; } = "";
+    public Provenance Provenance { get; set; } = new();
+    public DateTimeOffset ExpiresAt { get; set; }
+}

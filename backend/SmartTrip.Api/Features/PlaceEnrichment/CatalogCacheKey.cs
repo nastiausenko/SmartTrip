@@ -1,10 +1,19 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text;
 
 namespace SmartTrip.Api.Features.PlaceEnrichment;
 
 public static class CatalogCacheKey
 {
+    public static string Resolve(ResolveRequest request)
+    {
+        var normalized = ResolveContract.Normalize(request);
+        // Bounded, process-memory fingerprint only; hashing is not anonymization.
+        return "resolve:v1:" + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(normalized with
+        { ClientRef = null, Name = NormalizeName(normalized.Name), AdminName = normalized.AdminName is { } admin ? NormalizeName(admin) : null })));
+    }
     public static string Facts(Guid entityId) => $"facts:v1:{Id(entityId)}";
     public static string Description(Guid entityId, string language) => $"description:v1:{Id(entityId)}:{Language(language)}";
     public static string Photos(Guid entityId) => $"images:v1:{Id(entityId)}:commons:depicts";

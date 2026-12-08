@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SmartTrip.Api.Features.PlaceEnrichment;
 using SmartTrip.Api.Data.PlaceEnrichment;
 using System.Security.Claims;
 using FirebaseAdmin;
@@ -37,6 +38,7 @@ public static class SmartTripHost
         });
         builder.Services.AddHealthChecks();
         builder.Services.AddPlaceCatalog(builder.Configuration);
+        builder.Services.AddPlaceResolver();
         builder.Services.AddLlmClient();
         builder.Services.AddTransient<PackingListGenerator>();
         builder.Services.AddTransient<ItineraryGenerator>();
@@ -99,13 +101,13 @@ public static class SmartTripHost
                 PartitionedRateLimiter.Create<HttpContext, string>(context => IsProtected(context)
                     ? RateLimitPartition.GetConcurrencyLimiter(PartitionKey(context), _ => new ConcurrencyLimiterOptions
                     {
-                        PermitLimit = concurrent, QueueLimit = 0
+                        PermitLimit = context.GetEndpoint()?.Metadata.GetMetadata<PlaceResolveRatePolicy>()?.Concurrent ?? concurrent, QueueLimit = 0
                     })
                     : RateLimitPartition.GetNoLimiter("unlimited")),
                 PartitionedRateLimiter.Create<HttpContext, string>(context => IsProtected(context)
                     ? RateLimitPartition.GetFixedWindowLimiter(PartitionKey(context), _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = requests, Window = TimeSpan.FromMinutes(1), QueueLimit = 0
+                        PermitLimit = context.GetEndpoint()?.Metadata.GetMetadata<PlaceResolveRatePolicy>()?.RequestsPerMinute ?? requests, Window = TimeSpan.FromMinutes(1), QueueLimit = 0
                     })
                     : RateLimitPartition.GetNoLimiter("unlimited")));
             options.OnRejected = async (context, _) =>
@@ -171,10 +173,12 @@ public static class SmartTripHost
         app.MapHealthChecks("/healthz").AllowAnonymous();
         app.MapPackingList();
         app.MapItinerary();
+        app.MapPlaceResolve();
         return app;
     }
 
     private static string PartitionKey(HttpContext context) =>
+        (context.GetEndpoint()?.Metadata.GetMetadata<PlaceResolveRatePolicy>() is null ? "" : "place-resolve:") +
         context.User.Identity?.AuthenticationType + ":" + context.User.FindFirstValue(ClaimTypes.NameIdentifier);
 
     private static bool IsProtected(HttpContext context) =>
