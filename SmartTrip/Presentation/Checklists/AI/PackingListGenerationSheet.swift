@@ -78,8 +78,22 @@ struct PackingListGenerationSheet: View {
             let canCheckWeather = model.trip.destinations.contains {
                 $0.coordinate?.isValid == true && $0.arrivalDate != nil && $0.departureDate != nil
             }
-            Label(canCheckWeather ? "Weather included when available" : "Continue without weather", systemImage: "cloud.sun")
-                .foregroundStyle(.secondary)
+            Label {
+                Text(
+                    canCheckWeather
+                        ? "Weather included when available"
+                        : "Continue without weather"
+                )
+                .foregroundStyle(TripStyle.secondary)
+            } icon: {
+                if canCheckWeather {
+                    WeatherIcon(condition: 1, size: 18)
+                } else {
+                    Image(systemName: "cloud.slash")
+                        .font(.system(size: 18))
+                        .foregroundStyle(TripStyle.secondary)
+                }
+            }
         }
         .font(.subheadline)
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
