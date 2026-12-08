@@ -6,9 +6,12 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
 using SmartTrip.Api;
 
+if (args.Contains("--itinerary-only", StringComparer.Ordinal)) { await ItineraryChecks.RunAsync(); return; }
+
 await LlmChecks.RunAsync();
 await OpenAIChecks.RunAsync();
 await PackingListChecks.RunAsync();
+await ItineraryChecks.RunAsync();
 await FirebaseAuthChecks.RunAsync();
 if (args.Contains("--llm-packing-only", StringComparer.Ordinal)) return;
 

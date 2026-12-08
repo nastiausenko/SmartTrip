@@ -4,6 +4,7 @@ using FirebaseAdmin;
 using Google.Apis.Auth.OAuth2;
 using SmartTrip.Api.Authentication;
 using SmartTrip.Api.Features.PackingList;
+using SmartTrip.Api.Features.Itinerary;
 using SmartTrip.Api.Integrations.LLM;
 using System.Net;
 using System.Threading.RateLimiting;
@@ -36,6 +37,7 @@ public static class SmartTripHost
         builder.Services.AddHealthChecks();
         builder.Services.AddLlmClient();
         builder.Services.AddTransient<PackingListGenerator>();
+        builder.Services.AddTransient<ItineraryGenerator>();
         var authMode = builder.Configuration["Authentication:Mode"] ?? "Firebase";
         var localAuth = authMode == "LocalDevelopment";
         if (authMode != "Firebase" && !localAuth || localAuth && !builder.Environment.IsDevelopment())
@@ -165,6 +167,7 @@ public static class SmartTripHost
 
         app.MapHealthChecks("/healthz").AllowAnonymous();
         app.MapPackingList();
+        app.MapItinerary();
         return app;
     }
 

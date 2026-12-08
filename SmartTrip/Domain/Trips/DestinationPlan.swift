@@ -36,7 +36,7 @@ struct DestinationPlan: Identifiable, Hashable {
     }
 }
 
-struct GeographicCoordinate: Hashable {
+struct GeographicCoordinate: Hashable, Codable {
     let latitude: Double
     let longitude: Double
 
