@@ -39,6 +39,7 @@ public static class SmartTripHost
         builder.Services.AddHealthChecks();
         builder.Services.AddPlaceCatalog(builder.Configuration);
         builder.Services.AddPlaceResolver();
+        builder.Services.AddCommonsPhotos();
         builder.Services.AddLlmClient();
         builder.Services.AddTransient<PackingListGenerator>();
         builder.Services.AddTransient<ItineraryGenerator>();
@@ -174,6 +175,7 @@ public static class SmartTripHost
         app.MapPackingList();
         app.MapItinerary();
         app.MapPlaceResolve();
+        app.MapPhotoEnrichment();
         return app;
     }
 

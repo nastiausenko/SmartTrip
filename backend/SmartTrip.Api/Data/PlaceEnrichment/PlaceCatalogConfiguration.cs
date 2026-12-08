@@ -17,6 +17,7 @@ public static class PlaceCatalogConfiguration
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<CatalogFetchRepository>();
         services.AddScoped<IGeographicCatalog, GeographicCatalogRepository>();
+        services.AddScoped<IPhotoCatalog, PhotoCatalogRepository>();
         return services;
     }
 }

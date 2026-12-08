@@ -6,12 +6,24 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
 using SmartTrip.Api;
 
+if (args.Contains("--commons-only", StringComparer.Ordinal))
+{
+    await CommonsChecks.RunAsync();
+    if (args.Contains("--postgres", StringComparer.Ordinal))
+    {
+        await PlaceCatalogChecks.RunAsync(true);
+    }
+
+    return;
+}
+
 if (args.Contains("--place-resolver-only", StringComparer.Ordinal)) { await WikidataResolverChecks.RunAsync(); if (args.Contains("--postgres", StringComparer.Ordinal)) await PlaceCatalogChecks.RunAsync(true); return; }
 
 if (args.Contains("--place-catalog-only", StringComparer.Ordinal)) { await PlaceCatalogChecks.RunAsync(args.Contains("--postgres", StringComparer.Ordinal)); return; }
 
 if (args.Contains("--itinerary-only", StringComparer.Ordinal)) { await ItineraryChecks.RunAsync(); return; }
 
+await CommonsChecks.RunAsync();
 await WikidataResolverChecks.RunAsync();
 await PlaceCatalogChecks.RunAsync(false);
 

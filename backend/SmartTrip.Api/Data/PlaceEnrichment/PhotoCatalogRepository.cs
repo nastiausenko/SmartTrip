@@ -1,0 +1,141 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Npgsql;
+using SmartTrip.Api.Features.PlaceEnrichment;
+
+namespace SmartTrip.Api.Data.PlaceEnrichment;
+
+public sealed class PhotoCatalogRepository(PlaceCatalogDbContext db, CatalogFetchRepository fetch, IOptions<CatalogCacheOptions> cache, TimeProvider clock) : IPhotoCatalog
+{
+    public async Task<PhotoCache?> ReadAsync(Guid entityId, CancellationToken cancellationToken)
+    {
+        var entity = await db.Entities.AsNoTracking().SingleOrDefaultAsync(x => x.Id == entityId, cancellationToken);
+        if (entity is null)
+        {
+            return null;
+        }
+
+        var now = clock.GetUtcNow();
+        var confirmed = entity.Provenance.Provider == CatalogProvider.Wikidata && ResolveContract.QidPattern().IsMatch(entity.Provenance.SourceId) &&
+            await db.ExternalIdentities.AnyAsync(x => x.EntityId == entityId && x.Provider == CatalogProvider.Wikidata && x.ExternalId == entity.Provenance.SourceId, cancellationToken);
+        var factsState = await fetch.FindFreshAsync(entityId, CatalogSection.Facts, cancellationToken: cancellationToken);
+        var facts = await db.Facts.AsNoTracking().Where(x => x.EntityId == entityId && x.ExpiresAt > now &&
+            (x.PropertyId == "P18" || x.PropertyId == "P373")).ToArrayAsync(cancellationToken);
+        var context = new PhotoEntityContext(entityId, entity.Provenance.SourceId,
+            facts.Where(x => x.PropertyId == "P18").Select(x => x.Value).ToArray(),
+            facts.Where(x => x.PropertyId == "P373").Select(x => x.Value).ToArray(),
+            confirmed && entity.ExpiresAt > now && factsState?.Outcome == FetchOutcome.Available);
+        var state = await fetch.FindFreshAsync(entityId, CatalogSection.Photos, cancellationToken: cancellationToken);
+        var links = await db.EntityImages.AsNoTracking().Include(x => x.Image).Where(x => x.EntityId == entityId &&
+            x.Role == ImageRole.PlacePhoto && x.Relation == ImageRelation.DepictsEntity && x.ExpiresAt > now &&
+            x.Image.ExpiresAt > now && x.Image.Provenance.Provider == CatalogProvider.WikimediaCommons)
+            .OrderBy(x => x.Rank).ThenBy(x => x.ImageId).ToArrayAsync(cancellationToken);
+        var unique = links.Where(x => x.Image.ThumbnailUrl is not null)
+            .DistinctBy(x => x.Image.Checksum is { } sum ? x.Image.ChecksumAlgorithm + ":" + sum : x.Image.Provenance.SourceId).ToArray();
+        var photos = unique.Select(x => new EnrichmentPhoto(x.ImageId, "wikimediaCommons", x.Image.Provenance.SourceId,
+            x.Image.Url, x.Image.ThumbnailUrl!, x.Image.Width, x.Image.Height, x.Image.Author, x.Image.AuthorUrl,
+            x.Image.Provenance.License, x.Image.Provenance.LicenseUrl, x.Image.Attribution, x.Image.Provenance.SourceUrl,
+            x.Image.AltText, x.EvidenceUrl)).ToArray();
+        var expiries = unique.Select(x => x.ExpiresAt < x.Image.ExpiresAt ? x.ExpiresAt : x.Image.ExpiresAt).ToList();
+        if (state is not null)
+        {
+            expiries.Add(state.ExpiresAt);
+        }
+
+        return new PhotoCache(context, state, photos, expiries.Count > 0 ? expiries.Min() : null);
+    }
+
+    public async Task SaveAsync(Guid entityId, CommonsLookup lookup, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                var entity = await db.Entities.FromSqlInterpolated($"SELECT * FROM place_catalog.\"Entities\" WHERE \"Id\" = {entityId} FOR UPDATE")
+                    .SingleAsync(cancellationToken);
+                var photos = lookup.Photos.DistinctBy(x => x.ProviderId).ToArray();
+                var stored = new Dictionary<string, ImageAsset>();
+                foreach (var photo in photos.OrderBy(x => x.ProviderId, StringComparer.Ordinal))
+                {
+                    var image = await db.Images.FromSqlInterpolated($"SELECT * FROM place_catalog.\"Images\" WHERE \"SourceProvider\" = 'WikimediaCommons' AND \"SourceId\" = {photo.ProviderId} FOR UPDATE")
+                        .SingleOrDefaultAsync(cancellationToken);
+                    if (image is null)
+                    {
+                        image = new ImageAsset();
+                        db.Images.Add(image);
+                    }
+
+                    if (image.Provenance.RetrievedAt <= photo.RetrievedAt)
+                    {
+                        image.Url = photo.OriginalUrl;
+                        image.ThumbnailUrl = photo.ThumbnailUrl;
+                        image.Width = photo.Width;
+                        image.Height = photo.Height;
+                        image.Author = photo.Author;
+                        image.AuthorUrl = photo.AuthorUrl;
+                        image.Attribution = photo.Attribution;
+                        image.AltText = photo.AltText;
+                        image.Checksum = photo.Checksum;
+                        image.ChecksumAlgorithm = photo.Checksum is null ? null : "sha1";
+                        image.Provenance = new Provenance
+                        {
+                            Provider = CatalogProvider.WikimediaCommons,
+                            SourceId = photo.ProviderId,
+                            SourceUrl = photo.SourceUrl,
+                            Revision = photo.Revision,
+                            License = photo.License,
+                            LicenseUrl = photo.LicenseUrl,
+                            RetrievedAt = photo.RetrievedAt
+                        };
+                        image.ExpiresAt = photo.RetrievedAt + cache.Value.PhotosTtl;
+                    }
+
+                    stored[photo.ProviderId] = image;
+                }
+
+                await db.SaveChangesAsync(cancellationToken);
+                if (lookup.Complete)
+                {
+                    await db.EntityImages.Where(x => x.EntityId == entityId && x.Role == ImageRole.PlacePhoto &&
+                        x.Image.Provenance.Provider == CatalogProvider.WikimediaCommons).ExecuteDeleteAsync(cancellationToken);
+                }
+
+                var rank = 0;
+                // Preserve distinct source/licensing records, but do not show byte-identical files twice.
+                foreach (var photo in photos.OrderByDescending(x => x.IsPrimary)
+                    .DistinctBy(x => x.Checksum is { } checksum ? "sha1:" + checksum : x.ProviderId))
+                {
+                    var image = stored[photo.ProviderId];
+                    var link = await db.EntityImages.SingleOrDefaultAsync(x => x.EntityId == entityId && x.ImageId == image.Id && x.Role == ImageRole.PlacePhoto, cancellationToken);
+                    if (link is null)
+                    {
+                        link = new EntityImage { EntityId = entityId, ImageId = image.Id, Role = ImageRole.PlacePhoto };
+                        db.EntityImages.Add(link);
+                    }
+
+                    link.Relation = ImageRelation.DepictsEntity;
+                    link.Rank = rank++;
+                    link.EvidenceUrl = photo.EvidenceUrl;
+                    link.VerifiedAt = photo.RetrievedAt;
+                    link.ExpiresAt = photo.RetrievedAt + cache.Value.PhotosTtl;
+                }
+
+                await db.SaveChangesAsync(cancellationToken);
+                if (lookup.Complete)
+                {
+                    await fetch.RecordAsync(entityId, CatalogSection.Photos, photos.Length == 0 ? FetchOutcome.NotFound : FetchOutcome.Available, cancellationToken: cancellationToken);
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+                db.ChangeTracker.Clear();
+                return;
+            }
+            catch (DbUpdateException error) when (attempt < 2 && error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                db.ChangeTracker.Clear();
+            }
+        }
+    }
+}
