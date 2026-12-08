@@ -5,6 +5,7 @@ struct TripRouteMap: View {
     let destinations: [DestinationPlan]
     var showsRoute = true
     var accommodation: Accommodation? = nil
+    var places: [SavedPlace] = []
 
     @State private var camera: MapCameraPosition = .automatic
     @State private var showFullMap = false
@@ -14,7 +15,7 @@ struct TripRouteMap: View {
             routeMap
                 .frame(height: 170)
                 .overlay(alignment: .bottomTrailing) {
-                    Button { showFullMap = true } label: {
+                    Button { updateCamera(); showFullMap = true } label: {
                         Image(systemName: "map")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(TripStyle.blue)
@@ -23,8 +24,8 @@ struct TripRouteMap: View {
                             .background(.white.opacity(0.95), in: Capsule())
                     }
                     .buttonStyle(.plain)
-                    .disabled(stops.isEmpty && accommodation == nil)
-                    .opacity(stops.isEmpty && accommodation == nil ? 0 : 1)
+                    .disabled(stops.isEmpty && accommodation == nil && places.isEmpty)
+                    .opacity(stops.isEmpty && accommodation == nil && places.isEmpty ? 0 : 1)
                     .accessibilityLabel(showsRoute ? "Open trip map" : "Open destination map")
                     .padding(10)
                 }
@@ -60,7 +61,7 @@ struct TripRouteMap: View {
 
     private var routeMap: some View {
         Group {
-            if stops.isEmpty && accommodation == nil {
+            if stops.isEmpty && accommodation == nil && places.isEmpty {
                 ContentUnavailableView {
                     Label(destinations.isEmpty ? "No destinations yet" : "Locations not set", systemImage: "map")
                         .font(.system(size: 16, weight: .semibold))
@@ -80,9 +81,16 @@ struct TripRouteMap: View {
                         ))
                         .tint(.orange)
                     }
-                    ForEach(stops) { stop in
-                        Marker(showsRoute ? "\(stop.number). \(stop.name)" : stop.name, coordinate: stop.coordinate)
-                            .tint(TripStyle.blue)
+                    ForEach(places) { place in
+                        Marker(place.name, systemImage: place.category.systemImage, coordinate: CLLocationCoordinate2D(
+                            latitude: place.coordinate.latitude, longitude: place.coordinate.longitude
+                        )).tint(TripStyle.blue)
+                    }
+                    if accommodation == nil {
+                        ForEach(stops) { stop in
+                            Marker(showsRoute ? "\(stop.number). \(stop.name)" : stop.name, systemImage: "flag.fill", coordinate: stop.coordinate)
+                                .tint(TripStyle.blue)
+                        }
                     }
                 }
                 .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
@@ -91,11 +99,11 @@ struct TripRouteMap: View {
     }
 
     private func updateCamera() {
-        guard !showsRoute else {
+        guard !showsRoute || stops.count == 1 else {
             camera = .automatic
             return
         }
-        let center = accommodation?.coordinate ?? destinations.first?.coordinate
+        let center = accommodation?.coordinate ?? destinations.first(where: { $0.coordinate?.isValid == true })?.coordinate
         guard let center, center.isValid else {
             camera = .automatic
             return

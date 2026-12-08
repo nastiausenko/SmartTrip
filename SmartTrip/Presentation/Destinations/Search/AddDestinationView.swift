@@ -151,43 +151,13 @@ struct AddDestinationView: View {
         VStack(alignment: .leading, spacing: 10) {
             fieldLabel("Destination")
 
-            HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 23))
-                    .foregroundStyle(TripStyle.blue)
-
-                TextField(
-                    "",
-                    text: Binding(get: { editor.searchText }, set: editor.updateQuery),
-                    prompt: Text("Search city or town").foregroundStyle(TripStyle.secondary)
-                )
-                .font(.system(size: 15))
-                .textInputAutocapitalization(.words)
-                .autocorrectionDisabled()
+            SearchBar(placeholder: "Search city or town",
+                      text: Binding(get: { editor.searchText }, set: editor.updateQuery),
+                      focus: $destinationFocused,
+                      isLoading: editor.isSearching || editor.isResolving,
+                      background: TripStyle.panel)
                 .accessibilityLabel("Destination")
-                .focused($destinationFocused)
-                .submitLabel(.search)
                 .onSubmit { searchRetry += 1 }
-
-                ZStack {
-                    if editor.isSearching || editor.isResolving {
-                        ProgressView()
-                            .controlSize(.small)
-                            .accessibilityLabel("Loading locations")
-                    } else {
-                        Image(systemName: "map")
-                            .font(.system(size: 23))
-                            .foregroundStyle(TripStyle.blue)
-                            .accessibilityHidden(true)
-                    }
-                }
-                .frame(width: 40, height: 42)
-                .background(TripStyle.blue.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
-            }
-            .padding(.leading, 14)
-            .padding(.trailing, 6)
-            .frame(minHeight: 54)
-            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
             .overlay(alignment: .topLeading) {
                 GeometryReader { field in
                     if showsSearchPopup {

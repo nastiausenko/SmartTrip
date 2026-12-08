@@ -80,7 +80,7 @@ final class TripMigrationTests: XCTestCase {
             XCTAssertEqual(try context.fetch(FetchDescriptor<NoteRecord>()).map(\.text), ["Keep this note"])
             let place = try XCTUnwrap(context.fetch(FetchDescriptor<PlaceRecord>()).first)
             XCTAssertEqual(place.name, "Museum")
-            XCTAssertEqual(place.longtitude, 2.34)
+            XCTAssertEqual(place.longitude, 2.34)
             XCTAssertEqual(place.category, .museum)
             let paris = try XCTUnwrap(trip.destinations.first { $0.name == "Paris" })
             XCTAssertEqual(paris.country, "France")

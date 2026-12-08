@@ -100,7 +100,7 @@ final class AccommodationPersistenceTests: XCTestCase {
             XCTAssertEqual(trip.checklists.first?.items.first?.destinationIDs, [destinationID])
             let context = ModelContext(container)
             XCTAssertEqual(try context.fetch(FetchDescriptor<NoteRecord>()).map(\.text), ["Keep note"])
-            XCTAssertEqual(try context.fetch(FetchDescriptor<PlaceRecord>()).first?.longtitude, 2.3)
+            XCTAssertEqual(try context.fetch(FetchDescriptor<PlaceRecord>()).first?.longitude, 2.3)
             XCTAssertNil(try repository.accommodation(tripID: tripID, destinationID: destinationID))
             let destination = try XCTUnwrap(trip.destinations.first)
             let value = accommodation(for: destination)

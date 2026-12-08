@@ -41,7 +41,7 @@ final class TripDeletionTests: XCTestCase {
             tripDescription: nil,
             destinations: [DestinationRecord(
                 name: "\(name) destination",
-                places: [PlaceRecord(name: "\(name) place", latitude: 0, longtitude: 0, category: .landmark)]
+                places: [PlaceRecord(name: "\(name) place", latitude: 0, longitude: 0, category: .landmark)]
             )],
             startDate: Date(),
             endDate: Date(),

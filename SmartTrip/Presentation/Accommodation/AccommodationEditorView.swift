@@ -36,7 +36,7 @@ struct AccommodationEditorView: View {
                         .font(.system(size: 26, weight: .bold))
                     Text("Search for accommodation within 30 km of this destination, then confirm its details.")
                         .font(.system(size: 15)).foregroundStyle(TripStyle.secondary)
-                    field("Search accommodation", text: $model.query, icon: "magnifyingglass")
+                    SearchBar(placeholder: "Search accommodation", text: $model.query, background: TripStyle.panel)
                         .onSubmit { retry += 1 }
                     if model.isSearching {
                         ProgressView("Searching…")

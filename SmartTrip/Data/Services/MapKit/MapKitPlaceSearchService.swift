@@ -19,7 +19,9 @@ final class MapKitPlaceSearchService: PlaceSearchService {
         )
         
         let radius = min(query.radiusMeters, 30_000)
-        let categories = mapKitCategories(for: query.categories)
+        let exploring = query.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let defaults = Self.interestCategories(query.tags)
+        let categories = mapKitCategories(for: query.categories.isEmpty && exploring ? defaults : query.categories)
         let searchText = makeSearchText(from: query)
         
         let search: MKLocalSearch
@@ -70,8 +72,9 @@ final class MapKitPlaceSearchService: PlaceSearchService {
             longitude: query.center.longitude
         )
         
-        return response.mapItems.compactMap { item in
-            guard origin.distance(from: item.location) <= radius else {
+        let candidates: [PlaceCandidate] = response.mapItems.compactMap { item in
+            guard (!exploring || item.pointOfInterestCategory != nil),
+                  origin.distance(from: item.location) <= radius else {
                 return nil
             }
             
@@ -79,6 +82,7 @@ final class MapKitPlaceSearchService: PlaceSearchService {
                 return nil
             }
             
+            guard !exploring || candidate.category != .other else { return nil }
             guard query.categories.isEmpty ||
                     query.categories.contains(candidate.category) else {
                 return nil
@@ -86,8 +90,56 @@ final class MapKitPlaceSearchService: PlaceSearchService {
             
             return candidate
         }
+        return Self.rankedUnique(candidates, query: query)
     }
     
+    static func interestCategories(_ tags: Set<String>) -> Set<PlaceCategory> {
+        var categories: Set<PlaceCategory> = []
+        for tag in tags {
+            switch tag.lowercased() {
+            case "architecture", "history": categories.formUnion([.landmark, .museum])
+            case "art", "culture": categories.formUnion([.museum, .landmark, .entertainment])
+            case "nature": categories.insert(.nature)
+            case "local food": categories.formUnion([.food, .cafe])
+            case "photography": categories.formUnion([.landmark, .nature, .viewpoint])
+            case "family friendly": categories.formUnion([.museum, .nature, .entertainment])
+            default: break
+            }
+        }
+        return categories.isEmpty ? [.landmark, .museum, .nature, .entertainment, .viewpoint] : categories
+    }
+
+    // MapKit supplies localized names when available; retain its original name otherwise.
+    // Category relevance and provider order precede proximity; MapKit exposes no popularity score.
+    static func rankedUnique(_ candidates: [PlaceCandidate], query: PlaceSearchQuery) -> [PlaceCandidate] {
+        var unique: [PlaceCandidate] = []
+        for candidate in candidates {
+            guard candidate.coordinate.isValid, !candidate.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+            let location = CLLocation(latitude: candidate.coordinate.latitude, longitude: candidate.coordinate.longitude)
+            let origin = CLLocation(latitude: query.center.latitude, longitude: query.center.longitude)
+            guard origin.distance(from: location) <= min(query.radiusMeters, 30_000) else { continue }
+            let duplicate = unique.contains { saved in
+                if let id = saved.providerPlaceID, let other = candidate.providerPlaceID, id == other { return true }
+                return saved.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+                    == candidate.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+                    && location.distance(from: CLLocation(latitude: saved.coordinate.latitude, longitude: saved.coordinate.longitude)) <= 30
+            }
+            if !duplicate { unique.append(candidate) }
+        }
+        guard query.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return unique }
+        func score(_ candidate: PlaceCandidate) -> Int {
+            switch candidate.category {
+            case .landmark, .museum, .viewpoint: return 3
+            case .nature, .entertainment: return 2
+            default: return 1
+            }
+        }
+        return unique.enumerated().sorted {
+            let left = score($0.element), right = score($1.element)
+            return left == right ? $0.offset < $1.offset : left > right
+        }.map(\.element)
+    }
+
     private func makeCandidate(from item: MKMapItem) -> PlaceCandidate? {
         guard let name = item.name,
               !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {

@@ -18,6 +18,7 @@ struct DestinationDetailsView: View {
     @Environment(\.placeSearchService) private var placeSearchService
 
     @State private var savedPlacesCount: Int?
+    @State private var savedPlaces: [SavedPlace] = []
     let destinationID: UUID
     let repository: any TripRepository
     let locationSearchService: any LocationSearchService
@@ -43,7 +44,7 @@ struct DestinationDetailsView: View {
             if let destination {
                 VStack(alignment: .leading, spacing: 14) {
                     summary(destination)
-                    TripRouteMap(destinations: [destination], showsRoute: false, accommodation: accommodationModel.accommodation)
+                    TripRouteMap(destinations: [destination], showsRoute: false, accommodation: accommodationModel.accommodation, places: savedPlaces)
                     DestinationWeatherCard(destination: destination, model: weatherModel, onRetry: { weatherRetry = UUID() })
                         .contentShape(RoundedRectangle(cornerRadius: 20))
                         .onTapGesture { if weatherModel.weather != nil { showWeather = true } }
@@ -365,7 +366,8 @@ struct DestinationDetailsView: View {
         }
 
         do {
-            savedPlacesCount = try placesRepository.fetchPlaces(tripID: model.trip.id, destinationID: destinationID).count
+            savedPlaces = try placesRepository.fetchPlaces(tripID: model.trip.id, destinationID: destinationID)
+            savedPlacesCount = savedPlaces.count
         } catch {
             savedPlacesCount = nil
         }

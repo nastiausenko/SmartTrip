@@ -30,7 +30,7 @@ final class TripRepositoryTests: XCTestCase {
     func testUpdatePreservesNotesPlacesAndDoesNotWriteDraftChanges() async throws {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let context = ModelContext(container)
-        let stop = DestinationRecord(name: "Rome", places: [PlaceRecord(name: "Museum", latitude: 1, longtitude: 2, category: .museum)], sortIndex: 0)
+        let stop = DestinationRecord(name: "Rome", places: [PlaceRecord(name: "Museum", latitude: 1, longitude: 2, category: .museum)], sortIndex: 0)
         let record = TripRecord(name: "Original", tripDescription: nil, destinations: [stop], travelersCount: 1, notes: [NoteRecord(text: "Keep me")])
         context.insert(record)
         try context.save()
@@ -51,7 +51,7 @@ final class TripRepositoryTests: XCTestCase {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let context = ModelContext(container)
         let stops = ["First", "Second", "Third"].enumerated().map { index, name in
-            DestinationRecord(name: name, places: [PlaceRecord(name: name, latitude: 0, longtitude: 0, category: .landmark)], sortIndex: index)
+            DestinationRecord(name: name, places: [PlaceRecord(name: name, latitude: 0, longitude: 0, category: .landmark)], sortIndex: index)
         }
         let record = TripRecord(name: "Route", tripDescription: nil, destinations: stops, travelersCount: 1)
         context.insert(record)

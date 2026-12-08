@@ -187,36 +187,9 @@ struct PlacesView: View {
         .background(TripStyle.panel, in: Capsule())
     }
     
-    private func searchField(_ placeholder: String, text: Binding<String>) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 21))
-                .foregroundStyle(TripStyle.blue)
-
-            TextField(placeholder, text: text)
-                .font(.system(size: 15))
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-
-            if !text.wrappedValue.isEmpty {
-                Button {
-                    text.wrappedValue = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(TripStyle.secondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear search")
-            }
-        }
-        .padding(.horizontal, 16)
-        .frame(height: 54)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 16))
-    }
-    
     private var exploreContent: some View {
         VStack(alignment: .leading, spacing: 18) {
-            searchField("Search places", text: $model.searchText)
+            SearchBar(placeholder: "Search places", text: $model.searchText)
 
             PlaceCategoryFilter(selection: $model.searchCategories)
 
@@ -226,7 +199,7 @@ struct PlacesView: View {
                 Text(
                     model.searchText.isEmpty &&
                     model.searchTags.isEmpty &&
-                    model.searchCategories.isEmpty ? "Places nearby" : "Search results"
+                    model.searchCategories.isEmpty ? "Recommended places" : "Search results"
                 )
                 .font(.system(size: 20, weight: .bold))
 
@@ -395,7 +368,8 @@ struct PlacesView: View {
     
     private var savedContent: some View {
         VStack(alignment: .leading, spacing: 16) {
-            searchField(
+            TripRouteMap(destinations: [destination], showsRoute: false, accommodation: accommodation, places: model.filteredSavedPlaces)
+            SearchBar(placeholder:
                 "Search in saved",
                 text: $model.savedSearchText
             )
@@ -510,6 +484,11 @@ struct PlacesView: View {
                             }
                         }
                     )
+                    .contextMenu {
+                        Button("Delete place", systemImage: "trash", role: .destructive) {
+                            if model.delete(place, using: repository) { onChange() }
+                        }
+                    }
                 }
             }
         }
