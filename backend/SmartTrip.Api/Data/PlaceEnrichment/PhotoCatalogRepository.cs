@@ -7,7 +7,9 @@ namespace SmartTrip.Api.Data.PlaceEnrichment;
 
 public sealed class PhotoCatalogRepository(PlaceCatalogDbContext db, CatalogFetchRepository fetch, IOptions<CatalogCacheOptions> cache, TimeProvider clock) : IPhotoCatalog
 {
-    public async Task<PhotoCache?> ReadAsync(Guid entityId, CancellationToken cancellationToken)
+    public Task<PhotoCache?> ReadAsync(Guid entityId, CancellationToken cancellationToken) => ReadAsync(entityId, false, cancellationToken);
+
+    public async Task<PhotoCache?> ReadAsync(Guid entityId, bool primaryOnly, CancellationToken cancellationToken)
     {
         var entity = await db.Entities.AsNoTracking().SingleOrDefaultAsync(x => x.Id == entityId, cancellationToken);
         if (entity is null)
@@ -24,8 +26,12 @@ public sealed class PhotoCatalogRepository(PlaceCatalogDbContext db, CatalogFetc
         var context = new PhotoEntityContext(entityId, entity.Provenance.SourceId,
             facts.Where(x => x.PropertyId == "P18").Select(x => x.Value).ToArray(),
             facts.Where(x => x.PropertyId == "P373").Select(x => x.Value).ToArray(),
-            confirmed && entity.ExpiresAt > now && factsState?.Outcome == FetchOutcome.Available);
+            confirmed && entity.ExpiresAt > now && factsState?.Outcome == FetchOutcome.Available, primaryOnly);
         var state = await fetch.FindFreshAsync(entityId, CatalogSection.Photos, cancellationToken: cancellationToken);
+        if (primaryOnly && state is null)
+        {
+            state = await fetch.FindFreshAsync(entityId, CatalogSection.PrimaryPhoto, cancellationToken: cancellationToken);
+        }
         var links = await db.EntityImages.AsNoTracking().Include(x => x.Image).Where(x => x.EntityId == entityId &&
             x.Role == ImageRole.PlacePhoto && x.Relation == ImageRelation.DepictsEntity && x.ExpiresAt > now &&
             x.Image.ExpiresAt > now && x.Image.Provenance.Provider == CatalogProvider.WikimediaCommons)
@@ -45,7 +51,9 @@ public sealed class PhotoCatalogRepository(PlaceCatalogDbContext db, CatalogFetc
         return new PhotoCache(context, state, photos, expiries.Count > 0 ? expiries.Min() : null);
     }
 
-    public async Task SaveAsync(Guid entityId, CommonsLookup lookup, CancellationToken cancellationToken)
+    public Task SaveAsync(Guid entityId, CommonsLookup lookup, CancellationToken cancellationToken) => SaveAsync(entityId, lookup, false, cancellationToken);
+
+    public async Task SaveAsync(Guid entityId, CommonsLookup lookup, bool primaryOnly, CancellationToken cancellationToken)
     {
         for (var attempt = 0; ; attempt++)
         {
@@ -95,7 +103,7 @@ public sealed class PhotoCatalogRepository(PlaceCatalogDbContext db, CatalogFetc
                 }
 
                 await db.SaveChangesAsync(cancellationToken);
-                if (lookup.Complete)
+                if (lookup.Complete && !primaryOnly)
                 {
                     await db.EntityImages.Where(x => x.EntityId == entityId && x.Role == ImageRole.PlacePhoto &&
                         x.Image.Provenance.Provider == CatalogProvider.WikimediaCommons).ExecuteDeleteAsync(cancellationToken);
@@ -122,9 +130,16 @@ public sealed class PhotoCatalogRepository(PlaceCatalogDbContext db, CatalogFetc
                 }
 
                 await db.SaveChangesAsync(cancellationToken);
+                if (photos.Length > 0)
+                {
+                    var fullKey = CatalogCacheKey.Photos(entityId);
+                    var primaryKey = CatalogCacheKey.PrimaryPhoto(entityId);
+                    await db.FetchStates.Where(x => x.EntityId == entityId && x.Outcome == FetchOutcome.NotFound &&
+                        (x.Key == fullKey || x.Key == primaryKey)).ExecuteDeleteAsync(cancellationToken);
+                }
                 if (lookup.Complete)
                 {
-                    await fetch.RecordAsync(entityId, CatalogSection.Photos, photos.Length == 0 ? FetchOutcome.NotFound : FetchOutcome.Available, cancellationToken: cancellationToken);
+                    await fetch.RecordAsync(entityId, primaryOnly ? CatalogSection.PrimaryPhoto : CatalogSection.Photos, photos.Length == 0 ? FetchOutcome.NotFound : FetchOutcome.Available, cancellationToken: cancellationToken);
                 }
 
                 await transaction.CommitAsync(cancellationToken);

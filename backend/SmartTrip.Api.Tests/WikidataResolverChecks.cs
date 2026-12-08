@@ -11,6 +11,7 @@ using SmartTrip.Api;
 using SmartTrip.Api.Data.PlaceEnrichment;
 using SmartTrip.Api.Features.PlaceEnrichment;
 using SmartTrip.Api.Integrations.Wikidata;
+using SmartTrip.Api.Integrations.Wikipedia;
 
 internal static class WikidataResolverChecks
 {
@@ -144,6 +145,64 @@ internal static class WikidataResolverChecks
             .FindAsync("Tower", "en", "Q900", default);
         Require(GeographicMatcher.Kind(taxonomy.Entities.Single()) == GeoEntityKind.Place &&
             taxonomy.Entities[0].TypeHierarchy?.Single().Parents.Single() == "Q41176", "HTTP P279 ancestry includes independently sourced revision evidence");
+        var discovery = new Discovery("Q90");
+        using var fastGate = new WikidataRequestGate(options, Clock);
+        var fastHandler = new JsonHandler(request =>
+        {
+            Require(!request.RequestUri!.Query.Contains("wbsearchentities"), "Exact geographic Wikipedia discovery avoids redundant text searches");
+            Require(request.RequestUri.Query.Contains("sitefilter=enwiki"), "Only requested Wikipedia sitelinks are loaded, while multilingual names remain available");
+            return EntityJson("Q90", "Paris", new() { ["P31"] = ["Q515"], ["P17"] = ["Q142"] }, true);
+        });
+        using var fastHttp = new HttpClient(fastHandler);
+        var fastClient = new WikidataClient(fastHttp, options, fastGate, Clock, NullLogger<WikidataClient>.Instance, discovery: discovery);
+        var fastRequest = Paris with { CountryCode = null };
+        var fast = await fastClient.FindAsync(fastRequest, null, default);
+        Require(fastHandler.Calls == 1 && discovery.Calls == 1 && GeographicMatcher.Match(fastRequest, fast.Entities).Status == "resolved", "Cold city identification uses discovery plus one verified Wikidata entity, without admin or type traversal");
+        Require(GeographicMatcher.Match(fastRequest with { Coordinate = new(40, 2) }, fast.Entities).Status != "resolved", "Wikipedia candidate cannot bypass Wikidata coordinate validation");
+        var knownRequest = fastRequest with { Name = "Custom local title", KnownIdentity = new("wikidata", "Q90") };
+        var knownLookup = await client.FindAsync(knownRequest, "Q90", default);
+        Require(GeographicMatcher.Match(knownRequest, knownLookup.Entities).Status == "resolved", "Confirmed QID remains independent of a custom local display name");
+        using var mixedGate = new WikidataRequestGate(options, Clock);
+        using var mixedHttp = new HttpClient(new JsonHandler(request =>
+        {
+            var query = Uri.UnescapeDataString(request.RequestUri!.Query);
+            return query.Contains("ids=Q900") ? EntityJson("Q900", "City", new() { ["P31"] = ["Q999"] }, true) :
+                query.Contains("ids=Q999") ? EntityJson("Q999", "Class", new() { ["P279"] = ["Q15284", "Q998"] }) :
+                EntityJson("Q998", "City class", new() { ["P279"] = ["Q515"] });
+        }));
+        var mixed = await new WikidataClient(mixedHttp, options, mixedGate, Clock, NullLogger<WikidataClient>.Instance)
+            .FindAsync(fastRequest with { Name = "City" }, "Q900", default);
+        Require(GeographicMatcher.Kind(mixed.Entities.Single()) == GeoEntityKind.City && mixed.Entities[0].TypeHierarchy?.Length == 2,
+            "An intermediate administrative class does not prematurely stop city classification");
+        using var compactGate = new WikidataRequestGate(options, Clock);
+        var compactHandler = new JsonHandler(request => request.RequestUri!.Query.Contains("wbgetclaims")
+            ? Json(new { claims = new Dictionary<string, object> { ["P297"] = new[] { new { rank = "normal", mainsnak = new { datavalue = new { value = "FR" } } } } } })
+            : EntityJson("Q90", "Paris", new() { ["P31"] = ["Q33506"], ["P17"] = ["Q142"] }, true));
+        using var compactHttp = new HttpClient(compactHandler);
+        var compactRequest = fastRequest with { Kind = "place", Coordinate = new(48.8553, 2.3522) };
+        var compactLookup = await new WikidataClient(compactHttp, options, compactGate, Clock, NullLogger<WikidataClient>.Instance, discovery: discovery).FindAsync(compactRequest, null, default);
+        Require(compactHandler.Calls == 2 && GeographicMatcher.Match(compactRequest, compactLookup.Entities).Status == "resolved" &&
+            compactLookup.Entities[0].ContextEntities!.Any(x => x.Qid == "Q142" && x.Facts.ContainsKey("P297")), "Campus-sized POI validates country with a compact independently sourced P297 claim");
+        using var fallbackGate = new WikidataRequestGate(options, Clock);
+        var fallbackHandler = new JsonHandler(request =>
+        {
+            var query = Uri.UnescapeDataString(request.RequestUri!.Query);
+            return query.Contains("wbsearchentities") ? Json(new { search = new[] { new { id = "Q90" } } }) :
+                query.Contains("ids=Q999") ? EntityJson("Q999", "Different place", new() { ["P31"] = ["Q515"] }, true) :
+                query.Contains("ids=Q90") ? EntityJson("Q90", "Paris", new() { ["P31"] = ["Q515"], ["P17"] = ["Q142"] }, true) :
+                EntityJson("Q142", "France", new() { ["P297"] = ["FR"] });
+        });
+        using var fallbackHttp = new HttpClient(fallbackHandler);
+        var fallback = await new WikidataClient(fallbackHttp, options, fallbackGate, Clock, NullLogger<WikidataClient>.Instance, discovery: new Discovery("Q999")).FindAsync(fastRequest, null, default);
+        Require(fallback.Entities.Single().Qid == "Q90" && fallbackHandler.Calls == 4, "Mismatched Wikipedia hint falls back to Wikidata within the original request budget");
+        using var wikiGate = new WikidataRequestGate(options, Clock);
+        var validPage = new { query = new { pages = new[] { new { ns = 0, pageprops = new { wikibase_item = "Q90" }, coordinates = new[] { new { lat = 48.8566, lon = 2.3522, primary = true, globe = "earth" } } } } } };
+        using var wikiHttp = new HttpClient(new JsonHandler(_ => Json(validPage)));
+        var wiki = new WikipediaDiscoveryClient(wikiHttp, options, wikiGate, NullLogger<WikipediaDiscoveryClient>.Instance);
+        Require(await wiki.FindQidAsync(fastRequest, default) == "Q90", "Wikipedia pageprops and primary Earth coordinates produce a candidate only");
+        Require(await wiki.FindQidAsync(fastRequest with { Coordinate = new(40, 2) }, default) is null, "Distant article rejected");
+        using var disambiguationHttp = new HttpClient(new JsonHandler(_ => Json(new { query = new { pages = new[] { new { ns = 0, pageprops = new { wikibase_item = "Q90", disambiguation = "" } } } } })));
+        Require(await new WikipediaDiscoveryClient(disambiguationHttp, options, wikiGate, NullLogger<WikipediaDiscoveryClient>.Instance).FindQidAsync(fastRequest, default) is null, "Disambiguation articles never confirm identity");
         using var countryGate = new WikidataRequestGate(options, Clock);
         using var countryHttp = new HttpClient(new JsonHandler(request =>
         {
@@ -278,6 +337,10 @@ internal static class WikidataResolverChecks
         var loaded = await repository.FindAsync(Paris with { Name = "Париж", Language = "uk" }, default);
         Require(loaded.Single().CatalogId == id && loaded[0].Facts["P18"].Single() == "Paris.jpg" && loaded[0].Sitelinks.Length == 1, "Localized names, aliases, claims and sitelinks round-trip");
         Require(loaded[0].TypeHierarchy?.Single().Revision == "123", "Class evidence and provenance round-trip independently of actual P31 claims");
+        var french = city with { Names = [new("fr", "Paris", true)], Sitelinks = [new("frwiki", "Paris", "https://fr.wikipedia.org/wiki/Paris")], RetrievedAt = Now.AddSeconds(1) };
+        await repository.SaveConfirmedAsync(french, GeoEntityKind.City, default);
+        Require((await repository.FindAsync(Paris with { Name = "Париж", Language = "uk" }, default)).Single().Names.Any(x => x.Language == "fr"), "Language-scoped refresh preserves earlier localized names");
+        await repository.SaveConfirmedAsync(city with { RetrievedAt = Now.AddSeconds(2) }, GeoEntityKind.City, default);
         Require((await db.Entities.AsNoTracking().SingleAsync(x => x.Id == id)).Latitude == city.Coordinate!.Latitude, "Only Wikidata coordinate persisted");
         await Task.WhenAll(Enumerable.Range(0, 3).Select(async _ =>
         {
@@ -285,7 +348,7 @@ internal static class WikidataResolverChecks
             var repo = new GeographicCatalogRepository(parallel, new CatalogFetchRepository(parallel, options, Clock), options, Clock);
             Require(await repo.SaveConfirmedAsync(city, GeoEntityKind.City, default) == id, "Concurrent catalog writes deduplicate");
         }));
-        Require(await db.Entities.CountAsync() == 2 && await db.Sitelinks.CountAsync() == 1, "No duplicate entities or sitelinks");
+        Require(await db.Entities.CountAsync() == 2 && await db.Sitelinks.CountAsync() == 2, "No duplicate entities or sitelinks");
         Require((await db.Entities.AsNoTracking().SingleAsync(x => x.Id == id)).AdminEntityId is not null &&
             (await repository.FindAsync(Paris with { AdminName = "Île-de-France" }, default)).Single().AdminNames.Contains("Île-de-France"), "Administrative context persists with independently sourced names");
         var newCity = City("Q91") with { Sitelinks = [new("enwiki", "Paris2", "https://en.wikipedia.org/wiki/Paris2")] };
@@ -328,6 +391,15 @@ internal static class WikidataResolverChecks
     {
         public int Calls;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) { Calls++; return Task.FromResult(respond(request)); }
+    }
+    private sealed class Discovery(string? qid) : IWikipediaDiscovery
+    {
+        public int Calls;
+        public Task<string?> FindQidAsync(ResolveRequest request, CancellationToken ct)
+        {
+            Calls++;
+            return Task.FromResult(qid);
+        }
     }
     private sealed class StubProvider(WikidataEntity[] entities) : IWikidataClient
     {

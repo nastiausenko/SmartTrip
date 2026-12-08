@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
@@ -55,6 +56,11 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
                 }
             }
 
+            if (entity.PrimaryOnly && primary.Count > 0)
+            {
+                return new CommonsLookup(primary.Take(1).ToArray(), true);
+            }
+
             // Discovery is tied to a QID, never a free-text place-name search.
             using (var document = await Request("action=query&generator=search&gsrnamespace=6&gsrlimit=" + options.MaxCandidates +
                 "&gsrsearch=" + Uri.EscapeDataString("haswbstatement:P180=" + entity.Qid + " filetype:bitmap") + ImageQuery()))
@@ -65,7 +71,9 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
                 }
             }
 
-            if (entity.Categories.FirstOrDefault() is { } category)
+            var deferCategory = entity.PrimaryOnly && candidates.Values.Any(file => !file.Primary &&
+                ToPhoto(file, "https://www.wikidata.org/wiki/" + entity.Qid) is not null);
+            if (!deferCategory && entity.Categories.FirstOrDefault() is { } category)
             {
                 using var document = await Request("action=query&generator=categorymembers&gcmnamespace=6&gcmtype=file&gcmlimit=" + options.MaxCandidates +
                     "&gcmtitle=" + Uri.EscapeDataString("Category:" + category) + ImageQuery());
@@ -108,7 +116,11 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
 
             var photos = primary.Concat(verified.OrderBy(x => x.ProviderId, StringComparer.Ordinal))
                 .DistinctBy(x => x.ProviderId)
-                .DistinctBy(x => x.Checksum is { } checksum ? "sha1:" + checksum : x.ProviderId).Take(options.MaxPhotos).ToArray();
+                .DistinctBy(x => x.Checksum is { } checksum ? "sha1:" + checksum : x.ProviderId).Take(entity.PrimaryOnly ? 1 : options.MaxPhotos).ToArray();
+            if (deferCategory && photos.Length == 0)
+            {
+                return new CommonsLookup([], false, "commons_candidates_unverified", 60);
+            }
             return new CommonsLookup(photos, true);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -132,7 +144,7 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
         {
             if (primary.Count > 0)
             {
-                return new CommonsLookup(primary.Take(options.MaxPhotos).ToArray(), false, code, retryAfter);
+                return new CommonsLookup(primary.Take(entity.PrimaryOnly ? 1 : options.MaxPhotos).ToArray(), false, code, retryAfter);
             }
 
             throw new CommonsUnavailableException(code, retryAfter);
@@ -147,16 +159,20 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
 
     private async Task<JsonDocument> RequestAsync(string query, CancellationToken cancellationToken)
     {
+        var timing = Stopwatch.StartNew();
         using var permit = await gate.EnterAsync(cancellationToken);
+        var queueMs = timing.Elapsed.TotalMilliseconds;
+        timing.Restart();
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://commons.wikimedia.org/w/api.php?format=json&formatversion=2&maxlag=5&" + query);
         request.Headers.TryAddWithoutValidation("User-Agent", options.UserAgent);
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        var headersMs = timing.Elapsed.TotalMilliseconds;
         var retry = response.Headers.RetryAfter?.Delta?.TotalSeconds ??
             (response.Headers.RetryAfter?.Date is { } date ? (date - clock.GetUtcNow()).TotalSeconds : 30);
         var seconds = (int)Math.Clamp(Math.Ceiling(retry), 1, int.MaxValue);
         if ((int)response.StatusCode is 429 or 503)
         {
-            logger?.LogWarning("Commons upstream HTTP {Status} RetryAfterSeconds={RetryAfterSeconds}", (int)response.StatusCode, seconds);
+            logger?.LogWarning("Commons upstream HTTP {Status} RetryAfterSeconds={RetryAfterSeconds} elapsedMs={ElapsedMs}", (int)response.StatusCode, seconds, timing.Elapsed.TotalMilliseconds);
             gate.Cooldown(seconds);
             throw new CommonsUnavailableException("commons_rate_limited", seconds);
         }
@@ -185,7 +201,13 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
             buffer.Write(block, 0, read);
         }
 
+        var bodyMs = timing.Elapsed.TotalMilliseconds;
         var document = JsonDocument.Parse(buffer.ToArray(), new JsonDocumentOptions { MaxDepth = 64 });
+        var operation = query.Contains("generator=search", StringComparison.Ordinal) ? "depicts" :
+            query.Contains("generator=categorymembers", StringComparison.Ordinal) ? "category" :
+            query.Contains("action=wbgetentities", StringComparison.Ordinal) ? "mediaInfo" : "primary";
+        logger?.LogDebug("Enrichment HTTP provider={Provider} operation={Operation} status={Status} queueMs={QueueMs} headersMs={HeadersMs} bodyMs={BodyMs} parseMs={ParseMs} bytes={Bytes}",
+            "commons", operation, (int)response.StatusCode, queueMs, headersMs, bodyMs - headersMs, timing.Elapsed.TotalMilliseconds - bodyMs, buffer.Length);
         if (document.RootElement.TryGetProperty("error", out var error))
         {
             var code = Text(error, "code");

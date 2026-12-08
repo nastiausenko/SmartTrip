@@ -61,6 +61,13 @@ internal static class CommonsChecks
         Require(handler.Calls == 4 && result.Complete && result.Photos.Length == 3, "Bounded primary + additional photo acquisition");
         Require(result.Photos[0].ProviderId == "M10" && result.Photos[0].IsPrimary, "P18 preferred as main image");
         Require(result.Photos.Select(x => x.ProviderId).SequenceEqual(["M10", "M20", "M25"]), "Exact depicts evidence, license filtering and checksum deduplication");
+        var beforePrimary = handler.Calls;
+        var primaryOnly = await client.FindPhotosAsync(Context with { PrimaryOnly = true }, default);
+        Require(handler.Calls == beforePrimary + 1 && primaryOnly.Complete && primaryOnly.Photos is [{ IsPrimary: true }], "Primary-only cold path stops after licensed P18 metadata, without gallery discovery");
+        var beforeFallback = handler.Calls;
+        var primaryFallback = await client.FindPhotosAsync(Context with { PrimaryOnly = true, PrimaryFiles = [] }, default);
+        Require(handler.Calls == beforeFallback + 2 && primaryFallback.Complete && primaryFallback.Photos is [{ ProviderId: "M20" }],
+            "Without P18 a thumbnail uses exact QID search plus P180 verification, without unnecessary category discovery");
         Require(result.Photos.All(x => !x.Author.Contains('<') && x.AuthorUrl == "https://commons.wikimedia.org/wiki/User:Example" && x.Attribution.Contains("CC BY-SA 4.0") && x.SourceUrl.StartsWith("https://commons.wikimedia.org/")), "Plain-text attribution and source preserved");
         Require(!CommonsPhotoPolicy.IsPhotograph("image/svg+xml", "Photo", "", "", true), "Vector rejected");
         Require(!CommonsPhotoPolicy.IsPhotograph("image/jpeg", "Map of Paris", "", "", true), "Maps rejected");
@@ -190,6 +197,11 @@ internal static class CommonsChecks
         using var response = await http.GetAsync(path);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Require(response.StatusCode == HttpStatusCode.OK && body.RootElement.GetProperty("photos").GetProperty("primary").GetProperty("providerId").GetString() == "M10", "Extensible photos section contract");
+        using var thumbnailResponse = await http.GetAsync(path + "&photoLimit=1");
+        using var thumbnailBody = JsonDocument.Parse(await thumbnailResponse.Content.ReadAsStringAsync());
+        Require(thumbnailResponse.StatusCode == HttpStatusCode.OK && thumbnailBody.RootElement.GetProperty("photos").GetProperty("additional").GetArrayLength() == 0, "Explicit thumbnail scope preserves the extensible response contract");
+        using var invalidLimit = await http.GetAsync(path + "&photoLimit=0");
+        Require(invalidLimit.StatusCode == HttpStatusCode.BadRequest, "Unsupported photo scope rejected");
         using var otherLanguage = await http.GetAsync(path.Replace("language=uk", "language=en"));
         Require(otherLanguage.StatusCode == HttpStatusCode.OK && provider.Calls == 1, "Photo cache reused across languages");
         clock.Current = Now.AddDays(7);
@@ -236,6 +248,12 @@ internal static class CommonsChecks
         await repository.SaveAsync(ids[0], new CommonsLookup([], true), default);
         Require((await repository.ReadAsync(ids[0], default)) is { Photos.Length: 0, State.Outcome: FetchOutcome.NotFound }, "Persistent negative cache atomically replaces links");
         Require((await repository.ReadAsync(ids[1], default))!.Photos.Length == 1, "Removing one entity's images preserves shared use");
+        await repository.SaveAsync(ids[0], new CommonsLookup([Photo() with { RetrievedAt = clock.Current }], true), true, default);
+        Require((await repository.ReadAsync(ids[0], true, default)) is { Photos.Length: 1, State.Outcome: FetchOutcome.Available }, "Primary-photo scope has independent persisted TTL");
+        Require((await repository.ReadAsync(ids[0], false, default))?.State is null, "Positive primary result invalidates a contradictory gallery negative without marking the gallery fetched");
+        await repository.SaveAsync(ids[0], new CommonsLookup([Photo() with { RetrievedAt = clock.Current }, Photo() with { ProviderId = "M99", Checksum = "gallery99", RetrievedAt = clock.Current }], true), default);
+        await repository.SaveAsync(ids[0], new CommonsLookup([Photo() with { RetrievedAt = clock.Current }], true), true, default);
+        Require((await repository.ReadAsync(ids[0], false, default))!.Photos.Length == 2, "Primary refresh never deletes existing gallery links");
         Console.WriteLine("Commons PostgreSQL checks passed: provider/checksum deduplication, many-to-many reuse, metadata refresh, TTL, concurrent insert and negative caching.");
     }
 

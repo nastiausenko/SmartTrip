@@ -15,6 +15,7 @@ public static class CatalogCacheKey
         { ClientRef = null, Name = NormalizeName(normalized.Name), AdminName = normalized.AdminName is { } admin ? NormalizeName(admin) : null })));
     }
     public static string Facts(Guid entityId) => $"facts:v1:{Id(entityId)}";
+    public static string PrimaryPhoto(Guid entityId) => $"primary-photo:v1:{Id(entityId)}";
     public static string Description(Guid entityId, string language) => $"description:v1:{Id(entityId)}:{Language(language)}";
     public static string Photos(Guid entityId) => $"images:v1:{Id(entityId)}:commons:depicts";
     public static string Covers(Guid entityId) => $"covers:v1:{Id(entityId)}:unsplash:landscape:v1";

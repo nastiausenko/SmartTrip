@@ -67,16 +67,19 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
                         var expires = (item.TypeHierarchy ?? []).Select(x => x.RetrievedAt + cache.Value.FactsTtl)
                             .Append(retrieved + cache.Value.FactsTtl).Min();
                         Provenance Source() => new() { Provider = CatalogProvider.Wikidata, SourceId = item.Qid,
-                            SourceUrl = "https://www.wikidata.org/wiki/" + item.Qid, Revision = item.Revision,
+                            SourceUrl = "https://www.wikidata.org/wiki/" + item.Qid, Revision = string.IsNullOrEmpty(item.Revision) ? null : item.Revision,
                             License = "CC0-1.0", LicenseUrl = "https://creativecommons.org/publicdomain/zero/1.0/", RetrievedAt = retrieved };
                         row.TypeHierarchyJson = JsonSerializer.Serialize(item.TypeHierarchy ?? []);
                         row.Kind = item.Qid == entity.Qid ? kind : GeographicMatcher.Kind(item) ?? GeoEntityKind.Region;
                         row.Latitude = item.Coordinate?.Latitude; row.Longitude = item.Coordinate?.Longitude;
                         row.CountryCode = item.CountryCode; row.Provenance = Source(); row.ExpiresAt = expires;
                         await db.SaveChangesAsync(ct);
-                        await db.Names.Where(x => x.EntityId == row.Id).ExecuteDeleteAsync(ct);
+                        // Compact context responses must preserve earlier fresh localized names.
+                        var languages = item.Names.Select(x => x.Language).Distinct().ToArray();
+                        await db.Names.Where(x => x.EntityId == row.Id && (languages.Contains(x.Language) || x.ExpiresAt <= clock.GetUtcNow())).ExecuteDeleteAsync(ct);
                         await db.Facts.Where(x => x.EntityId == row.Id).ExecuteDeleteAsync(ct);
-                        await db.Sitelinks.Where(x => x.EntityId == row.Id).ExecuteDeleteAsync(ct);
+                        var wikis = item.Sitelinks.Select(x => x.Wiki).Distinct().ToArray();
+                        await db.Sitelinks.Where(x => x.EntityId == row.Id && (wikis.Contains(x.Wiki) || x.ExpiresAt <= clock.GetUtcNow())).ExecuteDeleteAsync(ct);
                         foreach (var name in item.Names.GroupBy(x => new { x.Language, Value = CatalogCacheKey.NormalizeName(x.Value) }).Select(x => x.OrderByDescending(n => n.Preferred).First()))
                             db.Names.Add(new EntityName { EntityId = row.Id, Language = name.Language, Value = name.Value,
                                 IsPreferred = name.Preferred, Provenance = Source(), ExpiresAt = expires });

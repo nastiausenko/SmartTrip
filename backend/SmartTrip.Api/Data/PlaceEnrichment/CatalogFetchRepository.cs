@@ -4,7 +4,7 @@ using SmartTrip.Api.Features.PlaceEnrichment;
 
 namespace SmartTrip.Api.Data.PlaceEnrichment;
 
-public enum CatalogSection { Facts, Description, Photos, Covers }
+public enum CatalogSection { Facts, Description, Photos, Covers, PrimaryPhoto }
 
 // Fetch state is stored separately from payloads. Callers persist successful payloads
 // and this state in the same transaction; provider failures must not mark an absence.
@@ -25,7 +25,7 @@ public sealed class CatalogFetchRepository(PlaceCatalogDbContext db, IOptions<Ca
         {
             CatalogSection.Facts => options.Value.FactsTtl,
             CatalogSection.Description => options.Value.DescriptionTtl,
-            CatalogSection.Photos => options.Value.PhotosTtl,
+            CatalogSection.Photos or CatalogSection.PrimaryPhoto => options.Value.PhotosTtl,
             CatalogSection.Covers => options.Value.CoversTtl,
             _ => throw new ArgumentOutOfRangeException(nameof(section))
         };
@@ -45,6 +45,7 @@ public sealed class CatalogFetchRepository(PlaceCatalogDbContext db, IOptions<Ca
     {
         CatalogSection.Facts when language is null => CatalogCacheKey.Facts(id),
         CatalogSection.Description => CatalogCacheKey.Description(id, language ?? throw new ArgumentException("Description language is required.")),
+        CatalogSection.PrimaryPhoto when language is null => CatalogCacheKey.PrimaryPhoto(id),
         CatalogSection.Photos when language is null => CatalogCacheKey.Photos(id),
         CatalogSection.Covers when language is null => CatalogCacheKey.Covers(id),
         _ => throw new ArgumentException("Invalid section or unexpected language.")

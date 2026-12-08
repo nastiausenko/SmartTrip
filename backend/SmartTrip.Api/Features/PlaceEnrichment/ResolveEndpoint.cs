@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Net;
+using SmartTrip.Api.Integrations.Wikipedia;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SmartTrip.Api.Integrations.Wikidata;
 
@@ -54,8 +56,11 @@ public static class PlaceResolverRegistration
             .Validate(options => options.IsValid(), "Invalid Wikidata limits or User-Agent.").ValidateOnStart();
         services.AddSingleton<WikidataRequestGate>();
         services.AddSingleton<WikidataTypeCache>();
+        services.AddHttpClient<IWikipediaDiscovery, WikipediaDiscoveryClient>(http => http.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.All })
+            .RemoveAllLoggers();
         services.AddHttpClient<IWikidataClient, WikidataClient>(http => http.Timeout = Timeout.InfiniteTimeSpan)
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.All })
             .RemoveAllLoggers();
         services.TryAddSingleton<IGeographicCatalog>(new UnconfiguredCatalog());
         services.AddScoped<GeographicResolver>();

@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SmartTrip.Api.Integrations.WikimediaCommons;
 
@@ -15,10 +16,17 @@ public static class EnrichmentEndpoint
     private static async Task<IResult> HandleAsync(Guid id, HttpRequest request, HttpResponse response, PhotoCoordinator photos, CancellationToken cancellationToken)
     {
         string language;
+        bool primaryOnly;
         try
         {
             language = CatalogCacheKey.Language(request.Query["language"].FirstOrDefault() ?? "en");
             var include = request.Query["include"].ToString();
+            var photoLimit = request.Query["photoLimit"].ToString();
+            primaryOnly = photoLimit == "1";
+            if (photoLimit is not ("" or "1") || request.Query["photoLimit"].Count > 1)
+            {
+                return Problem(400, "invalid_request");
+            }
             if (id == Guid.Empty || include is not ("" or "photos") || request.Query["language"].Count > 1 || request.Query["include"].Count > 1)
             {
                 return Problem(400, "invalid_request");
@@ -31,7 +39,7 @@ public static class EnrichmentEndpoint
 
         try
         {
-            var section = await photos.GetAsync(id, cancellationToken);
+            var section = await photos.GetAsync(id, cancellationToken, primaryOnly);
             if (section is null)
             {
                 return Problem(404, "geo_entity_not_found");
@@ -45,6 +53,10 @@ public static class EnrichmentEndpoint
             if (request.HttpContext.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment())
             {
                 request.HttpContext.RequestServices.GetRequiredService<ILogger<PhotoCoordinator>>().LogInformation("Photos entity {EntityId} status {PhotoStatus} complete {Complete} count {Count} code={Code} RetryAfterSeconds={RetryAfterSeconds}", id, section.Status, section.IsComplete, section.Additional.Length + (section.Primary is null ? 0 : 1), section.ErrorCode, section.RetryAfterSeconds);
+            }
+            if (primaryOnly)
+            {
+                section = section with { Additional = [] };
             }
             return Results.Ok(new EnrichmentResponse(1, id, language, section));
         }
@@ -80,7 +92,7 @@ public static class CommonsRegistration
         }).Validate(options => options.IsValid(), "Invalid Commons limits or User-Agent.").ValidateOnStart();
         services.AddSingleton<CommonsRequestGate>();
         services.AddHttpClient<ICommonsClient, CommonsClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.All })
             .RemoveAllLoggers();
         services.TryAddSingleton<IPhotoCatalog>(new UnconfiguredPhotoCatalog());
         services.AddScoped<PhotoEnrichmentService>();

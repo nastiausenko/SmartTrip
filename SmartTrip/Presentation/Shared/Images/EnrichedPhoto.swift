@@ -27,7 +27,7 @@ final class CardPhotoModel {
                 EnrichmentDiagnostics.event("card", "fallback", detail: "reason=unresolved")
                 return
             }
-            let result = try await repository.photos(for: identity, language: request.language)
+            let result = try await repository.primaryPhoto(for: identity, language: request.language)
             try Task.checkCancellation()
             guard query == request else { return }
             photo = result.status == .available ? result.primary ?? result.additional.first : nil

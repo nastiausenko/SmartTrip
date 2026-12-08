@@ -123,6 +123,10 @@ public static class GeographicMatcher
         return (matches.Count > 0 || truncated ? "ambiguous" : "notFound", matches.Take(8).Select(x => x.Entity).ToArray());
     }
 
+    public static bool NeedsCountryForPlaceConfirmation(ResolveRequest request, WikidataEntity entity) =>
+        request.Kind == "place" && request.Coordinate is { } point && entity.Coordinate is { } location &&
+        Distance(point, location) > PlaceConfirmationRadiusMeters && Distance(point, location) <= VerifiedLabelPlaceRadiusMeters;
+
     public static bool WithinCandidateArea(ResolveRequest request, WikidataEntity entity) =>
         request.Coordinate is not { } point || entity.Coordinate is { } candidate &&
         Distance(point, candidate) <= (request.Kind == "city" ? CityCandidateRadiusMeters : PlaceCandidateRadiusMeters);

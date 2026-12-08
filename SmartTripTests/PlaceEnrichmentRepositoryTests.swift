@@ -41,6 +41,7 @@ final class PlaceEnrichmentRepositoryTests: XCTestCase {
             } else {
                 gets += 1
                 XCTAssertTrue(request.url?.query?.contains("include=photos") == true)
+                XCTAssertFalse(request.url?.query?.contains("photoLimit=1") == true)
                 stub.finish(data: photos)
             }
         }
@@ -229,6 +230,24 @@ final class PlaceEnrichmentRepositoryTests: XCTestCase {
         clock = start.addingTimeInterval(901)
         _ = try await repository.photos(for: identity)
         XCTAssertEqual(calls, 2)
+        repository.invalidate()
+    }
+
+    func testPrimaryPhotoDoesNotSatisfyFullGalleryRequest() async throws {
+        let photos = try photosJSON()
+        var queries: [String] = []
+        EnrichmentTestProtocol.handler = { request, stub in
+            queries.append(request.url?.query ?? "")
+            stub.finish(data: photos)
+        }
+        let identity = PlaceEntityIdentity(entityID: entityID, wikidataID: "Q90")
+        let repository = repository()
+        _ = try await repository.primaryPhoto(for: identity)
+        _ = try await repository.photos(for: identity)
+        _ = try await repository.primaryPhoto(for: identity)
+        XCTAssertEqual(queries.count, 2)
+        XCTAssertTrue(queries[0].contains("photoLimit=1"))
+        XCTAssertFalse(queries[1].contains("photoLimit=1"))
         repository.invalidate()
     }
 

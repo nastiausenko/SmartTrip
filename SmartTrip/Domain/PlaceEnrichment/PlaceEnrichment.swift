@@ -86,6 +86,7 @@ struct PlacePhotoEnrichment {
 protocol PlaceEnrichmentRepository {
     func cachedPhotos(for query: PlaceEnrichmentQuery) -> PlacePhotoEnrichment?
     func resolve(_ query: PlaceEnrichmentQuery) async throws -> PlaceResolution
+    func primaryPhoto(for identity: PlaceEntityIdentity, language: String) async throws -> PlacePhotoEnrichment
     func photos(for identity: PlaceEntityIdentity, language: String) async throws -> PlacePhotoEnrichment
     func invalidate()
 }
@@ -98,5 +99,8 @@ enum PlaceEnrichmentError: Error {
 
 
 extension PlaceEnrichmentRepository {
+    func primaryPhoto(for identity: PlaceEntityIdentity, language: String) async throws -> PlacePhotoEnrichment {
+        try await photos(for: identity, language: language)
+    }
     func cachedPhotos(for query: PlaceEnrichmentQuery) -> PlacePhotoEnrichment? { nil }
 }

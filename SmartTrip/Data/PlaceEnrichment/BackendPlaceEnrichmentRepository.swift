@@ -4,7 +4,11 @@ import Foundation
 final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
     private enum Key: Hashable {
         case resolve(PlaceResolveRequestDTO)
-        case photos(UUID)
+        case photos(PhotoKey)
+    }
+    private struct PhotoKey: Hashable {
+        let entityID: UUID
+        let primaryOnly: Bool
     }
     private enum Payload {
         case resolution(PlaceResolution)
@@ -24,7 +28,7 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
     private let now: () -> Date
     private let requests: SharedAsyncRequestPool<Key, Payload>
     private var resolutions: [PlaceResolveRequestDTO: Cached<PlaceResolution>] = [:]
-    private var photoCache: [UUID: Cached<PlacePhotoEnrichment>] = [:]
+    private var photoCache: [PhotoKey: Cached<PlacePhotoEnrichment>] = [:]
     private var bindings: [PlaceEnrichmentReference: Binding] = [:]
     private var cooldowns: [Key: (until: Date, error: BackendHTTPError)] = [:]
     private var globalCooldown: (until: Date, error: BackendHTTPError)?
@@ -49,8 +53,8 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
            case let .resolved(resolved) = entry.value {
             identity = resolved
         }
-        guard let identity, let entry = photoCache[identity.entityID], entry.expiresAt > now() else { return nil }
-        return entry.value
+        guard let identity else { return nil }
+        return cachedPhoto(identity.entityID, primaryOnly: true) ?? cachedPhoto(identity.entityID, primaryOnly: false)
     }
 
     func resolve(_ query: PlaceEnrichmentQuery) async throws -> PlaceResolution {
@@ -99,15 +103,29 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
     }
 
     func photos(for identity: PlaceEntityIdentity, language: String = "uk") async throws -> PlacePhotoEnrichment {
+        try await fetchPhotos(for: identity, language: language, primaryOnly: false)
+    }
+
+    func primaryPhoto(for identity: PlaceEntityIdentity, language: String = "uk") async throws -> PlacePhotoEnrichment {
+        try await fetchPhotos(for: identity, language: language, primaryOnly: true)
+    }
+
+    private func cachedPhoto(_ id: UUID, primaryOnly: Bool) -> PlacePhotoEnrichment? {
+        guard let entry = photoCache[PhotoKey(entityID: id, primaryOnly: primaryOnly)], entry.expiresAt > now() else { return nil }
+        return entry.value
+    }
+
+    private func fetchPhotos(for identity: PlaceEntityIdentity, language: String, primaryOnly: Bool) async throws -> PlacePhotoEnrichment {
         try checkActive()
         guard EnrichmentValidation.identity(identity) else { throw PlaceEnrichmentError.invalidQuery }
         let language = try EnrichmentValidation.language(language)
-        if let entry = photoCache[identity.entityID], entry.expiresAt > now() {
+        let photoKey = PhotoKey(entityID: identity.entityID, primaryOnly: primaryOnly)
+        if let value = cachedPhoto(identity.entityID, primaryOnly: false) ?? (primaryOnly ? cachedPhoto(identity.entityID, primaryOnly: true) : nil) {
             EnrichmentDiagnostics.event("repository", "photos_cache_hit", detail: "entity_id=\(identity.entityID)")
-            return entry.value
+            return value
         }
         EnrichmentDiagnostics.event("repository", "photos_cache_miss", detail: "entity_id=\(identity.entityID)")
-        let key = Key.photos(identity.entityID)
+        let key = Key.photos(photoKey)
         try checkCooldown(key)
         let payload = try await requests.value(for: key) { [self] in
             try checkActive()
@@ -116,6 +134,7 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
                 var components = URLComponents()
                 components.path = "/api/v1/geo-entities/\(identity.entityID.uuidString)/enrichment"
                 components.queryItems = [URLQueryItem(name: "language", value: language), URLQueryItem(name: "include", value: "photos")]
+                if primaryOnly { components.queryItems?.append(URLQueryItem(name: "photoLimit", value: "1")) }
                 guard let path = components.string else { throw PlaceEnrichmentError.invalidQuery }
                 let dto = try await client.json(PlacePhotosResponseDTO.self, path: path)
                 try checkActive()
@@ -129,7 +148,7 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
                     expiry = now().addingTimeInterval(TimeInterval(delay))
                 }
                 trim(&photoCache)
-                photoCache[identity.entityID] = Cached(value: value, expiresAt: expiry)
+                photoCache[photoKey] = Cached(value: value, expiresAt: expiry)
                 return .photos(value)
             } catch {
                 EnrichmentDiagnostics.event("repository", "failure", detail: EnrichmentDiagnostics.failure(error))
@@ -162,7 +181,7 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
     }
 
     private func forget(_ id: UUID) {
-        photoCache[id] = nil
+        photoCache = photoCache.filter { $0.key.entityID != id }
         bindings = bindings.filter { $0.value.identity.entityID != id }
         resolutions = resolutions.filter {
             if case let .resolved(identity) = $0.value.value { return identity.entityID != id }
@@ -177,7 +196,7 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
         }
     }
 
-    private func trim<T>(_ cache: inout [UUID: Cached<T>]) {
+    private func trim<T>(_ cache: inout [PhotoKey: Cached<T>]) {
         cache = cache.filter { $0.value.expiresAt > now() }
         if cache.count >= capacity, let key = cache.min(by: { $0.value.expiresAt < $1.value.expiresAt })?.key {
             cache[key] = nil

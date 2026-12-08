@@ -1,6 +1,6 @@
 namespace SmartTrip.Api.Features.PlaceEnrichment;
 
-public sealed record PhotoEntityContext(Guid EntityId, string Qid, string[] PrimaryFiles, string[] Categories, bool FactsFresh);
+public sealed record PhotoEntityContext(Guid EntityId, string Qid, string[] PrimaryFiles, string[] Categories, bool FactsFresh, bool PrimaryOnly = false);
 
 public sealed record CommonsPhoto(
     string ProviderId,
@@ -63,6 +63,8 @@ public interface IPhotoCatalog
 {
     Task<PhotoCache?> ReadAsync(Guid entityId, CancellationToken cancellationToken);
     Task SaveAsync(Guid entityId, CommonsLookup lookup, CancellationToken cancellationToken);
+    Task<PhotoCache?> ReadAsync(Guid entityId, bool primaryOnly, CancellationToken cancellationToken) => ReadAsync(entityId, cancellationToken);
+    Task SaveAsync(Guid entityId, CommonsLookup lookup, bool primaryOnly, CancellationToken cancellationToken) => SaveAsync(entityId, lookup, cancellationToken);
 }
 
 public sealed class CommonsUnavailableException(string code, int? retryAfterSeconds = null) : Exception(code)

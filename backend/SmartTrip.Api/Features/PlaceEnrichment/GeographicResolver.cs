@@ -1,30 +1,41 @@
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SmartTrip.Api.Integrations.Wikidata;
 
 namespace SmartTrip.Api.Features.PlaceEnrichment;
 
-public sealed class GeographicResolver(IGeographicCatalog catalog, IWikidataClient wikidata, TimeProvider clock)
+public sealed class GeographicResolver(IGeographicCatalog catalog, IWikidataClient wikidata, TimeProvider clock, ILogger<GeographicResolver>? logger = null)
 {
     public async Task<ResolveResult> ResolveAsync(ResolveRequest request, CancellationToken ct)
     {
+        var total = Stopwatch.StartNew();
+        var stage = Stopwatch.StartNew();
         var local = await catalog.FindAsync(request, ct);
+        logger?.LogDebug("Enrichment stage={Stage} elapsedMs={ElapsedMs} count={Count}", "catalog.lookup", stage.Elapsed.TotalMilliseconds, local.Length);
         if (request.EntityId is { } knownId && request.KnownIdentity is { } identity && local.Any(x => x.CatalogId == knownId && x.Qid != identity.ExternalId))
             throw new ResolveIdentityConflictException();
         var localMatch = GeographicMatcher.Match(request, local.Where(x => x.ExpiresAt > clock.GetUtcNow()), local.Length >= 33);
         if (localMatch.Status == "resolved") return Result(request, localMatch.Status, localMatch.Candidates);
         var qid = request.KnownIdentity?.ExternalId ?? local.FirstOrDefault(x => x.CatalogId == request.EntityId)?.Qid;
+        stage.Restart();
         var remote = await wikidata.FindAsync(request, qid, ct);
+        logger?.LogDebug("Enrichment stage={Stage} elapsedMs={ElapsedMs} count={Count}", "provider.resolve", stage.Elapsed.TotalMilliseconds, remote.Entities.Length);
+        stage.Restart();
         var candidates = remote.Entities.Select(x => x with { CatalogId = local.FirstOrDefault(l => l.Qid == x.Qid)?.CatalogId }).ToArray();
         var remoteIds = candidates.Select(x => x.Qid).ToHashSet();
         var combined = candidates.Concat(local.Where(x => x.ExpiresAt > clock.GetUtcNow() && !remoteIds.Contains(x.Qid))).ToArray();
         var match = GeographicMatcher.Match(request, combined, remote.Truncated || local.Length >= 33);
+        logger?.LogDebug("Enrichment stage={Stage} elapsedMs={ElapsedMs} status={Status}", "candidate.match", stage.Elapsed.TotalMilliseconds, match.Status);
         if (match.Status == "resolved")
         {
             var candidate = match.Candidates[0];
+            stage.Restart();
             var id = await catalog.SaveConfirmedAsync(candidate, request.Kind == "city" ? GeoEntityKind.City : GeoEntityKind.Place, ct);
+            logger?.LogDebug("Enrichment stage={Stage} elapsedMs={ElapsedMs}", "catalog.save", stage.Elapsed.TotalMilliseconds);
             match.Candidates[0] = candidate with { CatalogId = id };
         }
+        logger?.LogDebug("Enrichment stage={Stage} elapsedMs={ElapsedMs}", "resolve.total", total.Elapsed.TotalMilliseconds);
         return Result(request, match.Status, match.Candidates);
     }
 

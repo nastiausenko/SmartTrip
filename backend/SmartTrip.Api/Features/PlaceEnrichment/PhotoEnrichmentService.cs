@@ -1,13 +1,22 @@
+using System.Diagnostics;
+
 namespace SmartTrip.Api.Features.PlaceEnrichment;
 
-public sealed class PhotoEnrichmentService(IPhotoCatalog catalog, ICommonsClient commons)
+public sealed class PhotoEnrichmentService(IPhotoCatalog catalog, ICommonsClient commons, ILogger<PhotoEnrichmentService>? logger = null)
 {
-    public async Task<PhotoSection?> GetAsync(Guid entityId, CancellationToken cancellationToken)
+    public async Task<PhotoSection?> GetAsync(Guid entityId, CancellationToken cancellationToken, bool primaryOnly = false)
     {
-        var cached = await catalog.ReadAsync(entityId, cancellationToken);
+        var stage = Stopwatch.StartNew();
+        var cached = await catalog.ReadAsync(entityId, primaryOnly, cancellationToken);
+        logger?.LogDebug("Enrichment stage={Stage} elapsedMs={ElapsedMs}", "photos.catalog.lookup", stage.Elapsed.TotalMilliseconds);
         if (cached is null)
         {
             return null;
+        }
+
+        if (primaryOnly && cached.Photos.Length > 0)
+        {
+            return Section(cached, "available", true);
         }
 
         if (cached.State?.Outcome == FetchOutcome.NotFound)
@@ -27,9 +36,15 @@ public sealed class PhotoEnrichmentService(IPhotoCatalog catalog, ICommonsClient
 
         try
         {
-            var result = await commons.FindPhotosAsync(cached.Context, cancellationToken);
-            await catalog.SaveAsync(entityId, result, cancellationToken);
-            var updated = await catalog.ReadAsync(entityId, cancellationToken);
+            stage.Restart();
+            var result = await commons.FindPhotosAsync(cached.Context with { PrimaryOnly = primaryOnly }, cancellationToken);
+            logger?.LogDebug("Enrichment stage={Stage} elapsedMs={ElapsedMs} count={Count}", "photos.provider", stage.Elapsed.TotalMilliseconds, result.Photos.Length);
+            stage.Restart();
+            await catalog.SaveAsync(entityId, result, primaryOnly, cancellationToken);
+            logger?.LogDebug("Enrichment stage={Stage} elapsedMs={ElapsedMs}", "photos.catalog.save", stage.Elapsed.TotalMilliseconds);
+            stage.Restart();
+            var updated = await catalog.ReadAsync(entityId, primaryOnly, cancellationToken);
+            logger?.LogDebug("Enrichment stage={Stage} elapsedMs={ElapsedMs}", "photos.catalog.read", stage.Elapsed.TotalMilliseconds);
             if (updated is null)
             {
                 return null;
