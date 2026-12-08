@@ -141,7 +141,7 @@ struct BudgetView: View {
             ForEach(trip.destinations) { destination in
                 NavigationLink { BudgetView(trip: trip, destinationID: destination.id) } label: {
                     HStack {
-                        Group { if let asset = destination.coverAssetName { Image(asset).resizable().scaledToFill() } else { Image(systemName: "mappin.circle").font(.title) } }.frame(width: 52, height: 52).clipped().background(TripStyle.panel).clipShape(RoundedRectangle(cornerRadius: 10))
+                        Group { if let asset = destination.coverAssetName { Image(asset).resizable().scaledToFill() } else { Image(systemName: "mappin.circle").font(.title) } }.frame(width: 52, height: 52).commonsPhoto(.destination(destination)).clipped().background(TripStyle.panel).clipShape(RoundedRectangle(cornerRadius: 10))
                         VStack(alignment: .leading) {
                             Text(destination.name).bold()
                             let sum = model.state.summary(destinationID: destination.id)

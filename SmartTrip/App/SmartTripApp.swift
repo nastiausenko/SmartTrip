@@ -34,6 +34,8 @@ struct SmartTripApp: App {
                     .environment(\.exchangeRateService, dependencies.exchangeRateService)
                     .environment(\.weatherService, dependencies.weatherService)
                     .environment(\.packingListGenerationService, dependencies.packingListGenerationService)
+                    .environment(\.placeEnrichmentRepository, dependencies.placeEnrichmentRepository)
+                    .environment(\.placeImageLoader, dependencies.imageLoader)
                     .environment(\.placesRepository, dependencies.placesRepository)
                     .environment(\.placeSearchService, dependencies.placeSearchService)
                     #if DEBUG

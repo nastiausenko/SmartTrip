@@ -211,6 +211,75 @@ final class PlaceEnrichmentRepositoryTests: XCTestCase {
         repository.invalidate()
     }
 
+    func testPhotoProviderRetryAfterIsNotShortenedToFiveMinutes() async throws {
+        let identity = PlaceEntityIdentity(entityID: entityID, wikidataID: "Q90")
+        var root = try XCTUnwrap(JSONSerialization.jsonObject(with: photosJSON(status: "temporarilyUnavailable", complete: false)) as? [String: Any])
+        var section = try XCTUnwrap(root["photos"] as? [String: Any])
+        section["retryAfterSeconds"] = 900
+        root["photos"] = section
+        let response = try JSONSerialization.data(withJSONObject: root)
+        var calls = 0
+        EnrichmentTestProtocol.handler = { _, stub in calls += 1; stub.finish(data: response) }
+        var clock = start
+        let repository = repository(now: { clock })
+        _ = try await repository.photos(for: identity)
+        clock = start.addingTimeInterval(301)
+        _ = try await repository.photos(for: identity)
+        XCTAssertEqual(calls, 1, "Temporary failure is a cooldown, not a missing-content cache entry")
+        clock = start.addingTimeInterval(901)
+        _ = try await repository.photos(for: identity)
+        XCTAssertEqual(calls, 2)
+        repository.invalidate()
+    }
+
+    func testCardModelActuallyRunsResolveThenPhotos() async throws {
+        var routes: [String] = []
+        let resolved = try resolutionJSON()
+        let photos = try photosJSON()
+        EnrichmentTestProtocol.handler = { request, stub in
+            routes.append(request.url?.path ?? "")
+            stub.finish(data: request.httpMethod == "POST" ? resolved : photos)
+        }
+        let repository = repository()
+        let model = CardPhotoModel()
+        await model.load(query, repository: repository)
+        XCTAssertEqual(routes.count, 2)
+        XCTAssertEqual(routes.first, "/api/v1/place-enrichment/resolve")
+        XCTAssertNotNil(model.currentPhoto(for: query))
+        var changed = query
+        changed.name = "Another location"
+        XCTAssertNil(model.currentPhoto(for: changed))
+        repository.invalidate()
+    }
+
+    func testDestinationPhotoSurvivesScreenAndLanguageChangesWithoutResolvingAgain() async throws {
+        var calls = 0
+        let resolved = try resolutionJSON()
+        let photos = try photosJSON()
+        EnrichmentTestProtocol.handler = { request, stub in
+            calls += 1
+            stub.finish(data: request.httpMethod == "POST" ? resolved : photos)
+        }
+        let destination = DestinationPlan(name: "Paris", coordinate: query.coordinate)
+        var request = try XCTUnwrap(PlaceEnrichmentQuery.destination(destination))
+        let repository = repository()
+        let details = CardPhotoModel()
+        await details.load(request, repository: repository)
+        request.language = "en"
+        XCTAssertNotNil(repository.cachedPhotos(for: request)?.primary, "A newly inserted thumbnail immediately sees shared metadata")
+        let destinationsList = CardPhotoModel()
+        await destinationsList.load(request, repository: repository)
+        let tripThumbnail = CardPhotoModel()
+        await tripThumbnail.load(request, repository: repository)
+        XCTAssertEqual(calls, 2, "Three surfaces share one resolve and one enrichment request")
+        XCTAssertEqual(details.currentPhoto(for: try XCTUnwrap(.destination(destination)))?.id, tripThumbnail.currentPhoto(for: request)?.id)
+        var edited = destination
+        edited.coordinate = GeographicCoordinate(latitude: 49, longitude: 3)
+        XCTAssertNil(repository.cachedPhotos(for: try XCTUnwrap(.destination(edited))), "Changed location cannot inherit an old identity")
+        repository.invalidate()
+        XCTAssertNil(repository.cachedPhotos(for: request))
+    }
+
     func testConcurrentResolveCancellationAndInvalidation() async throws {
         var pending: EnrichmentTestProtocol?
         var calls = 0

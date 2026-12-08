@@ -32,6 +32,7 @@ final class ImageLoaderTests: XCTestCase {
         var calls = 0
         EnrichmentTestProtocol.handler = { request, stub in
             calls += 1
+            XCTAssertTrue(request.value(forHTTPHeaderField: "User-Agent")?.contains("SmartTrip/") == true)
             XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
             XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"))
             XCTAssertNil(request.value(forHTTPHeaderField: "Proxy-Authorization"))
@@ -45,6 +46,12 @@ final class ImageLoaderTests: XCTestCase {
         XCTAssertEqual(image.cgImage?.width, 160)
         XCTAssertEqual(image.cgImage?.height, 80)
         XCTAssertEqual(image.scale, 2)
+        var photo = try photo()
+        photo = PlacePhoto(id: photo.id, providerID: photo.providerID, originalURL: photo.originalURL,
+                           thumbnailURL: url, width: photo.width, height: photo.height, author: photo.author,
+                           authorURL: photo.authorURL, license: photo.license, licenseURL: photo.licenseURL,
+                           attribution: photo.attribution, sourceURL: photo.sourceURL, evidenceURL: photo.evidenceURL, altText: nil)
+        XCTAssertNotNil(loader.cachedImage(for: photo, size: CGSize(width: 80, height: 40), scale: 2))
         _ = try await loader.image(at: url, size: CGSize(width: 80, height: 40), scale: 2)
         XCTAssertEqual(calls, 1)
     }
@@ -131,12 +138,14 @@ final class ImageLoaderTests: XCTestCase {
         XCTAssertEqual(calls, 2)
         loader.invalidate()
         calls = 0
-        EnrichmentTestProtocol.handler = { _, stub in calls += 1; stub.finish(status: 429, data: Data()) }
+        EnrichmentTestProtocol.handler = { _, stub in calls += 1; stub.finish(status: 429, headers: ["Retry-After": "30"], data: Data()) }
         let failedLoader = self.loader()
         defer { failedLoader.invalidate() }
         do { _ = try await failedLoader.image(for: photo, size: CGSize(width: 40, height: 20), scale: 1); XCTFail("Expected 429") }
-        catch ImageLoader.Failure.http(429) { }
-        XCTAssertEqual(calls, 1, "Rate limits must not trigger an original-image request")
+        catch ImageLoader.Failure.rateLimited(429, _) { }
+        do { _ = try await failedLoader.image(for: photo, size: CGSize(width: 20, height: 20), scale: 1); XCTFail("Expected cooldown") }
+        catch ImageLoader.Failure.rateLimited(429, _) { }
+        XCTAssertEqual(calls, 1, "Retry-After suppresses repeated downloads, including other display sizes")
     }
 
     func testUnsafeURLsInvalidImagesAndOversizedResponsesAreRejected() async throws {

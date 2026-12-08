@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -37,7 +38,8 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
                 row.Latitude is { } latitude && row.Longitude is { } longitude ? new(latitude, longitude) : null,
                 values, links.Where(x => x.EntityId == row.Id).Select(x => new WikidataSitelink(x.Wiki, x.Title, x.Url)).ToArray(),
                 row.Id, row.Kind, RetrievedAt: row.Provenance.RetrievedAt,
-                ExpiresAt: state?.Outcome == FetchOutcome.Available ? (row.ExpiresAt < state.ExpiresAt ? row.ExpiresAt : state.ExpiresAt) : DateTimeOffset.MinValue));
+                ExpiresAt: state?.Outcome == FetchOutcome.Available ? (row.ExpiresAt < state.ExpiresAt ? row.ExpiresAt : state.ExpiresAt) : DateTimeOffset.MinValue,
+                TypeHierarchy: JsonSerializer.Deserialize<WikidataTypeEvidence[]>(row.TypeHierarchyJson)));
         }
         return result.ToArray();
     }
@@ -62,10 +64,12 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
                     }
                     if (row.Provenance.RetrievedAt <= retrieved)
                     {
-                        var expires = retrieved + cache.Value.FactsTtl;
+                        var expires = (item.TypeHierarchy ?? []).Select(x => x.RetrievedAt + cache.Value.FactsTtl)
+                            .Append(retrieved + cache.Value.FactsTtl).Min();
                         Provenance Source() => new() { Provider = CatalogProvider.Wikidata, SourceId = item.Qid,
                             SourceUrl = "https://www.wikidata.org/wiki/" + item.Qid, Revision = item.Revision,
                             License = "CC0-1.0", LicenseUrl = "https://creativecommons.org/publicdomain/zero/1.0/", RetrievedAt = retrieved };
+                        row.TypeHierarchyJson = JsonSerializer.Serialize(item.TypeHierarchy ?? []);
                         row.Kind = item.Qid == entity.Qid ? kind : GeographicMatcher.Kind(item) ?? GeoEntityKind.Region;
                         row.Latitude = item.Coordinate?.Latitude; row.Longitude = item.Coordinate?.Longitude;
                         row.CountryCode = item.CountryCode; row.Provenance = Source(); row.ExpiresAt = expires;

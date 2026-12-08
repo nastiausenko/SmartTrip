@@ -21,10 +21,20 @@ public static class ResolveEndpoint
             request = ResolveContract.Normalize(body);
         }
         catch (Exception error) when (error is JsonException or ArgumentException) { return Problem(400, "invalid_request"); }
-        try { return Results.Ok(new ResolveResponse(request.ClientRef, await resolver.ResolveAsync(request, ct))); }
+        try
+        {
+            var result = await resolver.ResolveAsync(request, ct);
+            if (http.HttpContext.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment())
+            {
+                http.HttpContext.RequestServices.GetRequiredService<ILogger<ResolveCoordinator>>().LogInformation("Place resolution status {ResolutionStatus} entity {EntityId} candidates {Count}", result.Status, result.EntityId, result.Candidates.Length);
+            }
+            return Results.Ok(new ResolveResponse(request.ClientRef, result));
+        }
         catch (ResolveIdentityConflictException) { return Problem(400, "identity_conflict"); }
         catch (WikidataUnavailableException error)
         {
+            http.HttpContext.RequestServices.GetRequiredService<ILogger<ResolveCoordinator>>()
+                .LogWarning("Place resolution unavailable code={Code} RetryAfterSeconds={RetryAfterSeconds}", error.Code, error.RetryAfter);
             if (error.RetryAfter is { } seconds) response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
             return Problem(503, error.Code);
         }
@@ -43,6 +53,7 @@ public static class PlaceResolverRegistration
         services.AddOptions<WikidataOptions>().BindConfiguration("PlaceEnrichment:Wikidata")
             .Validate(options => options.IsValid(), "Invalid Wikidata limits or User-Agent.").ValidateOnStart();
         services.AddSingleton<WikidataRequestGate>();
+        services.AddSingleton<WikidataTypeCache>();
         services.AddHttpClient<IWikidataClient, WikidataClient>(http => http.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
             .RemoveAllLoggers();

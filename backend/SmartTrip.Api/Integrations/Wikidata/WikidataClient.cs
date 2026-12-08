@@ -9,11 +9,19 @@ public sealed class WikidataClient(
     IOptions<WikidataOptions> configuration,
     WikidataRequestGate gate,
     TimeProvider clock,
-    ILogger<WikidataClient> logger
-) : IWikidataClient {
+    ILogger<WikidataClient> logger,
+    WikidataTypeCache? typeCache = null
+) : IWikidataClient
+{
     private readonly WikidataOptions options = configuration.Value;
     private const int MaxResponseBytes = 16 * 1024 * 1024;
-    public async Task<WikidataLookup> FindAsync(string name, string language, string? qid, CancellationToken cancellationToken)
+    public Task<WikidataLookup> FindAsync(string name, string language, string? qid, CancellationToken cancellationToken) =>
+        FindCoreAsync(name, language, qid, null, cancellationToken);
+
+    public Task<WikidataLookup> FindAsync(ResolveRequest request, string? qid, CancellationToken cancellationToken) =>
+        FindCoreAsync(request.Name, request.Language, qid, request, cancellationToken);
+
+    private async Task<WikidataLookup> FindCoreAsync(string name, string language, string? qid, ResolveRequest? context, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(options.UserAgent)) throw new WikidataUnavailableException("wikidata_not_configured");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -32,6 +40,7 @@ public sealed class WikidataClient(
             var retrySeconds = (int)Math.Clamp(Math.Ceiling(retry), 1, int.MaxValue);
             if ((int)response.StatusCode == 429 || (int)response.StatusCode == 503)
             {
+                logger.LogWarning("Wikidata upstream HTTP {Status} RetryAfterSeconds={RetryAfterSeconds}", (int)response.StatusCode, retrySeconds);
                 gate.Cooldown(retrySeconds);
                 throw new WikidataUnavailableException("wikidata_rate_limited", retrySeconds);
             }
@@ -73,7 +82,12 @@ public sealed class WikidataClient(
             {
                 var code = String(error, "code");
                 doc.Dispose();
-                if (code is "maxlag" or "ratelimited") { gate.Cooldown(retrySeconds); throw new WikidataUnavailableException("wikidata_rate_limited", retrySeconds); }
+                if (code is "maxlag" or "ratelimited")
+                {
+                    logger.LogWarning("Wikidata upstream API code={Code} RetryAfterSeconds={RetryAfterSeconds}", code, retrySeconds);
+                    gate.Cooldown(retrySeconds);
+                    throw new WikidataUnavailableException("wikidata_rate_limited", retrySeconds);
+                }
                 throw new WikidataUnavailableException("wikidata_unavailable");
             }
             return doc;
@@ -91,7 +105,7 @@ public sealed class WikidataClient(
                     using var search = await Request($"action=wbsearchentities&type=item&limit={options.SearchLimit}&language={Uri.EscapeDataString(lang)}&search={Uri.EscapeDataString(name)}");
                     if (!search.RootElement.TryGetProperty("search", out var hits) || hits.ValueKind != JsonValueKind.Array) throw new JsonException();
                     foreach (var hit in hits.EnumerateArray()) if (String(hit, "id") is { } id && ResolveContract.QidPattern().IsMatch(id)) ids.Add(id); else throw new JsonException();
-                    truncated |= search.RootElement.TryGetProperty("search-continue", out _) || hits.GetArrayLength() >= options.SearchLimit;
+                    truncated |= search.RootElement.TryGetProperty("search-continue", out _);
                 }
             }
             if (ids.Count == 0) return new([], false);
@@ -104,15 +118,84 @@ public sealed class WikidataClient(
             WikidataEntity[] related = [];
             if (relatedIds.Length > 0)
             {
-                using var context = await Request("action=wbgetentities&props=info|labels|aliases|claims&ids=" + string.Join('|', relatedIds));
-                related = Parse(context.RootElement, relatedIds);
+                using var contextDocument = await Request("action=wbgetentities&props=info|labels|aliases|claims&ids=" + string.Join('|', relatedIds));
+                related = Parse(contextDocument.RootElement, relatedIds);
+            }
+            // Constituent countries can delegate their ISO code to the sovereign state (P17).
+            // Follow one independently sourced hop; never infer a code from the request.
+            var countryNodes = related.Where(x => x.CountryCode is null && entities.Any(e => e.CountryQids.Contains(x.Qid))).ToArray();
+            var parentIds = countryNodes.SelectMany(x => x.CountryQids).Except(ids).Except(related.Select(x => x.Qid)).Distinct().Take(10).ToArray();
+            if (parentIds.Length > 0 && budget > 0)
+            {
+                using var parentsDocument = await Request("action=wbgetentities&props=info|labels|aliases|claims&ids=" + string.Join('|', parentIds));
+                var parents = Parse(parentsDocument.RootElement, parentIds);
+                related = related.Select(node => node with
+                {
+                    CountryCode = node.CountryCode ?? CountryCode(node.CountryQids.Select(id => parents.FirstOrDefault(x => x.Qid == id)?.CountryCode))
+                }).Concat(parents).ToArray();
+            }
+            foreach (var candidate in entities.Where(x => x.Coordinate is not null))
+            {
+                logger.LogDebug("Wikidata input candidate {Qid} types={Types} countryQids={Countries}",
+                    candidate.Qid, string.Join(',', candidate.Types), string.Join(',', candidate.CountryQids));
+            }
+            foreach (var country in related.Where(x => entities.Any(e => e.CountryQids.Contains(x.Qid))))
+            {
+                logger.LogDebug("Wikidata ISO source {Qid} code={CountryCode}", country.Qid, country.CountryCode);
+            }
+            // Only inspect classes of exact-name, coordinate-bearing geographic candidates.
+            // Three batched ancestry levels and forty nodes keep discovery within its budget.
+            var hierarchy = new Dictionary<string, WikidataTypeEvidence>();
+            var frontier = entities.Where(x => x.Coordinate is not null &&
+                x.Names.Any(n => CatalogCacheKey.NormalizeName(n.Value) == CatalogCacheKey.NormalizeName(name)) &&
+                GeographicMatcher.Kind(x) is null && (context is null || GeographicMatcher.WithinCandidateArea(context, x))).SelectMany(x => x.Types).Distinct().ToArray();
+            for (var depth = 0; depth < 3 && frontier.Length > 0 && budget > 0; depth++)
+            {
+                var idsToRead = frontier.Where(x => !hierarchy.ContainsKey(x) && !GeographicMatcher.IsRecognizedType(x))
+                    .Take(Math.Max(0, 40 - hierarchy.Count)).ToArray();
+                if (idsToRead.Length == 0)
+                {
+                    break;
+                }
+                foreach (var id in idsToRead)
+                {
+                    if (typeCache?.Find(id, clock.GetUtcNow()) is { } hit)
+                    {
+                        hierarchy[id] = hit;
+                    }
+                }
+                var missing = idsToRead.Where(x => !hierarchy.ContainsKey(x)).ToArray();
+                if (missing.Length > 0)
+                {
+                    using var types = await Request("action=wbgetentities&props=info|claims&ids=" + string.Join('|', missing));
+                    foreach (var node in Parse(types.RootElement, missing))
+                    {
+                        var evidence = new WikidataTypeEvidence(node.Qid, node.Revision,
+                            node.Facts.GetValueOrDefault("P279") ?? [], node.RetrievedAt);
+                        hierarchy[node.Qid] = evidence;
+                        typeCache?.Store(evidence);
+                    }
+                }
+                frontier = idsToRead.SelectMany(id => hierarchy.GetValueOrDefault(id)?.Parents ?? []).Distinct().ToArray();
             }
             var all = entities.Concat(related).ToDictionary(x => x.Qid);
+            foreach (var entity in entities.Where(x => x.Coordinate is not null))
+            {
+                logger.LogDebug("Wikidata candidate {Qid} types={Types} countryQids={Countries} typeKind={Kind}",
+                    entity.Qid, string.Join(',', entity.Types), string.Join(',', entity.CountryQids), GeographicMatcher.Kind(entity with { TypeHierarchy = hierarchy.Values.ToArray() }));
+            }
+            foreach (var contextEntity in related.Where(x => entities.Any(e => e.CountryQids.Contains(x.Qid))))
+            {
+                logger.LogDebug("Wikidata country {Qid} iso={CountryCode}", contextEntity.Qid, contextEntity.CountryCode);
+            }
+            logger.LogDebug("Wikidata lookup candidates={Count} truncated={Truncated} typeNodes={TypeNodes}", entities.Length, truncated, hierarchy.Count);
             return new(entities.Select(entity => entity with
             {
                 CountryCode = CountryCode(entity.CountryQids.Select(id => all.GetValueOrDefault(id)?.CountryCode)),
                 AdminNames = entity.AdminQids.SelectMany(id => all.GetValueOrDefault(id)?.Names.Select(x => x.Value) ?? []).Distinct().ToArray(),
-                ContextEntities = related.Where(x => entity.AdminQids.Contains(x.Qid) || entity.CountryQids.Contains(x.Qid)).ToArray()
+                TypeHierarchy = hierarchy.Values.ToArray(),
+                ContextEntities = related.Where(x => entity.AdminQids.Contains(x.Qid) || entity.CountryQids.Contains(x.Qid) ||
+                    countryNodes.Where(n => entity.CountryQids.Contains(n.Qid)).SelectMany(n => n.CountryQids).Contains(x.Qid)).ToArray()
             }).ToArray(), truncated);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { throw new WikidataUnavailableException("wikidata_timeout"); }
@@ -159,12 +242,18 @@ public sealed class WikidataClient(
                     }
             if (names.Count > 2000) throw new JsonException();
             var facts = new Dictionary<string, string[]>();
-            foreach (var key in new[] { "P31", "P17", "P131", "P18", "P373", "P856", "P297" })
+            foreach (var key in new[] { "P31", "P279", "P17", "P131", "P18", "P373", "P856", "P297" })
                 if (claims.TryGetProperty(key, out var statements))
                 {
                     var values = new List<string>();
+                    var currentOnly = key is "P17" or "P131";
+                    var preferred = currentOnly && statements.EnumerateArray().Any(x => String(x, "rank") == "preferred");
                     foreach (var statement in statements.EnumerateArray())
                     {
+                        if (currentOnly && (preferred && String(statement, "rank") != "preferred" || HasEnded(statement)))
+                        {
+                            continue;
+                        }
                         if (String(statement, "rank") == "deprecated" || !statement.TryGetProperty("mainsnak", out var snak) || String(snak, "snaktype") != "value" || !snak.TryGetProperty("datavalue", out var data)) continue;
                         var value = data.GetProperty("value");
                         var text = value.ValueKind == JsonValueKind.String ? value.GetString() : value.ValueKind == JsonValueKind.Object ? String(value, "id") : null;
@@ -198,6 +287,23 @@ public sealed class WikidataClient(
         }
         return result.ToArray();
     }
+    private bool HasEnded(JsonElement statement)
+    {
+        if (!statement.TryGetProperty("qualifiers", out var qualifiers) || !qualifiers.TryGetProperty("P582", out var ends))
+        {
+            return false;
+        }
+        foreach (var end in ends.EnumerateArray())
+        {
+            if (end.TryGetProperty("datavalue", out var data) && data.TryGetProperty("value", out var value) &&
+                String(value, "time") is { } time && DateTimeOffset.TryParse(time.TrimStart('+'), out var date) && date <= clock.GetUtcNow())
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static string? CountryCode(IEnumerable<string?> values)
     {
         var codes = values.Where(x => x is not null).Distinct().ToArray();

@@ -5,7 +5,7 @@ using SmartTrip.Api.Features.PlaceEnrichment;
 
 namespace SmartTrip.Api.Integrations.WikimediaCommons;
 
-public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> configuration, CommonsRequestGate gate, TimeProvider clock) : ICommonsClient
+public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> configuration, CommonsRequestGate gate, TimeProvider clock, ILogger<CommonsClient>? logger = null) : ICommonsClient
 {
     private const int MaxResponseBytes = 2 * 1024 * 1024;
     private readonly CommonsOptions options = configuration.Value;
@@ -156,6 +156,7 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
         var seconds = (int)Math.Clamp(Math.Ceiling(retry), 1, int.MaxValue);
         if ((int)response.StatusCode is 429 or 503)
         {
+            logger?.LogWarning("Commons upstream HTTP {Status} RetryAfterSeconds={RetryAfterSeconds}", (int)response.StatusCode, seconds);
             gate.Cooldown(seconds);
             throw new CommonsUnavailableException("commons_rate_limited", seconds);
         }
@@ -191,6 +192,7 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
             document.Dispose();
             if (code is "maxlag" or "ratelimited")
             {
+                logger?.LogWarning("Commons upstream API code={Code} RetryAfterSeconds={RetryAfterSeconds}", code, seconds);
                 gate.Cooldown(seconds);
                 throw new CommonsUnavailableException("commons_rate_limited", seconds);
             }

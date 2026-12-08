@@ -28,6 +28,7 @@ public sealed class PlaceCatalogDbContext(DbContextOptions<PlaceCatalogDbContext
             t.HasCheckConstraint("CK_Entities_Admin", "\"AdminEntityId\" IS NULL OR \"AdminEntityId\" <> \"Id\"");
         });
         entity.HasKey(x => x.Id);
+        entity.Property(x => x.TypeHierarchyJson).HasColumnType("jsonb").HasDefaultValue("[]");
         entity.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
         entity.Property(x => x.CountryCode).HasMaxLength(2);
         entity.HasOne(x => x.AdminEntity).WithMany().HasForeignKey(x => x.AdminEntityId).OnDelete(DeleteBehavior.Restrict);

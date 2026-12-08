@@ -4,6 +4,7 @@ struct ItineraryTimelineRow: View {
     let item: ItineraryItem
     let category: PlaceCategory?
     let isLast: Bool
+    var photoQuery: PlaceEnrichmentQuery? = nil
     var badges: [String] = []
     private let formatting = ItineraryViewModel()
     var body: some View {
@@ -14,6 +15,8 @@ struct ItineraryTimelineRow: View {
             }.frame(width: 14)
             Image(systemName: category?.systemImage ?? "calendar").font(.system(size: 22)).foregroundStyle(TripStyle.blue)
                 .frame(width: 42, height: 48).background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 12))
+                .commonsPhoto(photoQuery ?? item.placeCoordinate.map { PlaceEnrichmentQuery(name: item.title, kind: .place, coordinate: $0, reference: item.providerPlaceID.map { .mapKitPlace($0) } ?? item.savedPlaceID.map { .savedPlace($0) }) })
+                .clipShape(RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 6) {
                 Text(item.title).font(.headline).fixedSize(horizontal: false, vertical: true)
                 Text(category?.title ?? "Custom activity").font(.caption).foregroundStyle(TripStyle.secondary)

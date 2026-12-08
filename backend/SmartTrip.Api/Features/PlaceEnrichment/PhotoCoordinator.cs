@@ -5,54 +5,32 @@ namespace SmartTrip.Api.Features.PlaceEnrichment;
 
 public sealed class PhotoCoordinator(IServiceScopeFactory scopes, IOptions<CommonsOptions> options)
 {
-    private const int MaxFlights = 8;
-    private readonly object sync = new();
-    private readonly Dictionary<string, Task<PhotoSection?>> flights = [];
+    private readonly SharedEnrichmentWork<PhotoSection?> work = new();
 
-    public Task<PhotoSection?> GetAsync(Guid entityId, CancellationToken cancellationToken)
+    public async Task<PhotoSection?> GetAsync(Guid entityId, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var key = CatalogCacheKey.Photos(entityId);
-        Task<PhotoSection?> task;
-        lock (sync)
-        {
-            if (!flights.TryGetValue(key, out task!))
-            {
-                if (flights.Count >= MaxFlights)
-                {
-                    return Task.FromResult<PhotoSection?>(new PhotoSection("temporarilyUnavailable", null, [], false, null, null, "photos_busy", 1));
-                }
-
-                task = RunAsync(key, entityId);
-                flights.Add(key, task);
-            }
-        }
-
-        return task.WaitAsync(cancellationToken);
-    }
-
-    private async Task<PhotoSection?> RunAsync(string key, Guid entityId)
-    {
-        await Task.Yield();
         try
         {
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(options.Value.TimeoutSeconds + 3));
-            await using var scope = scopes.CreateAsyncScope();
-            try
-            {
-                return await scope.ServiceProvider.GetRequiredService<PhotoEnrichmentService>().GetAsync(entityId, deadline.Token);
-            }
-            catch (OperationCanceledException) when (deadline.IsCancellationRequested)
-            {
-                return new PhotoSection("temporarilyUnavailable", null, [], false, null, null, "photos_timeout");
-            }
+            return await work.RunAsync(CatalogCacheKey.Photos(entityId), token => RunAsync(entityId, token), cancellationToken);
         }
-        finally
+        catch (EnrichmentQueueFullException)
         {
-            lock (sync)
-            {
-                flights.Remove(key);
-            }
+            return new PhotoSection("temporarilyUnavailable", null, [], false, null, null, "photos_busy", 1);
+        }
+    }
+
+    private async Task<PhotoSection?> RunAsync(Guid entityId, CancellationToken cancellationToken)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(options.Value.TimeoutSeconds + 3));
+        await using var scope = scopes.CreateAsyncScope();
+        try
+        {
+            return await scope.ServiceProvider.GetRequiredService<PhotoEnrichmentService>().GetAsync(entityId, deadline.Token);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            return new PhotoSection("temporarilyUnavailable", null, [], false, null, null, "photos_timeout");
         }
     }
 }

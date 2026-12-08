@@ -119,13 +119,15 @@ struct TripHeroView: View {
             .foregroundStyle(.white)
 
             HStack(spacing: 6) {
-                ForEach(Array(destinationNames.prefix(3).enumerated()), id: \.offset) { destination in
+                ForEach(Array(trip.destinations.prefix(3))) { destination in
                     Image(systemName: "mappin.and.ellipse")
                         .font(.system(size: 19))
                         .foregroundStyle(.white)
                         .frame(width: 42, height: 42)
                         .background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 10))
-                        .accessibilityLabel(destination.element)
+                        .commonsPhoto(.destination(destination))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .accessibilityLabel(destination.name)
                 }
 
                 Spacer(minLength: 0)

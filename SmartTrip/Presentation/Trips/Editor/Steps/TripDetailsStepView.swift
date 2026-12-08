@@ -53,8 +53,8 @@ struct TripDetailsStepView: View {
             }
 
             HStack(alignment: .top, spacing: 16) {
-                OptionalDateField("Start date", date: $trip.startDate, latestDate: TripSchedule().limits(for: .tripStart, in: trip).latest ?? .distantFuture)
-                OptionalDateField("End date", date: $trip.endDate, earliestDate: TripSchedule().limits(for: .tripEnd, in: trip).earliest ?? .distantPast)
+                OptionalDateField("Start date", date: $trip.startDate, earliestDate: Calendar.current.startOfDay(for: Date()), latestDate: TripSchedule().limits(for: .tripStart, in: trip).latest ?? .distantFuture)
+                OptionalDateField("End date", date: $trip.endDate, earliestDate: max(Calendar.current.startOfDay(for: Date()), TripSchedule().limits(for: .tripEnd, in: trip).earliest ?? .distantPast))
             }
 
             if let conflict = TripSchedule().conflicts(in: trip).first {

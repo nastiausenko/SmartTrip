@@ -48,7 +48,7 @@ public sealed class CommonsRequestGate : IDisposable
             TokensPerPeriod = 1,
             ReplenishmentPeriod = TimeSpan.FromMinutes(1d / options.RequestsPerMinute),
             AutoReplenishment = true,
-            QueueLimit = 0
+            QueueLimit = 16, QueueProcessingOrder = QueueProcessingOrder.OldestFirst
         });
     }
 
@@ -62,19 +62,27 @@ public sealed class CommonsRequestGate : IDisposable
             }
         }
 
-        if (!await concurrency.WaitAsync(0, cancellationToken))
+        await concurrency.WaitAsync(cancellationToken);
+        try
         {
-            throw new CommonsUnavailableException("commons_busy", 1);
+            using var lease = await rate.AcquireAsync(1, cancellationToken);
+            if (!lease.IsAcquired)
+            {
+                throw new CommonsUnavailableException("commons_rate_limited", 2);
+            }
+            lock (sync)
+            {
+                if (blockedUntil > clock.GetUtcNow())
+                {
+                    throw new CommonsUnavailableException("commons_rate_limited", (int)Math.Ceiling((blockedUntil - clock.GetUtcNow()).TotalSeconds));
+                }
+            }
         }
-
-        using var lease = rate.AttemptAcquire();
-        if (!lease.IsAcquired)
+        catch
         {
             concurrency.Release();
-            var retry = lease.TryGetMetadata(MetadataName.RetryAfter, out var delay) ? (int)Math.Ceiling(delay.TotalSeconds) : 2;
-            throw new CommonsUnavailableException("commons_rate_limited", Math.Max(1, retry));
+            throw;
         }
-
         return new Permit(concurrency);
     }
 

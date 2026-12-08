@@ -222,12 +222,12 @@ struct AddDestinationView: View {
             }
 
             HStack(alignment: .top, spacing: 16) {
-                OptionalDateField("Arrival date", date: $editor.draft.arrivalDate, earliestDate: editor.arrivalLimits.earliest ?? .distantPast, latestDate: editor.arrivalLimits.latest ?? .distantFuture)
+                OptionalDateField("Arrival date", date: $editor.draft.arrivalDate, earliestDate: max(Calendar.current.startOfDay(for: Date()), editor.arrivalLimits.earliest ?? .distantPast), latestDate: editor.arrivalLimits.latest ?? .distantFuture)
 
                 OptionalDateField(
                     "Departure date",
                     date: $editor.draft.departureDate,
-                    earliestDate: editor.departureLimits.earliest ?? .distantPast,
+                    earliestDate: max(Calendar.current.startOfDay(for: Date()), editor.departureLimits.earliest ?? .distantPast),
                     latestDate: editor.departureLimits.latest ?? .distantFuture
                 )
             }

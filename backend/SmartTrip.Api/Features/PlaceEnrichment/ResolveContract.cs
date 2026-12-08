@@ -44,11 +44,13 @@ public sealed record WikidataSitelink(string Wiki, string Title, string Url);
 public sealed record WikidataEntity(string Qid, string Revision, WikidataName[] Names, string[] Types,
     string[] CountryQids, string? CountryCode, string[] AdminQids, string[] AdminNames,
     ResolveCoordinate? Coordinate, Dictionary<string, string[]> Facts, WikidataSitelink[] Sitelinks,
-    Guid? CatalogId = null, GeoEntityKind? CatalogKind = null, WikidataEntity[]? ContextEntities = null, DateTimeOffset RetrievedAt = default, DateTimeOffset ExpiresAt = default);
+    Guid? CatalogId = null, GeoEntityKind? CatalogKind = null, WikidataEntity[]? ContextEntities = null, DateTimeOffset RetrievedAt = default, DateTimeOffset ExpiresAt = default, WikidataTypeEvidence[]? TypeHierarchy = null);
 public sealed record WikidataLookup(WikidataEntity[] Entities, bool Truncated);
 public interface IWikidataClient
 {
     Task<WikidataLookup> FindAsync(string name, string language, string? qid, CancellationToken cancellationToken);
+    Task<WikidataLookup> FindAsync(ResolveRequest request, string? qid, CancellationToken cancellationToken) =>
+        FindAsync(request.Name, request.Language, qid, cancellationToken);
 }
 public interface IGeographicCatalog
 {
@@ -62,3 +64,5 @@ public sealed class WikidataUnavailableException(string code, int? retryAfter = 
     public string Code { get; } = code;
     public int? RetryAfter { get; } = retryAfter;
 }
+
+public sealed record WikidataTypeEvidence(string Qid, string Revision, string[] Parents, DateTimeOffset RetrievedAt);

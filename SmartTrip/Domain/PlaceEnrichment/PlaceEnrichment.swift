@@ -11,9 +11,9 @@ enum PlaceEnrichmentReference: Hashable {
     case mapKitPlace(String)
 }
 
-struct PlaceEnrichmentQuery {
-    enum Kind: String, Encodable { case city, place }
-    enum TypeHint: String, Encodable { case museum, landmark, nature, food, cafe, university }
+struct PlaceEnrichmentQuery: Hashable {
+    enum Kind: String, Encodable, Hashable { case city, place }
+    enum TypeHint: String, Encodable, Hashable { case museum, landmark, nature, food, cafe, university }
 
     var name: String
     var kind: Kind
@@ -84,6 +84,7 @@ struct PlacePhotoEnrichment {
 
 @MainActor
 protocol PlaceEnrichmentRepository {
+    func cachedPhotos(for query: PlaceEnrichmentQuery) -> PlacePhotoEnrichment?
     func resolve(_ query: PlaceEnrichmentQuery) async throws -> PlaceResolution
     func photos(for identity: PlaceEntityIdentity, language: String) async throws -> PlacePhotoEnrichment
     func invalidate()
@@ -93,4 +94,9 @@ enum PlaceEnrichmentError: Error {
     case invalidQuery
     case invalidResponse
     case busy
+}
+
+
+extension PlaceEnrichmentRepository {
+    func cachedPhotos(for query: PlaceEnrichmentQuery) -> PlacePhotoEnrichment? { nil }
 }

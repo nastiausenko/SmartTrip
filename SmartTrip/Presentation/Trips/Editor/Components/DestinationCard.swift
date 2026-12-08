@@ -64,8 +64,9 @@ struct DestinationCard: View {
 
             coverPhoto
                 .frame(width: 68, height: 68)
+                .commonsPhoto(.destination(destination))
                 .clipShape(RoundedRectangle(cornerRadius: 13))
-                .accessibilityHidden(true)
+
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(destination.name)

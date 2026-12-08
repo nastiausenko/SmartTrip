@@ -13,6 +13,7 @@ final class DestinationEditorViewModel {
     private(set) var searchErrorMessage: String?
     var resolutionErrorMessage: String?
     var saveErrorMessage: String?
+    private let original: DestinationPlan?
     private let tripContext: TripPlan?
     private let searchService: any LocationSearchService
     private var confirmedName: String?
@@ -21,6 +22,7 @@ final class DestinationEditorViewModel {
     private var resolutionTask: Task<LocationCandidate, Error>?
 
     init(destination: DestinationPlan?, searchService: any LocationSearchService, trip: TripPlan? = nil) {
+        self.original = destination
         self.tripContext = trip
         let draft = destination ?? DestinationPlan(name: "")
         self.draft = draft
@@ -153,6 +155,8 @@ final class DestinationEditorViewModel {
         do {
             try draft.validate()
             if let conflict = scheduleConflict { throw conflict }
+            try TripSchedule().validateEditedDate(draft.arrivalDate, original: original?.arrivalDate)
+            try TripSchedule().validateEditedDate(draft.departureDate, original: original?.departureDate)
             saveErrorMessage = nil
             return draft
         } catch {

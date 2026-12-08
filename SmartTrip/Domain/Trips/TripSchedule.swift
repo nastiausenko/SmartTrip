@@ -22,6 +22,13 @@ struct TripSchedule {
         let latest: Date?
     }
 
+    func validateEditedDate(_ date: Date?, original: Date?, now: Date = Date()) throws {
+        guard let date, original.map({ calendar.isDate($0, inSameDayAs: date) }) != true else { return }
+        guard calendar.startOfDay(for: date) >= calendar.startOfDay(for: now) else {
+            throw Conflict(destinationIDs: [], message: "Dates cannot be before today.")
+        }
+    }
+
     func isValid(startDate: Date?, endDate: Date?) -> Bool {
         guard let startDate, let endDate else { return true }
         return calendar.startOfDay(for: startDate) <= calendar.startOfDay(for: endDate)

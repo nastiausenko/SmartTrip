@@ -34,7 +34,7 @@ import SwiftData
         try repository.saveItineraryNotes("Bring water", day: second, tripID: trip.id)
         try repository.deleteItineraryItem(id: a.id, day: second, tripID: trip.id)
         XCTAssertEqual(try repository.itineraryDays(tripID: trip.id, destinationID: destination.id).last?.notes, "Bring water")
-        XCTAssertThrowsError(try repository.deleteTrip(id: trip.id))
+        try repository.deleteTrip(id: trip.id)
         repository.invalidate()
         XCTAssertThrowsError(try repository.saveItineraryDay(first, tripID: trip.id))
     }

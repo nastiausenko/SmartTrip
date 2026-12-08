@@ -42,6 +42,10 @@ public static class EnrichmentEndpoint
                 response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
 
+            if (request.HttpContext.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment())
+            {
+                request.HttpContext.RequestServices.GetRequiredService<ILogger<PhotoCoordinator>>().LogInformation("Photos entity {EntityId} status {PhotoStatus} complete {Complete} count {Count} code={Code} RetryAfterSeconds={RetryAfterSeconds}", id, section.Status, section.IsComplete, section.Additional.Length + (section.Primary is null ? 0 : 1), section.ErrorCode, section.RetryAfterSeconds);
+            }
             return Results.Ok(new EnrichmentResponse(1, id, language, section));
         }
         catch (CommonsUnavailableException error)

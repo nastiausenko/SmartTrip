@@ -30,7 +30,13 @@ internal static class WikidataResolverChecks
         Require(GeographicMatcher.Match(Paris with { Name = "City of Paris" }, [city]).Status == "resolved", "Aliases participate in matching");
         Require(GeographicMatcher.Match(Paris, [city, City("Q91", latitude: 33, country: "US")]).Candidates.Single().Qid == "Q90", "Homonymous cities checked by country and coordinates");
         Require(GeographicMatcher.Match(Paris, [city, City("Q91", latitude: 48.857)]).Status == "ambiguous", "Nearby homonyms never guessed");
-        Require(GeographicMatcher.Match(Paris, [city], true).Status == "ambiguous", "Truncated search cannot confirm uniqueness");
+        Require(GeographicMatcher.Match(Paris, [city], true).Status == "resolved", "Truncated exact label with close coordinates, country and type is sufficient");
+        Require(GeographicMatcher.Match(Paris with { Coordinate = new(48.88, 2.3522) }, [city], true).Status == "ambiguous", "Truncated distant search remains ambiguous");
+        Require(GeographicMatcher.Match(Paris, [city, city with { Qid = "Q999", Coordinate = null, Types = ["Q11424"] }], true).Status == "resolved", "Non-geographic namesakes cannot block geographic evidence");
+        Require(GeographicMatcher.Match(Paris, [city, city with { Qid = "Q998", Types = ["Q999"], CatalogKind = GeoEntityKind.Region }]).Status == "resolved", "Persisted administrative context does not compete as a city");
+        var subclass = city with { Types = ["Q999"], TypeHierarchy = [new("Q999", "12", ["Q515"], Now)] };
+        Require(GeographicMatcher.Match(Paris, [subclass]).Status == "resolved", "P279 ancestry classifies a city without object-specific QID rules");
+        Require(GeographicMatcher.Match(Paris, [subclass with { TypeHierarchy = [new("Q998", "12", ["Q515"], Now)] }]).Status == "ambiguous", "Unrelated type evidence cannot classify a candidate");
         Require(GeographicMatcher.Match(Paris with { Coordinate = null, CountryCode = null }, [city]).Status == "ambiguous", "Name alone insufficient");
         Require(GeographicMatcher.Match(Paris with { AdminQid = "Q1" }, [city]).Status == "notFound", "Administrative mismatch rejected");
         Require(GeographicMatcher.Match(Paris with { AdminName = "Île-de-France" }, [city]).Status == "resolved", "Administrative label verified");
@@ -51,10 +57,61 @@ internal static class WikidataResolverChecks
         store.Entries = store.Entries.Select(x => x with { ExpiresAt = Now }).ToArray();
         await resolver.ResolveAsync(Paris, default);
         Require(provider.Calls == 2, "Expired cache refreshed");
+        await SharedWorkChecks();
         await ClientChecks();
         await EndpointChecks();
         await UnconfiguredChecks();
         Console.WriteLine("Wikidata resolver checks passed: multilingual aliases, geography/type/admin ambiguity, cache TTL, single-flight, cancellation, budgets, bounded concurrency, errors and protected endpoint. Stub HTTP only.");
+    }
+
+    private static async Task SharedWorkChecks()
+    {
+        var work = new SharedEnrichmentWork<int>();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        async Task<int> Operation(CancellationToken token)
+        {
+            Interlocked.Increment(ref calls);
+            started.TrySetResult();
+            try
+            {
+                await release.Task.WaitAsync(token);
+                return 7;
+            }
+            finally
+            {
+                stopped.TrySetResult();
+            }
+        }
+        using var firstCancellation = new CancellationTokenSource();
+        using var secondCancellation = new CancellationTokenSource();
+        var first = work.RunAsync("same", Operation, firstCancellation.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        var second = work.RunAsync("same", Operation, secondCancellation.Token);
+        firstCancellation.Cancel();
+        try { await first; } catch (OperationCanceledException) { }
+        Require(!stopped.Task.IsCompleted && calls == 1, "One departing waiter cannot cancel shared work");
+        secondCancellation.Cancel();
+        try { await second; } catch (OperationCanceledException) { }
+        await stopped.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        release.SetResult();
+        Require(await work.RunAsync("same", Operation, default) == 7, "Last waiter cancels provider work and a later caller can retry");
+
+        var blockers = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var active = 0;
+        async Task<int> Held(CancellationToken token)
+        {
+            Interlocked.Increment(ref active);
+            await blockers.Task.WaitAsync(token);
+            return 1;
+        }
+        var parallel = Enumerable.Range(0, 6).Select(i => work.RunAsync("queued-" + i, Held, default)).ToArray();
+        await Task.Delay(30);
+        Require(active == 2 && parallel.All(x => !x.IsCompleted), "Ordinary parallel requests use two workers and a bounded waiting queue");
+        blockers.SetResult();
+        await Task.WhenAll(parallel).WaitAsync(TimeSpan.FromSeconds(2));
     }
 
     private static async Task ClientChecks()
@@ -75,6 +132,30 @@ internal static class WikidataResolverChecks
         var lookup = await client.FindAsync("Paris", "en", null, default);
         Require(handler.Calls == 3 && lookup.Entities.Single().CountryCode == "FR", "Bounded search, details and country metadata");
         Require(lookup.Entities[0].Facts["P18"].Single() == "Paris.jpg" && lookup.Entities[0].Sitelinks.Single().Wiki == "enwiki", "P18 and Wikipedia sitelinks parsed");
+        using var taxonomyGate = new WikidataRequestGate(options, Clock);
+        using var taxonomyHttp = new HttpClient(new JsonHandler(request =>
+        {
+            var query = Uri.UnescapeDataString(request.RequestUri!.Query);
+            return query.Contains("ids=Q900") ? EntityJson("Q900", "Tower", new() { ["P31"] = ["Q999"], ["P17"] = ["Q142"] }, true) :
+                query.Contains("ids=Q142") ? EntityJson("Q142", "France", new() { ["P297"] = ["FR"] }) :
+                EntityJson("Q999", "Observation tower", new() { ["P279"] = ["Q41176"] });
+        }));
+        var taxonomy = await new WikidataClient(taxonomyHttp, options, taxonomyGate, Clock, NullLogger<WikidataClient>.Instance)
+            .FindAsync("Tower", "en", "Q900", default);
+        Require(GeographicMatcher.Kind(taxonomy.Entities.Single()) == GeoEntityKind.Place &&
+            taxonomy.Entities[0].TypeHierarchy?.Single().Parents.Single() == "Q41176", "HTTP P279 ancestry includes independently sourced revision evidence");
+        using var countryGate = new WikidataRequestGate(options, Clock);
+        using var countryHttp = new HttpClient(new JsonHandler(request =>
+        {
+            var query = Uri.UnescapeDataString(request.RequestUri!.Query);
+            return query.Contains("ids=Q901") ? EntityJson("Q901", "Museum", new() { ["P31"] = ["Q33506"], ["P17"] = ["Q55"] }, true) :
+                query.Contains("ids=Q55") ? EntityJson("Q55", "Constituent country", new() { ["P17"] = ["Q29999"] }) :
+                EntityJson("Q29999", "Sovereign state", new() { ["P297"] = ["NL"] });
+        }));
+        var countryLookup = await new WikidataClient(countryHttp, options, countryGate, Clock, NullLogger<WikidataClient>.Instance)
+            .FindAsync("Museum", "en", "Q901", default);
+        Require(countryLookup.Entities.Single().CountryCode == "NL" && countryLookup.Entities[0].ContextEntities!.Any(x => x.Qid == "Q29999"),
+            "ISO code can follow one independently sourced sovereign-state hop, preserving its provenance");
         using var limitedGate = new WikidataRequestGate(options, Clock);
         using var rateHttp = new HttpClient(new JsonHandler(_ => { var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests); response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(40)); return response; }));
         var rateClient = new WikidataClient(rateHttp, options, limitedGate, Clock, NullLogger<WikidataClient>.Instance);
@@ -97,8 +178,12 @@ internal static class WikidataResolverChecks
         using var timeoutHttp = new HttpClient(new SlowHandler());
         await Unavailable(() => new WikidataClient(timeoutHttp, timeoutOptions, timeoutGate, Clock, NullLogger<WikidataClient>.Instance).FindAsync("Paris", "en", null, default), "wikidata_timeout");
         using var concurrencyGate = new WikidataRequestGate(Options.Create(new WikidataOptions { MaxConcurrentRequests = 1 }), Clock);
-        using var permit = await concurrencyGate.EnterAsync(default);
-        await Unavailable(async () => { using var rejected = await concurrencyGate.EnterAsync(default); }, "wikidata_busy");
+        var permit = await concurrencyGate.EnterAsync(default);
+        var queued = concurrencyGate.EnterAsync(default);
+        await Task.Delay(20);
+        Require(!queued.IsCompleted, "Ordinary parallel requests wait rather than fail busy");
+        permit.Dispose();
+        using var nextPermit = await queued.WaitAsync(TimeSpan.FromSeconds(2));
     }
 
     private static async Task EndpointChecks()
@@ -186,12 +271,13 @@ internal static class WikidataResolverChecks
         var options = Options.Create(new CatalogCacheOptions());
         var fetch = new CatalogFetchRepository(db, options, Clock);
         var repository = new GeographicCatalogRepository(db, fetch, options, Clock);
-        var city = City() with { ContextEntities = [City("Q13917", "Île-de-France") with
+        var city = City() with { TypeHierarchy = [new("Q999", "123", ["Q515"], Now)], ContextEntities = [City("Q13917", "Île-de-France") with
             { Names = [new("en", "Île-de-France", true), new("uk", "Іль-де-Франс", true)], Types = ["Q82794"], CountryQids = [], AdminQids = [], AdminNames = [], Facts = new() { ["P31"] = ["Q82794"] }, Sitelinks = [] }] };
         var id = await repository.SaveConfirmedAsync(city, GeoEntityKind.City, default);
         Require(id == await repository.SaveConfirmedAsync(city, GeoEntityKind.City, default), "Repeated QID writes reuse entity");
         var loaded = await repository.FindAsync(Paris with { Name = "Париж", Language = "uk" }, default);
         Require(loaded.Single().CatalogId == id && loaded[0].Facts["P18"].Single() == "Paris.jpg" && loaded[0].Sitelinks.Length == 1, "Localized names, aliases, claims and sitelinks round-trip");
+        Require(loaded[0].TypeHierarchy?.Single().Revision == "123", "Class evidence and provenance round-trip independently of actual P31 claims");
         Require((await db.Entities.AsNoTracking().SingleAsync(x => x.Id == id)).Latitude == city.Coordinate!.Latitude, "Only Wikidata coordinate persisted");
         await Task.WhenAll(Enumerable.Range(0, 3).Select(async _ =>
         {

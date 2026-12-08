@@ -133,14 +133,14 @@ struct ItineraryOptimizationSheet: View {
                     Text(WeatherDisplay.date(day.date, weekday: true) + ", " + WeatherDisplay.date(day.date, weekday: false)).font(.headline)
                     if day.items.isEmpty { Text("No activities").font(.caption).foregroundStyle(TripStyle.secondary) }
                     ForEach(Array(day.items.enumerated()), id: \.element.id) { index, item in
-                        ItineraryTimelineRow(item: item, category: category(item, proposal: proposal), isLast: index == day.items.count - 1, badges: model.badges(for: item.id))
+                        ItineraryTimelineRow(item: item, category: category(item, proposal: proposal), isLast: index == day.items.count - 1, photoQuery: proposal.input.places.first { $0.id == item.savedPlaceID }.map { .savedPlace($0) }, badges: model.badges(for: item.id))
                         if proposal.changes.contains(where: { $0.activityID == item.id && $0.kind == .timeChanged }), let old = proposal.input.days.flatMap(\.items).first(where: { $0.id == item.id }) {
                             Text("Previously: \(old.startMinute.map { formatting.startTime($0) } ?? "No start time") · \(old.durationMinutes.map { formatting.duration($0) } ?? "No duration")").font(.caption).foregroundStyle(TripStyle.secondary)
                         }
                     }
                     let removedIDs = Set(proposal.changes.filter { $0.kind == .removed && $0.fromDate == day.date }.map(\.activityID))
                     ForEach(proposal.input.days.flatMap(\.items).filter { removedIDs.contains($0.id) }) { item in
-                        ItineraryTimelineRow(item: item, category: category(item, proposal: proposal), isLast: true, badges: ["Removed"]).opacity(0.6)
+                        ItineraryTimelineRow(item: item, category: category(item, proposal: proposal), isLast: true, photoQuery: proposal.input.places.first { $0.id == item.savedPlaceID }.map { .savedPlace($0) }, badges: ["Removed"]).opacity(0.6)
                     }
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(.white, in: RoundedRectangle(cornerRadius: 20))
             }

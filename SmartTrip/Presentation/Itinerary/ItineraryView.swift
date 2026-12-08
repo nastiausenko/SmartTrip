@@ -193,7 +193,7 @@ struct ItineraryView: View {
             }
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 HStack(alignment: .top, spacing: 14) {
-                    ItineraryTimelineRow(item: item, category: planning.places.first { $0.id == item.savedPlaceID }?.category ?? item.placeCategory, isLast: index == items.count - 1)
+                    ItineraryTimelineRow(item: item, category: planning.places.first { $0.id == item.savedPlaceID }?.category ?? item.placeCategory, isLast: index == items.count - 1, photoQuery: planning.places.first { $0.id == item.savedPlaceID }.map { .savedPlace($0) })
                     Menu {
                         Button("Edit", systemImage: "pencil") { activityDraft = ItineraryActivityDraft(item: item) }
                         if let repository, let day = currentDay {

@@ -38,7 +38,7 @@ struct ItineraryActivitiesPicker: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                LazyVStack(alignment: .leading, spacing: 16) {
                     Text("Add activities").font(.title2.bold())
                     Text(WeatherDisplay.date(day.date, weekday: true) + ", " + WeatherDisplay.date(day.date, weekday: false)).foregroundStyle(TripStyle.secondary)
                     TripSegmentedControl(options: ActivitiesTab.allCases, selection: $tab) { $0.rawValue }
@@ -57,7 +57,7 @@ struct ItineraryActivitiesPicker: View {
                         ForEach(places.filteredSavedPlaces) { place in
                             let item = selection.item(for: place)
                             Button { selection.toggle(item) } label: {
-                                PlaceCard(name: place.name, address: place.address, category: place.category, priority: place.priority, isSelected: selection.isSelected(item))
+                                PlaceCard(name: place.name, address: place.address, category: place.category, photoQuery: .savedPlace(place), priority: place.priority, isSelected: selection.isSelected(item))
                             }.buttonStyle(.plain).accessibilityAddTraits(selection.isSelected(item) ? .isSelected : [])
                         }
                         if places.filteredSavedPlaces.isEmpty { Text("No matching saved places").foregroundStyle(TripStyle.secondary) }
@@ -69,7 +69,7 @@ struct ItineraryActivitiesPicker: View {
                             let saved = places.savedPlace(matching: candidate)
                             let item = selection.item(for: candidate, saved: saved)
                             Button { selection.toggle(item) } label: {
-                                PlaceCard(name: candidate.name, address: candidate.address, category: candidate.category, priority: saved?.priority, isSelected: selection.isSelected(item))
+                                PlaceCard(name: candidate.name, address: candidate.address, category: candidate.category, photoQuery: PlaceEnrichmentQuery(name: candidate.name, kind: .place, coordinate: candidate.coordinate, reference: candidate.providerPlaceID.map { .mapKitPlace($0) }), priority: saved?.priority, isSelected: selection.isSelected(item))
                             }.buttonStyle(.plain).accessibilityAddTraits(selection.isSelected(item) ? .isSelected : [])
                         }
                         if places.hasSearched && places.results.isEmpty { Text("No places found").foregroundStyle(TripStyle.secondary) }

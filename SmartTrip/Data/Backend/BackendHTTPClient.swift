@@ -125,6 +125,9 @@ final class BackendHTTPClient {
         guard isActive else { throw CancellationError() }
         try Task.checkCancellation()
         guard let response = result.1 as? HTTPURLResponse else { throw BackendHTTPError.invalidResponse }
+        if path.hasPrefix("/api/v1/place-enrichment/") || path.hasPrefix("/api/v1/geo-entities/") {
+            EnrichmentDiagnostics.event("http", "response", detail: "method=\(method.rawValue) route=place_enrichment status=\(response.statusCode)")
+        }
         guard (200..<300).contains(response.statusCode) else {
             let isProblem = response.mimeType?.lowercased() == "application/problem+json"
             let problem = isProblem ? try? JSONDecoder().decode(BackendProblemDetails.self, from: result.0) : nil

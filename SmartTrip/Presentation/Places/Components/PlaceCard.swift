@@ -5,6 +5,8 @@ struct PlaceCard: View {
     let address: String?
     let category: PlaceCategory
 
+    var photoQuery: PlaceEnrichmentQuery? = nil
+
     var distance: Double? = nil
     var distanceReference: String = "city center"
     var priority: PlacePriority? = nil
@@ -73,7 +75,8 @@ struct PlaceCard: View {
                     .font(.system(size: 29, weight: .light))
                     .foregroundStyle(TripStyle.blue)
             }
-            .accessibilityHidden(true)
+            .commonsPhoto(photoQuery)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 
     @ViewBuilder

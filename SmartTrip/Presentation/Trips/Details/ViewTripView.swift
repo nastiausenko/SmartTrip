@@ -252,7 +252,8 @@ struct ViewTripView: View {
             }
             .frame(width: 104, height: 84)
             .clipShape(RoundedRectangle(cornerRadius: 15))
-            .accessibilityHidden(true)
+            .commonsPhoto(trip.destinations.first { $0.id == destination.id }.flatMap { .destination($0) })
+            .clipShape(RoundedRectangle(cornerRadius: 15))
 
             HStack(spacing: 4) {
                 Text(destination.name)

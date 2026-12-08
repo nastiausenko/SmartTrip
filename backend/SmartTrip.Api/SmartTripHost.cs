@@ -136,6 +136,11 @@ public static class SmartTripHost
             try { await next(context); }
             finally
             {
+                if (app.Environment.IsDevelopment())
+                {
+                    var route = (context.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint)?.RoutePattern.RawText ?? "unmatched";
+                    app.Logger.LogInformation("HTTP method {Method} path {Path} status {StatusCode} trace {TraceId}", context.Request.Method, route, context.Response.StatusCode, context.TraceIdentifier);
+                }
                 app.Logger.LogInformation("HTTP {StatusCode} completed in {ElapsedMs:F1} ms",
                     context.Response.StatusCode, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             }

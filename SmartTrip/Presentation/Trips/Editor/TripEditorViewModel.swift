@@ -6,9 +6,11 @@ import Observation
 final class TripEditorViewModel {
     var draft: TripPlan
     var errorMessage: String?
+    private let original: TripPlan
     private let onSave: (TripPlan) throws -> Void
 
     init(trip: TripPlan, onSave: @escaping (TripPlan) throws -> Void) {
+        original = trip
         draft = trip
         self.onSave = onSave
     }
@@ -50,6 +52,14 @@ final class TripEditorViewModel {
             trip.destinations[index].name = trip.destinations[index].name.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         do {
+            let schedule = TripSchedule()
+            try schedule.validateEditedDate(trip.startDate, original: original.startDate)
+            try schedule.validateEditedDate(trip.endDate, original: original.endDate)
+            for destination in trip.destinations {
+                let previous = original.destinations.first { $0.id == destination.id }
+                try schedule.validateEditedDate(destination.arrivalDate, original: previous?.arrivalDate)
+                try schedule.validateEditedDate(destination.departureDate, original: previous?.departureDate)
+            }
             try trip.validate()
             try onSave(trip)
             draft = trip

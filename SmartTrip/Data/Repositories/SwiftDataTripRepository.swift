@@ -131,8 +131,10 @@ final class SwiftDataTripRepository: TripRepository {
     func deleteTrip(id: UUID) throws {
         let context = try makeContext()
         guard let trip = try record(id: id, in: context) else { throw TripRepositoryError.tripNotFound }
-        try validateItineraryDeletion(tripID: id, context: context)
         do {
+            for day in try context.fetch(FetchDescriptor<ItineraryDayRecord>(predicate: #Predicate { $0.tripID == id })) {
+                context.delete(day)
+            }
             for checklist in try checklistRecords(tripID: id, in: context) { context.delete(checklist) }
             for budget in try context.fetch(FetchDescriptor<BudgetRecord>(predicate: #Predicate { $0.tripID == id })) { context.delete(budget) }
             context.delete(trip)
