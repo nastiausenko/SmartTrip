@@ -64,6 +64,19 @@ final class SwiftDataTripRepository: TripRepository {
                 destinations.append(storedDestination)
             }
 
+            if storedTrip != nil, record.budgetAmount != trip.budgetAmount || record.budgetCurrencyCode != trip.budgetCurrencyCode {
+                let budgetTripID = trip.id
+                let budgetRecords = try context.fetch(FetchDescriptor<BudgetRecord>(predicate: #Predicate { $0.tripID == budgetTripID }))
+                for budgetRecord in budgetRecords {
+                    var state = try JSONDecoder().decode(BudgetState.self, from: budgetRecord.payload)
+                    let currency = trip.budgetCurrencyCode ?? state.currency
+                    if state.currency != currency && (!state.expenses.isEmpty || !state.destinationLimits.isEmpty) { throw BudgetError.currencyLocked }
+                    state.currency = currency
+                    state.limit = trip.budgetAmount.flatMap { Decimal(string: String($0)) }
+                    try state.validate()
+                    budgetRecord.payload = try JSONEncoder().encode(state)
+                }
+            }
             record.name = trip.name.trimmingCharacters(in: .whitespacesAndNewlines)
             record.tripDescription = trip.tripDescription
             record.startDate = trip.startDate
@@ -98,6 +111,7 @@ final class SwiftDataTripRepository: TripRepository {
                     item.destinationIDs.removeAll { !retainedIDs.contains($0) }
                 }
             }
+            try reconcileBudget(tripID: trip.id, destinationIDs: Set(trip.destinations.map(\.id)), context: context)
             try context.save()
         } catch {
             context.rollback()
@@ -110,6 +124,7 @@ final class SwiftDataTripRepository: TripRepository {
         guard let trip = try record(id: id, in: context) else { throw TripRepositoryError.tripNotFound }
         do {
             for checklist in try checklistRecords(tripID: id, in: context) { context.delete(checklist) }
+            for budget in try context.fetch(FetchDescriptor<BudgetRecord>(predicate: #Predicate { $0.tripID == id })) { context.delete(budget) }
             context.delete(trip)
             try context.save()
         } catch {

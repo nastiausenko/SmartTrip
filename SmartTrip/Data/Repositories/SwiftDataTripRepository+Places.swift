@@ -77,6 +77,9 @@ extension SwiftDataTripRepository: PlacesRepository {
             }
             
             context.delete(record)
+            if let trip = try fetchTrip(id: tripID) {
+                try reconcileBudget(tripID: tripID, destinationIDs: Set(trip.destinations.map(\.id)), context: context, removedPlaceID: id)
+            }
             try context.save()
         } catch {
             context.rollback()

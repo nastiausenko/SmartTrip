@@ -21,6 +21,11 @@ struct PlacesView: View {
     @State private var selectedTab: PlacesTab = .explore
     @State private var searchRetry = 0
 
+    let tripID: UUID
+    @Environment(\.budgetRepository) private var budgetRepository
+    @Environment(\.exchangeRateService) private var exchangeRateService
+    @State private var estimatePlace: SavedPlace?
+
     let destination: DestinationPlan
     let accommodation: Accommodation?
     let repository: any PlacesRepository
@@ -47,6 +52,7 @@ struct PlacesView: View {
         searchService: any PlaceSearchService,
         onChange: @escaping () -> Void
     ) {
+        self.tripID = tripID
         self.destination = destination
         self.accommodation = accommodation
         self.repository = repository
@@ -114,6 +120,22 @@ struct PlacesView: View {
         .onAppear {
             model.load(using: repository)
         }
+        .sheet(item: $estimatePlace) { place in
+            if let budgetRepository, let state = try? budgetRepository.fetchBudget(tripID: tripID) {
+                ExpenseForm(expense: state.expenses.first { $0.placeID == place.id }, base: state.currency,
+                            destinationID: destination.id, destinations: [destination], places: model.savedPlaces,
+                            exchange: exchangeRateService, initialPlace: place) { expense in
+                    do {
+                        var current = try budgetRepository.fetchBudget(tripID: tripID)
+                        current.expenses.removeAll { $0.id == expense.id }
+                        current.expenses.append(expense)
+                        try budgetRepository.saveBudget(current, tripID: tripID)
+                        onChange()
+                        return true
+                    } catch { model.errorMessage = error.localizedDescription; return false }
+                }
+            }
+        }
         .alert(
             "Couldn't update places",
             isPresented: Binding(
@@ -165,28 +187,11 @@ struct PlacesView: View {
     }
     
     private var tabSelector: some View {
-        HStack(spacing: 4) {
-            ForEach(PlacesTab.allCases, id: \.self) { tab in
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        selectedTab = tab
-                    }
-                } label: {
-                    Text(tab == .saved ? "Saved (\(model.savedPlaces.count))" : tab.rawValue)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(selectedTab == tab ? .white : TripStyle.secondary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 42)
-                    .background(selectedTab == tab ? TripStyle.blue : Color.clear, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
-            }
+        TripSegmentedControl(options: PlacesTab.allCases, selection: $selectedTab) { tab in
+            tab == .saved ? "Saved (\(model.savedPlaces.count))" : tab.rawValue
         }
-        .padding(4)
-        .background(TripStyle.panel, in: Capsule())
     }
-    
+
     private var exploreContent: some View {
         VStack(alignment: .leading, spacing: 18) {
             SearchBar(placeholder: "Search places", text: $model.searchText)
@@ -485,6 +490,7 @@ struct PlacesView: View {
                         }
                     )
                     .contextMenu {
+                        if budgetRepository != nil { Button("Estimate visit cost", systemImage: "wallet.bifold") { estimatePlace = place } }
                         Button("Delete place", systemImage: "trash", role: .destructive) {
                             if model.delete(place, using: repository) { onChange() }
                         }

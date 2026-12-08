@@ -256,7 +256,7 @@ struct DestinationDetailsView: View {
                 .buttonStyle(.plain)
                 .padding(.vertical, 16)
             Divider().overlay(TripStyle.panel)
-            placeholderRow("Budget", subtitle: "Not set", icon: "wallet.bifold")
+            BudgetNavigationCard(trip: model.trip, destinationID: destinationID)
                 .padding(.vertical, 16)
             Divider().overlay(TripStyle.panel)
             placeholderRow("Notes", subtitle: "No notes yet", icon: "note.text")

@@ -8,7 +8,7 @@ enum TripMigrationPlan: SchemaMigrationPlan {
             TripSchemaV2.self,
             TripSchemaV3.self,
             TripSchemaV4.self,
-            TripSchemaV5.self
+            TripSchemaV5.self, TripSchemaV6.self
         ]
     }
     
@@ -102,7 +102,8 @@ enum TripMigrationPlan: SchemaMigrationPlan {
                         
                         try context.save()
                     }
-                )
+                ),
+            .lightweight(fromVersion: TripSchemaV5.self, toVersion: TripSchemaV6.self)
         ]
     }
 }

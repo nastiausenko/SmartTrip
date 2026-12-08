@@ -281,7 +281,7 @@ struct ViewTripView: View {
             }.buttonStyle(.plain)
 
             VStack(spacing: 8) {
-                detailRow("Budget", subtitle: budgetText.map { "0 of \($0)" } ?? "Budget not set", icon: "wallet.bifold")
+                BudgetNavigationCard(trip: trip)
 
                 HStack(spacing: 12) {
                     ProgressView(value: 0)

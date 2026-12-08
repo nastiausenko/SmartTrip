@@ -27,6 +27,8 @@ struct SmartTripApp: App {
                     .id(session.identity)
                     .environment(\.accommodationRepository, dependencies.accommodationRepository)
                     .environment(\.accommodationSearchService, dependencies.accommodationSearchService)
+                    .environment(\.budgetRepository, dependencies.budgetRepository)
+                    .environment(\.exchangeRateService, dependencies.exchangeRateService)
                     .environment(\.weatherService, dependencies.weatherService)
                     .environment(\.packingListGenerationService, dependencies.packingListGenerationService)
                     .environment(\.placesRepository, dependencies.placesRepository)

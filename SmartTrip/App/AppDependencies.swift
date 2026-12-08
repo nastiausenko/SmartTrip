@@ -19,6 +19,9 @@ struct AppDependencies {
     var placesRepository: (any PlacesRepository)? = nil
     var placeSearchService: (any PlaceSearchService)? = nil
 
+    var budgetRepository: (any BudgetRepository)? = nil
+    var exchangeRateService: (any ExchangeRateService)? = nil
+
     var lifetime: SessionLifetime = SessionLifetime()
 
     func invalidate() {
@@ -60,7 +63,8 @@ struct AppDependencies {
             accommodationRepository: repository,
             accommodationSearchService: MapKitAccommodationSearchService(),
             placesRepository: repository,
-            placeSearchService: MapKitPlaceSearchService()
+            placeSearchService: MapKitPlaceSearchService(),
+            budgetRepository: repository, exchangeRateService: FrankfurterExchangeRateService()
         ).scoped(to: SessionLifetime())
     }
 }
