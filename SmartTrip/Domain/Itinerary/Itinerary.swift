@@ -7,8 +7,18 @@ struct ItineraryItem: Identifiable, Codable, Equatable {
     var startMinute: Int?
     var durationMinutes: Int?
     var sortIndex = 0
+    var placeCoordinate: GeographicCoordinate?
+    var placeCategory: PlaceCategory?
+    var providerPlaceID: String?
+    func referencesSamePlace(as other: ItineraryItem) -> Bool {
+        if let savedPlaceID, savedPlaceID == other.savedPlaceID { return true }
+        if let providerPlaceID, providerPlaceID == other.providerPlaceID { return true }
+        guard let left = placeCoordinate, let right = other.placeCoordinate else { return false }
+        return title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current) == other.title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            && abs(left.latitude - right.latitude) < 0.0002 && abs(left.longitude - right.longitude) < 0.0002
+    }
     func validate() throws {
-        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+        guard placeCoordinate?.isValid != false, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               startMinute.map({ (0..<1440).contains($0) }) ?? true,
               durationMinutes.map({ (1...1440).contains($0) }) ?? true else { throw ItineraryError.invalid }
         if let startMinute, let durationMinutes, startMinute + durationMinutes > 1440 { throw ItineraryError.invalid }
@@ -71,6 +81,17 @@ struct ItineraryCalendar {
     func moveItineraryItem(id: UUID, from: ItineraryDay, to: ItineraryDay, index: Int, tripID: UUID) throws
 }
 extension ItineraryRepository {
+    func addItineraryItems(_ items: [ItineraryItem], day: ItineraryDay, tripID: UUID) throws {
+        var current = try itineraryDays(tripID: tripID, destinationID: day.destinationID).first { $0.date == day.date } ?? ItineraryDay(destinationID: day.destinationID, date: day.date, timeZoneID: day.timeZoneID)
+        for var item in items {
+            try item.validate()
+            guard !current.items.contains(where: { $0.referencesSamePlace(as: item) }) else { continue }
+            item.sortIndex = current.items.count
+            current.items.append(item)
+        }
+        try saveItineraryDay(current, tripID: tripID)
+    }
+
     func saveItineraryItem(_ item: ItineraryItem, day: ItineraryDay, tripID: UUID) throws {
         var current = try itineraryDays(tripID: tripID, destinationID: day.destinationID).first { $0.date == day.date } ?? ItineraryDay(destinationID: day.destinationID, date: day.date, timeZoneID: day.timeZoneID)
         current.items.removeAll { $0.id == item.id }

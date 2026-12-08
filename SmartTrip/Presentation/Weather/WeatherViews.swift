@@ -57,12 +57,22 @@ private struct WeatherDayColumn: View {
         VStack(spacing: 5) {
             Text(WeatherDisplay.date(day.date, weekday: true)).font(.system(size: 12, weight: .medium))
             Text(WeatherDisplay.date(day.date, weekday: false)).font(.system(size: 11)).foregroundStyle(TripStyle.secondary)
-            Image(systemName: WeatherDisplay.icon(day.values[.condition]?.value)).font(.system(size: 23)).foregroundStyle(TripStyle.blue)
-            Text("\(WeatherDisplay.temperature(day.values[.maximumTemperature]?.value)) / \(WeatherDisplay.temperature(day.values[.minimumTemperature]?.value))")
-                .font(.system(size: 12)).monospacedDigit()
-            Text(WeatherDisplay.source(day.source) + (day.isComplete ? "" : " · Partial"))
-                .font(.system(size: 9)).foregroundStyle(TripStyle.secondary).lineLimit(2).multilineTextAlignment(.center)
+            WeatherDayMetrics(day: day)
         }.frame(width: 90, height: 102)
+    }
+}
+
+struct WeatherDayMetrics: View {
+    let day: DailyWeather
+    var selected = false
+    var body: some View {
+        Image(systemName: WeatherDisplay.icon(day.values[.condition]?.value))
+            .font(.system(size: 23)).foregroundStyle(selected ? .white : TripStyle.blue)
+        Text("\(WeatherDisplay.temperature(day.values[.maximumTemperature]?.value)) / \(WeatherDisplay.temperature(day.values[.minimumTemperature]?.value))")
+            .font(.system(size: 12)).monospacedDigit()
+        Text(WeatherDisplay.source(day.source) + (day.isComplete ? "" : " · Partial"))
+            .font(.system(size: 9)).foregroundStyle(selected ? .white : TripStyle.secondary)
+            .multilineTextAlignment(.center)
     }
 }
 
@@ -115,7 +125,7 @@ struct WeatherDetailsView: View {
     }
 }
 
-private enum WeatherDisplay {
+enum WeatherDisplay {
     static func date(_ day: String, weekday: Bool) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")

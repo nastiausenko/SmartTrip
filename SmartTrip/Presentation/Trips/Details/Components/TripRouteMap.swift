@@ -6,6 +6,9 @@ struct TripRouteMap: View {
     var showsRoute = true
     var accommodation: Accommodation? = nil
     var places: [SavedPlace] = []
+    var itineraryStops: [ItineraryMapStop] = []
+    var routePaths: [[GeographicCoordinate]] = []
+    var alwaysShowsMap = false
 
     @State private var camera: MapCameraPosition = .automatic
     @State private var showFullMap = false
@@ -24,8 +27,8 @@ struct TripRouteMap: View {
                             .background(.white.opacity(0.95), in: Capsule())
                     }
                     .buttonStyle(.plain)
-                    .disabled(stops.isEmpty && accommodation == nil && places.isEmpty)
-                    .opacity(stops.isEmpty && accommodation == nil && places.isEmpty ? 0 : 1)
+                    .disabled(!alwaysShowsMap && stops.isEmpty && accommodation == nil && places.isEmpty)
+                    .opacity(!alwaysShowsMap && stops.isEmpty && accommodation == nil && places.isEmpty ? 0 : 1)
                     .accessibilityLabel(showsRoute ? "Open trip map" : "Open destination map")
                     .padding(10)
                 }
@@ -42,6 +45,8 @@ struct TripRouteMap: View {
         .padding(4)
         .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 22))
         .onChange(of: destinations, initial: true) { updateCamera() }
+        .onChange(of: itineraryStops) { updateCamera() }
+        .onChange(of: routePaths) { updateCamera() }
         .onChange(of: accommodation) { updateCamera() }
         .sheet(isPresented: $showFullMap) {
             NavigationStack {
@@ -61,7 +66,7 @@ struct TripRouteMap: View {
 
     private var routeMap: some View {
         Group {
-            if stops.isEmpty && accommodation == nil && places.isEmpty {
+            if !alwaysShowsMap && stops.isEmpty && accommodation == nil && places.isEmpty {
                 ContentUnavailableView {
                     Label(destinations.isEmpty ? "No destinations yet" : "Locations not set", systemImage: "map")
                         .font(.system(size: 16, weight: .semibold))
@@ -71,6 +76,14 @@ struct TripRouteMap: View {
                 }
             } else {
                 Map(position: $camera) {
+                    ForEach(routePaths.indices, id: \.self) { index in
+                        MapPolyline(coordinates: routePaths[index].map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }).stroke(TripStyle.blue, lineWidth: 3)
+                    }
+                    ForEach(itineraryStops) { stop in
+                        Annotation(stop.title, coordinate: CLLocationCoordinate2D(latitude: stop.coordinate.latitude, longitude: stop.coordinate.longitude)) {
+                            Text("\(stop.number)").font(.caption.bold()).foregroundStyle(.white).padding(9).background(TripStyle.blue, in: Circle()).overlay(Circle().stroke(.white, lineWidth: 2))
+                        }
+                    }
                     ForEach(legs) { leg in
                         MapPolyline(coordinates: leg.coordinates)
                             .stroke(TripStyle.blue, style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
@@ -99,6 +112,21 @@ struct TripRouteMap: View {
     }
 
     private func updateCamera() {
+        if !itineraryStops.isEmpty || !routePaths.isEmpty {
+            let coordinates = routePaths.flatMap { $0 } + itineraryStops.map(\.coordinate) + [accommodation?.coordinate ?? destinations.first?.coordinate].compactMap { $0 }
+            var rect = MKMapRect.null
+            for coordinate in coordinates where coordinate.isValid {
+                let point = MKMapPoint(CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude))
+                rect = rect.union(MKMapRect(x: point.x, y: point.y, width: 1, height: 1))
+            }
+            if !rect.isNull {
+                let latitude = coordinates.first?.latitude ?? 0
+                let minimumPadding = MKMapPointsPerMeterAtLatitude(latitude) * 80
+                camera = .rect(rect.insetBy(dx: -max(rect.width * 0.08, minimumPadding), dy: -max(rect.height * 0.08, minimumPadding)))
+                return
+            }
+        }
+
         guard !showsRoute || stops.count == 1 else {
             camera = .automatic
             return

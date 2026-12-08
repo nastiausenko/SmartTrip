@@ -11,6 +11,7 @@ struct PlaceCard: View {
     var tags: [String] = []
 
     var isSaved = false
+    var isSelected = false
 
     var onAdd: (() -> Void)? = nil
     var onOpen: (() -> Void)? = nil
@@ -57,9 +58,10 @@ struct PlaceCard: View {
         }
         .padding(14)
         .background(
-            Color.white,
+            isSelected ? TripStyle.panel : Color.white,
             in: RoundedRectangle(cornerRadius: 20)
         )
+        .overlay { RoundedRectangle(cornerRadius: 20).stroke(isSelected ? TripStyle.blue : .clear, lineWidth: 2) }
     }
 
     private var categoryImage: some View {

@@ -115,7 +115,7 @@ extension AppDependencies {
                         accommodationSearchService: accommodationSearchService.map { SessionAccommodationSearchService(base: $0, lifetime: lifetime) },
                         placesRepository: placesRepository,
                         placeSearchService: placeSearchService.map { SessionPlaceSearchService(base: $0, lifetime: lifetime) },
-                        itineraryRepository: itineraryRepository, budgetRepository: budgetRepository, exchangeRateService: exchangeRateService,
+                        itineraryDirectionsService: itineraryDirectionsService, itineraryRepository: itineraryRepository, budgetRepository: budgetRepository, exchangeRateService: exchangeRateService,
                         lifetime: lifetime)
     }
 }

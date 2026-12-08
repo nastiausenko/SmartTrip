@@ -210,8 +210,10 @@ final class PlacesViewModel {
             }
     }
     
-    func isSaved(_ candidate: PlaceCandidate) -> Bool {
-        savedPlaces.contains { place in
+    func isSaved(_ candidate: PlaceCandidate) -> Bool { savedPlace(matching: candidate) != nil }
+
+    func savedPlace(matching candidate: PlaceCandidate) -> SavedPlace? {
+        savedPlaces.first { place in
             if let candidateID = candidate.providerPlaceID, let savedID = place.providerPlaceID {
                 return candidateID == savedID
             }
