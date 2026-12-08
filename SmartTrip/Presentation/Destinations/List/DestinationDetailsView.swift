@@ -6,7 +6,6 @@ struct DestinationDetailsView: View {
     @Environment(\.weatherService) private var weatherService
     @State private var weatherModel = DestinationWeatherModel()
     @State private var weatherRetry = UUID()
-    @State private var showWeather = false
     @State private var showEdit = false
     @State private var showDelete = false
     @State private var showAccommodationEditor = false
@@ -45,13 +44,10 @@ struct DestinationDetailsView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     summary(destination)
                     TripRouteMap(destinations: [destination], showsRoute: false, accommodation: accommodationModel.accommodation, places: savedPlaces)
-                    DestinationWeatherCard(destination: destination, model: weatherModel, onRetry: { weatherRetry = UUID() })
-                        .contentShape(RoundedRectangle(cornerRadius: 20))
-                        .onTapGesture { if weatherModel.weather != nil { showWeather = true } }
+                    DestinationItineraryCard(destination: destination, tripID: model.trip.id, weatherModel: weatherModel, retryWeather: { weatherRetry = UUID() })
                         .task(id: DestinationWeatherRequest(coordinate: destination.coordinate, arrival: destination.arrivalDate, departure: destination.departureDate, retry: weatherRetry)) {
                             await weatherModel.load(destination: destination, service: weatherService)
                         }
-                    itineraryCard
                     placesCard(destination)
                     planningCard
                 }
@@ -94,11 +90,6 @@ struct DestinationDetailsView: View {
         )) {
             Button("OK", role: .cancel) { }
         } message: { Text(accommodationModel.errorMessage ?? "") }
-        .navigationDestination(isPresented: $showWeather) {
-            if let weather = weatherModel.weather {
-                WeatherDetailsView(weather: weather, destinationName: destination?.name ?? "")
-            }
-        }
         .sheet(isPresented: $showEdit) {
             if let destination {
                 AddDestinationView(searchService: locationSearchService, destination: destination, trip: model.trip) {
@@ -186,24 +177,6 @@ struct DestinationDetailsView: View {
         let dates = TripDateFormatting.range(start: destination.arrivalDate, end: destination.departureDate)
         guard let days = TripSchedule().days(startDate: destination.arrivalDate, endDate: destination.departureDate) else { return dates }
         return "\(dates) · \(days) \(days == 1 ? "day" : "days")"
-    }
-
-    private var itineraryCard: some View {
-        VStack(spacing: 16) {
-            placeholderRow("Itinerary", subtitle: "No days planned", icon: "calendar")
-            Button {} label: {
-                Label("Plan with AI", systemImage: "sparkles")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(TripStyle.blue)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 13)
-                    .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
-            }
-            .buttonStyle(.plain)
-            .disabled(true)
-        }
-        .padding(16)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
     }
 
     private func placeholderRow(_ title: String, subtitle: String, icon: String) -> some View {
