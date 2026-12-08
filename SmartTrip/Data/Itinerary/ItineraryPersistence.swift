@@ -73,3 +73,37 @@ extension SwiftDataTripRepository: ItineraryRepository {
         }
     }
 }
+
+extension SwiftDataTripRepository {
+    func itineraryGenerationInput(tripID: UUID, destinationID: UUID, timeZoneID: String) throws -> ItineraryGenerationInput {
+        _ = try makeContext()
+        guard let trip = try fetchTrip(id: tripID), let destination = trip.destinations.first(where: { $0.id == destinationID }) else { throw ItineraryGenerationError.invalidContext }
+        return ItineraryGenerationInput(repositoryScopeID: itineraryGenerationScopeID, tripID: tripID, destination: destination, tripStartDate: trip.startDate, tripEndDate: trip.endDate,
+            places: try fetchPlaces(tripID: tripID, destinationID: destinationID), days: try itineraryDays(tripID: tripID, destinationID: destinationID),
+            accommodation: try accommodation(tripID: tripID, destinationID: destinationID), timeZoneID: timeZoneID)
+    }
+    func applyItineraryProposal(_ proposal: ItineraryProposal) throws {
+        try Task.checkCancellation()
+        let context = try makeContext()
+        let current = try itineraryGenerationInput(tripID: proposal.input.tripID, destinationID: proposal.input.destination.id, timeZoneID: proposal.input.timeZoneID)
+        let prepared = try ItineraryContextBuilder().prepare(current, settings: proposal.settings)
+        guard prepared.fingerprint == proposal.fingerprint else { throw ItineraryGenerationError.staleProposal }
+        let originalIDs = Set(current.days.filter { prepared.targetDates.contains($0.date) }.flatMap(\.items).map(\.id))
+        var newIDs: [String: UUID] = [:]
+        for day in proposal.days { for item in day.items where !originalIDs.contains(item.id) { newIDs["\(day.date):\(item.sortIndex)"] = item.id } }
+        let verified = try ItineraryProposalValidator().proposal(data: proposal.responseData, context: prepared, newIDs: newIDs)
+        guard verified.days == proposal.days else { throw ItineraryGenerationError.invalidResponse }
+        let tripID = current.tripID, destinationID = current.destination.id
+        do {
+            let records = try context.fetch(FetchDescriptor<ItineraryDayRecord>(predicate: #Predicate { $0.tripID == tripID && $0.destinationID == destinationID }))
+            // Clear only in-scope item arrays in this transaction, avoiding transient cross-day identity conflicts.
+            for record in records where prepared.targetDates.contains(record.date) {
+                var day = try JSONDecoder().decode(ItineraryDay.self, from: record.payload)
+                day.items = []; record.payload = try JSONEncoder().encode(day)
+            }
+            for day in verified.days { try storeDay(day, tripID: tripID, context: context) }
+            try Task.checkCancellation()
+            try context.save()
+        } catch { context.rollback(); throw error }
+    }
+}

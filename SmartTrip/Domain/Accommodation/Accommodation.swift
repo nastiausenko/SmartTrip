@@ -1,6 +1,6 @@
 import Foundation
 
-struct Accommodation: Identifiable, Hashable {
+struct Accommodation: Identifiable, Hashable, Codable {
     let id: UUID
     let destinationID: UUID
     var name: String

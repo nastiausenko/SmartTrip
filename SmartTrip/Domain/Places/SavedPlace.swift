@@ -1,6 +1,6 @@
 import Foundation
 
-struct SavedPlace: Identifiable, Hashable {
+struct SavedPlace: Identifiable, Hashable, Codable {
     let id: UUID
     let destinationID: UUID
 

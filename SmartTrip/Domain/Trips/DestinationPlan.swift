@@ -1,6 +1,6 @@
 import Foundation
 
-struct DestinationPlan: Identifiable, Hashable {
+struct DestinationPlan: Identifiable, Hashable, Codable {
     let id: UUID
     var name: String
     var country: String?

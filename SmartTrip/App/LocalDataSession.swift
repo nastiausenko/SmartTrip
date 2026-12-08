@@ -104,6 +104,14 @@ private struct SessionPlaceSearchService: PlaceSearchService {
     }
 }
 
+private struct SessionItineraryGenerationService: ItineraryGenerationService {
+    let base: any ItineraryGenerationService
+    let lifetime: SessionLifetime
+    func generate(tripID: UUID, destinationID: UUID, timeZoneID: String, settings: ItineraryGenerationSettings) async throws -> ItineraryProposal {
+        try await lifetime.run { try await base.generate(tripID: tripID, destinationID: destinationID, timeZoneID: timeZoneID, settings: settings) }
+    }
+}
+
 extension AppDependencies {
     func scoped(to lifetime: SessionLifetime) -> AppDependencies {
         AppDependencies(backendHTTPClient: backendHTTPClient,
@@ -115,6 +123,7 @@ extension AppDependencies {
                         accommodationSearchService: accommodationSearchService.map { SessionAccommodationSearchService(base: $0, lifetime: lifetime) },
                         placesRepository: placesRepository,
                         placeSearchService: placeSearchService.map { SessionPlaceSearchService(base: $0, lifetime: lifetime) },
+                        itineraryGenerationService: itineraryGenerationService.map { SessionItineraryGenerationService(base: $0, lifetime: lifetime) },
                         itineraryDirectionsService: itineraryDirectionsService, itineraryRepository: itineraryRepository, budgetRepository: budgetRepository, exchangeRateService: exchangeRateService,
                         lifetime: lifetime)
     }

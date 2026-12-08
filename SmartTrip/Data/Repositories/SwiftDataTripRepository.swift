@@ -4,6 +4,7 @@ import SwiftData
 @MainActor
 final class SwiftDataTripRepository: TripRepository {
     private(set) var isActive = true
+    let itineraryGenerationScopeID = UUID()
     let container: ModelContainer
 
     func invalidate() { isActive = false }

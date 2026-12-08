@@ -19,6 +19,7 @@ struct AppDependencies {
     var placesRepository: (any PlacesRepository)? = nil
     var placeSearchService: (any PlaceSearchService)? = nil
 
+    var itineraryGenerationService: (any ItineraryGenerationService)? = nil
     var itineraryDirectionsService: (any ItineraryDirectionsService)? = nil
     var itineraryRepository: (any ItineraryRepository)? = nil
     var budgetRepository: (any BudgetRepository)? = nil
@@ -66,6 +67,7 @@ struct AppDependencies {
             accommodationSearchService: MapKitAccommodationSearchService(),
             placesRepository: repository,
             placeSearchService: MapKitPlaceSearchService(),
+            itineraryGenerationService: BackendItineraryGenerationService(client: backendClient, repository: repository, weatherService: weatherService, isGuest: scope == .guest),
             itineraryDirectionsService: MapKitItineraryDirectionsService(), itineraryRepository: repository, budgetRepository: repository, exchangeRateService: FrankfurterExchangeRateService()
         ).scoped(to: SessionLifetime())
     }
