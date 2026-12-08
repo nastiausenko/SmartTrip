@@ -112,6 +112,14 @@ private struct SessionItineraryGenerationService: ItineraryGenerationService {
     }
 }
 
+private struct SessionPlaceDiscoveryService: PlaceDiscoveryService {
+    let base: any PlaceDiscoveryService
+    let lifetime: SessionLifetime
+    func resolve(_ suggestions: [PlaceDiscoverySuggestion], center: GeographicCoordinate, radiusMeters: Double, limit: Int, excluding: [PlaceCandidate]) async throws -> [PlaceCandidate] {
+        try await lifetime.run { try await base.resolve(suggestions, center: center, radiusMeters: radiusMeters, limit: limit, excluding: excluding) }
+    }
+}
+
 extension AppDependencies {
     func scoped(to lifetime: SessionLifetime) -> AppDependencies {
         AppDependencies(backendHTTPClient: backendHTTPClient,
@@ -121,6 +129,7 @@ extension AppDependencies {
                         locationSearchService: SessionLocationService(base: locationSearchService, lifetime: lifetime),
                         accommodationRepository: accommodationRepository,
                         accommodationSearchService: accommodationSearchService.map { SessionAccommodationSearchService(base: $0, lifetime: lifetime) },
+                        placeDiscoveryService: placeDiscoveryService.map { SessionPlaceDiscoveryService(base: $0, lifetime: lifetime) },
                         placesRepository: placesRepository,
                         placeSearchService: placeSearchService.map { SessionPlaceSearchService(base: $0, lifetime: lifetime) },
                         itineraryGenerationService: itineraryGenerationService.map { SessionItineraryGenerationService(base: $0, lifetime: lifetime) },

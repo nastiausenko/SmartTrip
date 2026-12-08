@@ -38,6 +38,7 @@ public static class SmartTripHost
         builder.Services.AddLlmClient();
         builder.Services.AddTransient<PackingListGenerator>();
         builder.Services.AddTransient<ItineraryGenerator>();
+        builder.Services.AddTransient<ItineraryRecommendationsGenerator>();
         var authMode = builder.Configuration["Authentication:Mode"] ?? "Firebase";
         var localAuth = authMode == "LocalDevelopment";
         if (authMode != "Firebase" && !localAuth || localAuth && !builder.Environment.IsDevelopment())

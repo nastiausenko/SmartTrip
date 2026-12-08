@@ -86,7 +86,7 @@ extension SwiftDataTripRepository {
         try Task.checkCancellation()
         _ = try makeContext()
         let current = try itineraryGenerationInput(tripID: proposal.input.tripID, destinationID: proposal.input.destination.id, timeZoneID: proposal.input.timeZoneID)
-        let prepared = try ItineraryContextBuilder().prepare(current, settings: proposal.settings)
+        let prepared = try ItineraryContextBuilder().prepare(current, settings: proposal.settings, recommendations: proposal.recommendedPlaces)
         guard prepared.fingerprint == proposal.fingerprint else { throw ItineraryGenerationError.staleProposal }
         return prepared
     }

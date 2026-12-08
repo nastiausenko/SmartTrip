@@ -8,11 +8,16 @@ struct ItineraryGenerationOptions: Codable {
     var minimizeTravelTime = true
     var keepExistingActivities = true
 }
+enum ItineraryPlaceSelection: String, Codable, CaseIterable, Identifiable {
+    case myPlaces, recommendedPlaces, combined
+    var id: String { rawValue }
+}
 struct ItineraryGenerationSettings: Codable {
     let scope: ItineraryGenerationScope
     let selectedDate: String?
     let language: String
     let options: ItineraryGenerationOptions
+    var placeSelection: ItineraryPlaceSelection = .myPlaces
 }
 struct ItineraryGenerationInput: Codable {
     let repositoryScopeID: UUID
@@ -40,14 +45,16 @@ struct ItineraryProposal {
     let changes: [ItineraryProposalChange]
     let warningCodes: [String]
     let responseData: Data
+    var recommendedPlaces: [ItineraryItem] = []
 }
 enum ItineraryGenerationError: LocalizedError {
-    case invalidContext, invalidResponse, staleProposal, accessDenied
+    case invalidContext, invalidResponse, staleProposal, accessDenied, recommendationsUnavailable
     var errorDescription: String? {
         switch self {
         case .invalidContext: "Check destination dates, time zone and itinerary context."
         case .invalidResponse: "The itinerary proposal couldn't be verified."
         case .staleProposal: "The trip has changed. Generate and review a new proposal."
+        case .recommendationsUnavailable: "No suitable recommendations could be verified. Try again or use My places."
         case .accessDenied: "Sign in to generate an itinerary."
         }
     }

@@ -5,9 +5,14 @@ namespace SmartTrip.Api.Features.Itinerary;
 public static class ItineraryEndpoint
 {
     public static void MapItinerary(this WebApplication app) =>
-        app.MapPost("/api/v1/ai/itinerary", Generate).RequireAuthorization();
+        Map(app);
 
-    private static async Task<IResult> Generate(HttpRequest httpRequest, ItineraryGenerator generator, CancellationToken cancellationToken)
+    private static void Map(WebApplication app) {
+        app.MapPost("/api/v1/ai/itinerary", (HttpRequest http, ItineraryGenerator generator, CancellationToken ct) => Generate(http, generator.GenerateAsync, ct)).RequireAuthorization();
+        app.MapPost("/api/v1/ai/itinerary/recommendations", (HttpRequest http, ItineraryRecommendationsGenerator generator, CancellationToken ct) => Generate(http, generator.GenerateAsync, ct)).RequireAuthorization();
+    }
+
+    private static async Task<IResult> Generate<T>(HttpRequest httpRequest, Func<ItineraryRequest, CancellationToken, Task<T>> generate, CancellationToken cancellationToken)
     {
         if (!httpRequest.HasJsonContentType())
             return Results.Problem(statusCode: 415, extensions: new Dictionary<string, object?> { ["code"] = "invalid_request" });
@@ -24,6 +29,6 @@ public static class ItineraryEndpoint
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["request"] = ["A JSON object is required."] });
         var errors = ItineraryValidation.Validate(request);
         if (errors.Count > 0) return Results.ValidationProblem(errors);
-        return Results.Ok(await generator.GenerateAsync(request, cancellationToken));
+        return Results.Ok(await generate(request, cancellationToken));
     }
 }

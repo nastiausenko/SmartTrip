@@ -10,6 +10,7 @@ struct ItineraryItem: Identifiable, Codable, Equatable {
     var placeCoordinate: GeographicCoordinate?
     var placeCategory: PlaceCategory?
     var providerPlaceID: String?
+    var isAISuggested: Bool?
     func referencesSamePlace(as other: ItineraryItem) -> Bool {
         if let savedPlaceID, savedPlaceID == other.savedPlaceID { return true }
         if let providerPlaceID, providerPlaceID == other.providerPlaceID { return true }

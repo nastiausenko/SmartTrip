@@ -65,6 +65,22 @@ struct ItineraryOptimizationSheet: View {
             if model.scope == .selectedDay {
                 Text(selectedDate.map { WeatherDisplay.date($0, weekday: true) + ", " + WeatherDisplay.date($0, weekday: false) } ?? "Select a valid day first").font(.subheadline).foregroundStyle(TripStyle.secondary)
             }
+            Text("Place selection").font(.headline)
+            VStack(spacing: 10) {
+                ForEach(ItineraryPlaceSelection.allCases) { mode in
+                    Button { model.placeSelection = mode } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(placeTitle(mode)).font(.subheadline.weight(.semibold))
+                                Text(placeDescription(mode)).font(.caption).foregroundStyle(TripStyle.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: model.placeSelection == mode ? "largecircle.fill.circle" : "circle")
+                        }.padding(14).background(model.placeSelection == mode ? TripStyle.panel : .white, in: RoundedRectangle(cornerRadius: 16))
+                            .overlay { RoundedRectangle(cornerRadius: 16).stroke(model.placeSelection == mode ? TripStyle.blue : .clear, lineWidth: 1) }
+                    }.buttonStyle(.plain).accessibilityAddTraits(model.placeSelection == mode ? .isSelected : [])
+                }
+            }
             Text("Consider").font(.headline)
             VStack(spacing: 18) {
                 Toggle(isOn: $model.options.weatherConditions) { Label("Weather conditions", systemImage: "cloud.sun") }
@@ -73,7 +89,7 @@ struct ItineraryOptimizationSheet: View {
                 Toggle(isOn: $model.options.minimizeTravelTime) { Label("Minimize travel time", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
                 Toggle(isOn: $model.options.keepExistingActivities) { Label("Keep existing activities", systemImage: "checklist") }
             }.padding(18).background(.white, in: RoundedRectangle(cornerRadius: 20))
-            Text("AI suggests a plan from your places. Times are recommendations; MapKit estimates real walking routes.").font(.caption).foregroundStyle(TripStyle.secondary)
+            Text("AI builds a plan from the selected source of places. Times are recommendations; MapKit estimates real walking routes.").font(.caption).foregroundStyle(TripStyle.secondary)
         }.disabled(model.state == .loading)
     }
     private var bottomBar: some View {
@@ -131,8 +147,19 @@ struct ItineraryOptimizationSheet: View {
         }
     }
     private func category(_ item: ItineraryItem, proposal: ItineraryProposal) -> PlaceCategory? { proposal.input.places.first { $0.id == item.savedPlaceID }?.category ?? item.placeCategory }
+    private func placeTitle(_ mode: ItineraryPlaceSelection) -> String {
+        switch mode { case .myPlaces: "My places"; case .recommendedPlaces: "Recommended places"; case .combined: "My places & recommendations" }
+    }
+    private func placeDescription(_ mode: ItineraryPlaceSelection) -> String {
+        switch mode {
+        case .myPlaces: "Saved places and existing activities only."
+        case .recommendedPlaces: "AI recommendations verified with MapKit."
+        case .combined: "Your places first; recommendations for spare time and unplanned days."
+        }
+    }
     private func warning(_ code: String) -> String {
         switch code {
+        case "recommendationsUnavailable": "Recommendations could not be verified. This proposal uses only your places and existing activities."
         case "partialWeather": "Weather information is incomplete."
         case "unknownOpeningHours": "Opening hours have not been verified."
         case "travelTimeUnverified": "AI has not verified travel times."

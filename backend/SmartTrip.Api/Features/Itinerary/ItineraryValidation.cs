@@ -12,6 +12,7 @@ internal static class ItineraryValidation {
     internal static Dictionary<string, string[]> Validate(ItineraryRequest r) {
         var errors = new Dictionary<string, string[]>();
         void Error(string key) => errors[key] = ["Invalid or inconsistent itinerary context."];
+        if (r.PlaceSelection is not (null or "myPlaces" or "recommendedPlaces" or "combined")) Error("placeSelection");
         if (r.SchemaVersion != 1) Error("schemaVersion");
         if (r.Language is not { Length: >= 2 and <= 35 } || !Regex.IsMatch(r.Language, "\\A[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*\\z")) Error("language");
         if (r.Scope is not ("selectedDay" or "entireStay")) Error("scope");
@@ -29,6 +30,7 @@ internal static class ItineraryValidation {
         foreach (var place in r.Places ?? []) {
             if (place is null) { Error("places"); continue; }
             if (!Ref(place.Ref) || !refs.Add(place.Ref!)) Error("places.ref");
+            if (r.PlaceSelection == "myPlaces" && place.IsRecommendation) Error("places.source");
             if (!Text(place.Name, 100) || !Point(place.Coordinate)) Error("places.details");
             if (place.Category is not null && !new[] { "landmark", "museum", "nature", "food", "cafe", "shopping", "entertainment", "nightlife", "viewpoint", "other" }.Contains(place.Category)) Error("places.category");
             if (place.Priority is not null && place.Priority is not ("mustVisit" or "wantToVisit" or "optional")) Error("places.priority");
@@ -89,6 +91,7 @@ internal static class ItineraryValidation {
                         Check(original.DurationMinutes is null || original.DurationMinutes == a.RecommendedDurationMinutes);
                     }
                 } else { Check(a.PlaceRef is not null && places.Contains(a.PlaceRef) && !reserved.Contains(a.PlaceRef) && newPlaces.Add(a.PlaceRef)); }
+                if (a.ActivityRef == null && r.PlaceSelection == "recommendedPlaces") Check(r.Places!.Any(p => p!.Ref == a.PlaceRef && p.IsRecommendation));
                 if (a.RecommendedStartMinute is { } start) {
                     Check((previousStart is null || start >= previousStart) && start >= latestKnownEnd);
                     previousStart = start;
@@ -97,6 +100,19 @@ internal static class ItineraryValidation {
                     Date(day.Date, out var localDay);
                     Check(!zone.IsInvalidTime(localDay.ToDateTime(TimeOnly.MinValue).AddMinutes(start)) && !zone.IsAmbiguousTime(localDay.ToDateTime(TimeOnly.MinValue).AddMinutes(start)));
                 }
+            }
+        }
+        if (r.PlaceSelection != null) {
+            foreach (var day in response.Days!) {
+                var original = r.ExistingDays!.FirstOrDefault(d => d!.Date == day!.Date)?.Activities ?? [];
+                int Cost(IEnumerable<int?> durations) {
+                    var values = durations.ToArray();
+                    return 120 + values.Sum(d => d ?? 90) + Math.Max(0, values.Length - 1) * 30;
+                }
+                // Planning reserves, not asserted real travel times: meals/rest plus transfer buffers.
+                var baseline = Cost(original.Select(a => a!.DurationMinutes));
+                var proposed = Cost(day!.Activities!.Select(a => a!.RecommendedDurationMinutes));
+                Check(proposed <= Math.Max(600, r.Options!.KeepExistingActivities ? baseline : 0));
             }
         }
         Check(response.OmittedActivityRefs is not null && response.OmittedActivityRefs.Length <= active.Count);

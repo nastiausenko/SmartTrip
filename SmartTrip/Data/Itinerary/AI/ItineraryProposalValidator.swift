@@ -43,6 +43,11 @@ struct ItineraryProposalValidator {
             }
             result.append(ItineraryDay(destinationID: c.input.destination.id, date: day.date, timeZoneID: c.input.timeZoneID, notes: c.input.days.first { $0.date == day.date }?.notes ?? "", items: items))
         }
+        for day in result {
+            func cost(_ items: [ItineraryItem]) -> Int { 120 + items.reduce(0) { $0 + ($1.durationMinutes ?? 90) } + max(0, items.count - 1) * 30 }
+            let old = c.input.days.first { $0.date == day.date }?.items ?? []
+            try check(cost(day.items) <= max(600, c.settings.options.keepExistingActivities ? cost(old) : 0))
+        }
         let omitted = Set(response.omittedActivityRefs)
         try check(omitted.count == response.omittedActivityRefs.count && omitted.isSubset(of: active) && omitted.isDisjoint(with: seen) && omitted.union(seen) == active)
         try check(!c.settings.options.keepExistingActivities || omitted.isEmpty)
@@ -66,7 +71,7 @@ struct ItineraryProposalValidator {
             }
         }
         for day in before { for item in day.items where !resultingIDs.contains(item.id) { changes.append(.init(activityID: item.id, kind: .removed, fromDate: day.date, toDate: nil)) } }
-        return ItineraryProposal(input: c.input, settings: c.settings, fingerprint: c.fingerprint, days: result, changes: changes, warningCodes: response.warnings.map(\.code), responseData: data)
+        return ItineraryProposal(input: c.input, settings: c.settings, fingerprint: c.fingerprint, days: result, changes: changes, warningCodes: response.warnings.map(\.code), responseData: data, recommendedPlaces: c.recommendations)
     }
     private func validateLocalTime(date: String, minute: Int, zone: String) throws {
         guard let timeZone = TimeZone(identifier: zone) else { throw ItineraryGenerationError.invalidResponse }

@@ -32,6 +32,7 @@ struct HomeView: View {
                     ContentUnavailableView("Profile", systemImage: "person.crop.circle")
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             if !hideTabBar {
                 HStack(spacing: 0) {

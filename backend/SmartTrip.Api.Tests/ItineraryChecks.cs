@@ -34,6 +34,7 @@ internal static class ItineraryChecks {
             await app.StartAsync();
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
             using (var response = await Post(client, EmptyRequest)) Require(response.StatusCode == HttpStatusCode.Unauthorized && stub.Calls == 0, "Authorization precedes LLM");
+            using (var unauthorizedRecommendations = await client.PostAsync(Path + "/recommendations", new StringContent(EmptyRequest, Encoding.UTF8, "application/json"))) Require((int)unauthorizedRecommendations.StatusCode == 401 && stub.Calls == 0, "Recommendations protected by authorization");
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token);
             async Task Expect(string request, string result, int code) {
                 stub.Result = result;
@@ -80,6 +81,29 @@ internal static class ItineraryChecks {
                 await Expect(EmptyRequest.Replace("\"weather\":[]", "\"weather\":" + weather), Result, 200);
                 Require(stub.Last!.Context.GetProperty("weather")[0].GetProperty("source").GetString() == source, "Weather provenance preserved");
             }
+            foreach (var mode in new[] { "myPlaces", "recommendedPlaces", "combined" }) {
+                var sourceRequest = EmptyRequest.Replace("\"schemaVersion\":1", $"\"schemaVersion\":1,\"placeSelection\":\"{mode}\"");
+                if (mode == "recommendedPlaces") sourceRequest = sourceRequest.Replace("\"priority\":\"mustVisit\"", "\"priority\":\"mustVisit\",\"isRecommendation\":true");
+                await Expect(sourceRequest, Result, 200);
+                await Expect(sourceRequest.Replace("\"keepExistingActivities\":true", "\"keepExistingActivities\":false"), Result, 200);
+                Require(stub.Last!.Context.GetProperty("placeSelection").GetString() == mode, "Source selection independent of keep/scope");
+            }
+            await Expect(EmptyRequest.Replace("\"schemaVersion\":1", "\"schemaVersion\":1,\"placeSelection\":\"invalid\""), Result, 400);
+            var recommendationPath = Path + "/recommendations";
+            async Task ExpectRecommendation(string result, int status) {
+                stub.Result = result;
+                using var response = await client.PostAsync(recommendationPath, new StringContent(EmptyRequest, Encoding.UTF8, "application/json"));
+                Require((int)response.StatusCode == status, "Recommendation response validated");
+            }
+            await ExpectRecommendation("""{"places":[{"name":"Louvre Museum","category":"museum"}]}""", 200);
+            await ExpectRecommendation("""{"places":[{"name":"Museum of Art History","category":"museum","internationalName":"Art History Museum","localName":"Kunsthistorisches Museum","aliases":["KHM"]}]}""", 200);
+            await ExpectRecommendation("""{"places":[{"name":"Museum","category":"museum","aliases":["a","b","c","d","e"]}]}""", 502);
+            await ExpectRecommendation("""{"places":[{"name":"Museum","category":"museum","localName":""}]}""", 502);
+            Require(stub.Last!.SystemInstruction.Contains("SEARCH CANDIDATES") && stub.Last.SystemInstruction.Contains("MapKit"), "Recommendations are unverified search candidates, not coordinates");
+            foreach (var invalid in new[] { "{}", "null", """{"places":[null]}""", """{"places":[{"name":"Museum","category":"organization"}]}""", """{"places":[{"name":"Museum","category":"museum","coordinate":{"latitude":1,"longitude":2}}]}""", """{"places":[{"name":"Museum","category":"museum"},{"name":"museum","category":"museum"}]}""" }) await ExpectRecommendation(invalid, 502);
+            var callsBeforeMyPlaces = stub.Calls;
+            using (var myPlacesRecommendations = await client.PostAsync(recommendationPath, new StringContent(EmptyRequest.Replace("\"schemaVersion\":1", "\"schemaVersion\":1,\"placeSelection\":\"myPlaces\""), Encoding.UTF8, "application/json"))) Require((int)myPlacesRecommendations.StatusCode == 200 && stub.Calls == callsBeforeMyPlaces, "My places never requests AI recommendations");
+            stub.Result = Result;
             var callsBeforeBody = stub.Calls;
             using (var oversized = await client.PostAsync(Path, new StringContent(EmptyRequest + new string(' ', 32769), Encoding.UTF8, "application/json"))) Require((int)oversized.StatusCode == 413 && callsBeforeBody == stub.Calls, "Shared body limit");
             stub.Failure = LlmFailure.Refused;

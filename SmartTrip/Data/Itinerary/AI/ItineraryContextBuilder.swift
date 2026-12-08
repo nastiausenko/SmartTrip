@@ -10,9 +10,10 @@ struct PreparedItineraryContext {
     let activityDates: [String: String]
     let targetDates: Set<String>
     let fingerprint: String
+    let recommendations: [ItineraryItem]
 }
 struct ItineraryContextBuilder {
-    func prepare(_ input: ItineraryGenerationInput, settings: ItineraryGenerationSettings) throws -> PreparedItineraryContext {
+    func prepare(_ input: ItineraryGenerationInput, settings: ItineraryGenerationSettings, recommendations: [ItineraryItem] = []) throws -> PreparedItineraryContext {
         let calendar = ItineraryCalendar(timeZoneID: input.timeZoneID)
         guard let zone = TimeZone(identifier: input.timeZoneID), let start = input.destination.arrivalDate, let end = input.destination.departureDate,
               settings.language.range(of: "\\A[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*\\z", options: .regularExpression) != nil,
@@ -40,6 +41,7 @@ struct ItineraryContextBuilder {
         for place in input.places.sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
             try place.validate()
             guard place.destinationID == input.destination.id, validText(place.name) else { throw ItineraryGenerationError.invalidContext }
+            if settings.placeSelection == .recommendedPlaces { continue }
             _ = placeRef(ItineraryItem(savedPlaceID: place.id, title: place.name, placeCoordinate: place.coordinate, placeCategory: place.category, providerPlaceID: place.providerPlaceID), priority: place.priority.rawValue)
         }
         var activityMap: [String: ItineraryItem] = [:], activityDates: [String: String] = [:]
@@ -61,18 +63,30 @@ struct ItineraryContextBuilder {
             }
             existingDays.append(.init(date: day.date, activities: activities))
         }
+        var recommendedRefs = Set<String>()
+        guard settings.placeSelection != .myPlaces || recommendations.isEmpty else { throw ItineraryGenerationError.invalidContext }
+        guard recommendations.count <= 48 else { throw ItineraryGenerationError.invalidContext }
+        for item in recommendations {
+            try item.validate()
+            guard item.savedPlaceID == nil, item.placeCoordinate?.isValid == true, item.isAISuggested == true,
+                  item.placeCategory != nil, validText(item.title) else { throw ItineraryGenerationError.invalidContext }
+            let own = input.places.map { ItineraryItem(savedPlaceID: $0.id, title: $0.name, placeCoordinate: $0.coordinate, placeCategory: $0.category, providerPlaceID: $0.providerPlaceID) } + input.days.flatMap(\.items)
+            guard !own.contains(where: { $0.referencesSamePlace(as: item) }) else { throw ItineraryGenerationError.invalidContext }
+            let ref = placeRef(item)
+            guard recommendedRefs.insert(ref).inserted else { throw ItineraryGenerationError.invalidContext }
+        }
         guard activityMap.count <= 150, placeMap.count <= 100 else { throw ItineraryGenerationError.invalidContext }
         if let accommodation = input.accommodation { try accommodation.validate(); guard accommodation.destinationID == input.destination.id else { throw ItineraryGenerationError.invalidContext } }
         let request = ItineraryRequestDTO(language: settings.language, scope: settings.scope.rawValue, selectedDate: settings.selectedDate,
             destination: .init(ref: "d1", name: input.destination.name, country: input.destination.country, arrivalDate: calendar.day(start), departureDate: calendar.day(end), timeZoneID: input.timeZoneID),
-            options: settings.options, places: placeMap.keys.sorted().compactMap { ref -> ItineraryRequestDTO.Place? in
+            options: settings.options, placeSelection: settings.placeSelection.rawValue, places: placeMap.keys.sorted().compactMap { ref -> ItineraryRequestDTO.Place? in
                 guard let item = placeMap[ref] else { return nil }
-                return .init(ref: ref, name: item.title, coordinate: item.placeCoordinate, category: item.placeCategory?.rawValue, priority: settings.options.placePriorities ? priorities[ref] : nil)
+                return .init(ref: ref, name: item.title, coordinate: item.placeCoordinate, category: item.placeCategory?.rawValue, priority: settings.options.placePriorities ? priorities[ref] : nil, isRecommendation: recommendedRefs.contains(ref))
             }, existingDays: existingDays, accommodation: settings.options.accommodationLocation ? input.accommodation.map { .init(coordinate: $0.coordinate) } : nil, weather: nil)
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
-        struct Fingerprint: Encodable { let input: ItineraryGenerationInput; let settings: ItineraryGenerationSettings }
+        struct Fingerprint: Encodable { let input: ItineraryGenerationInput; let settings: ItineraryGenerationSettings; let recommendations: [ItineraryItem] }
         let normalized = ItineraryGenerationInput(repositoryScopeID: input.repositoryScopeID, tripID: input.tripID, destination: input.destination, tripStartDate: input.tripStartDate, tripEndDate: input.tripEndDate, places: input.places.sorted { $0.id.uuidString < $1.id.uuidString }, days: input.days.sorted { $0.date < $1.date }, accommodation: input.accommodation, timeZoneID: input.timeZoneID)
-        let fingerprint = SHA256.hash(data: try encoder.encode(Fingerprint(input: normalized, settings: settings))).map { String(format: "%02x", $0) }.joined()
-        return PreparedItineraryContext(input: input, settings: settings, request: request, places: placeMap, activities: activityMap, activityDates: activityDates, targetDates: targets, fingerprint: fingerprint)
+        let fingerprint = SHA256.hash(data: try encoder.encode(Fingerprint(input: normalized, settings: settings, recommendations: recommendations))).map { String(format: "%02x", $0) }.joined()
+        return PreparedItineraryContext(input: input, settings: settings, request: request, places: placeMap, activities: activityMap, activityDates: activityDates, targetDates: targets, fingerprint: fingerprint, recommendations: recommendations)
     }
 }

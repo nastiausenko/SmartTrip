@@ -5,6 +5,7 @@ import Observation
     let id = UUID()
     enum State { case idle, loading, preview, applied, failed }
     var scope: ItineraryGenerationScope
+    var placeSelection: ItineraryPlaceSelection = .combined
     var options = ItineraryGenerationOptions()
     private(set) var state: State = .idle
     private(set) var proposal: ItineraryProposal?
@@ -21,13 +22,14 @@ import Observation
     init(tripID: UUID, destinationID: UUID, timeZoneID: String, selectedDate: String?, scope: ItineraryGenerationScope, service: (any ItineraryGenerationService)?, repository: (any ItineraryRepository)?) {
         self.tripID = tripID; self.destinationID = destinationID; self.timeZoneID = timeZoneID; self.selectedDate = selectedDate
         self.scope = scope; self.service = service; self.repository = repository
+        if let input = try? repository?.itineraryGenerationInput(tripID: tripID, destinationID: destinationID, timeZoneID: timeZoneID), input.places.isEmpty && input.days.allSatisfy({ $0.items.isEmpty }) { placeSelection = .recommendedPlaces }
     }
     var canApply: Bool { state == .preview && proposal != nil && !isStale && repository != nil }
     func generate(language: String) {
         guard state != .loading && state != .applied else { return }
         guard let service else { state = .failed; errorMessage = "AI itinerary generation is unavailable."; return }
         revision = UUID(); let id = revision
-        let settings = ItineraryGenerationSettings(scope: scope, selectedDate: scope == .selectedDay ? selectedDate : nil, language: language, options: options)
+        let settings = ItineraryGenerationSettings(scope: scope, selectedDate: scope == .selectedDay ? selectedDate : nil, language: language, options: options, placeSelection: placeSelection)
         proposal = nil; errorMessage = nil; isStale = false; state = .loading
         task = Task { [weak self, tripID, destinationID, timeZoneID] in
             do {
@@ -59,7 +61,8 @@ import Observation
         catch { errorMessage = error.localizedDescription; checkFreshness(); return false }
     }
     func badges(for itemID: UUID) -> [String] {
-        proposal?.changes.filter { $0.activityID == itemID }.map { change in
+        let suggested = proposal?.days.flatMap(\.items).first { $0.id == itemID }?.isAISuggested == true ? ["AI suggested"] : []
+        return suggested + (proposal?.changes.filter { $0.activityID == itemID }.map { change in
             switch change.kind {
             case .added: return "Added"
             case .removed: return "Removed"
@@ -67,6 +70,6 @@ import Observation
             case .timeChanged: return "Time changed"
             case .reordered: return "Order changed"
             }
-        } ?? []
+        } ?? [])
     }
 }

@@ -6,7 +6,7 @@ struct ItineraryRequestDTO: Encodable {
     let scope: String
     let selectedDate: String?
     struct Destination: Encodable { let ref: String; let name: String; let country: String?; let arrivalDate: String; let departureDate: String; let timeZoneID: String }
-    struct Place: Encodable { let ref: String; let name: String; let coordinate: GeographicCoordinate?; let category: String?; let priority: String? }
+    struct Place: Encodable { let ref: String; let name: String; let coordinate: GeographicCoordinate?; let category: String?; let priority: String?; var isRecommendation: Bool = false }
     struct Activity: Encodable { let ref: String; let placeRef: String?; let title: String; let order: Int; let startMinute: Int?; let durationMinutes: Int? }
     struct Day: Encodable { let date: String; let activities: [Activity] }
     struct Accommodation: Encodable { let coordinate: GeographicCoordinate }
@@ -17,13 +17,15 @@ struct ItineraryRequestDTO: Encodable {
     }
     let destination: Destination
     let options: ItineraryGenerationOptions
+    var placeSelection: String = "myPlaces"
     let places: [Place]
     let existingDays: [Day]
     let accommodation: Accommodation?
     var weather: [Weather]?
-    enum CodingKeys: String, CodingKey { case schemaVersion, language, scope, selectedDate, destination, options, places, existingDays, accommodation, weather }
+    enum CodingKeys: String, CodingKey { case schemaVersion, language, placeSelection, scope, selectedDate, destination, options, places, existingDays, accommodation, weather }
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(placeSelection, forKey: .placeSelection)
         try c.encode(schemaVersion, forKey: .schemaVersion); try c.encode(language, forKey: .language); try c.encode(scope, forKey: .scope)
         // Entire stay requires explicit null; synthesized Optional encoding omits the key.
         try c.encode(selectedDate, forKey: .selectedDate)

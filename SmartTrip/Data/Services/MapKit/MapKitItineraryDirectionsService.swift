@@ -1,8 +1,10 @@
 import MapKit
 
 @MainActor final class MapKitItineraryDirectionsService: ItineraryDirectionsService {
+    private var cache: [[GeographicCoordinate]: (Date, ItineraryRoute)] = [:]
     func walkingRoute(points: [GeographicCoordinate]) async throws -> ItineraryRoute {
         guard points.count >= 2, points.allSatisfy(\.isValid) else { throw ItineraryError.invalid }
+        if let cached = cache[points], Date().timeIntervalSince(cached.0) < 1800 { return cached.1 }
         var paths: [[GeographicCoordinate]] = []
         var distance = 0.0, seconds = 0.0
         for index in 1..<points.count {
@@ -21,6 +23,9 @@ import MapKit
             distance += route.distance; seconds += route.expectedTravelTime
         }
         try Task.checkCancellation()
-        return ItineraryRoute(paths: paths, distanceMeters: distance, travelSeconds: seconds)
+        let result = ItineraryRoute(paths: paths, distanceMeters: distance, travelSeconds: seconds)
+        if cache.count >= 128 { cache.removeAll() }
+        cache[points] = (Date(), result)
+        return result
     }
 }

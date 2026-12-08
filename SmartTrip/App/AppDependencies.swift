@@ -16,6 +16,7 @@ struct AppDependencies {
     var accommodationRepository: (any AccommodationRepository)? = nil
     var accommodationSearchService: (any AccommodationSearchService)? = nil
     
+    var placeDiscoveryService: (any PlaceDiscoveryService)? = nil
     var placesRepository: (any PlacesRepository)? = nil
     var placeSearchService: (any PlaceSearchService)? = nil
 
@@ -57,6 +58,9 @@ struct AppDependencies {
         if scope == .guest { packingService = SignInRequiredPackingService() }
         else { packingService = BackendPackingListGenerationService(client: backendClient, weatherService: weatherService) }
         let repository = SwiftDataTripRepository(container: container)
+        let placeSearch = MapKitPlaceSearchService()
+        let discoveryCache = PlaceDiscoveryCache()
+        let discovery = MapKitPlaceDiscoveryService(search: placeSearch, cache: discoveryCache)
         return AppDependencies(
             backendHTTPClient: backendClient,
             packingListGenerationService: packingService,
@@ -65,9 +69,10 @@ struct AppDependencies {
             locationSearchService: MapKitLocationSearchService(),
             accommodationRepository: repository,
             accommodationSearchService: MapKitAccommodationSearchService(),
+            placeDiscoveryService: discovery,
             placesRepository: repository,
-            placeSearchService: MapKitPlaceSearchService(),
-            itineraryGenerationService: BackendItineraryGenerationService(client: backendClient, repository: repository, weatherService: weatherService, isGuest: scope == .guest),
+            placeSearchService: placeSearch,
+            itineraryGenerationService: BackendItineraryGenerationService(client: backendClient, repository: repository, weatherService: weatherService, isGuest: scope == .guest, placeSearchService: placeSearch, discovery: discovery, recommendationCache: discoveryCache),
             itineraryDirectionsService: MapKitItineraryDirectionsService(), itineraryRepository: repository, budgetRepository: repository, exchangeRateService: FrankfurterExchangeRateService()
         ).scoped(to: SessionLifetime())
     }
