@@ -1,0 +1,39 @@
+using System.Globalization;
+using System.Text;
+
+namespace SmartTrip.Api.Features.PlaceEnrichment;
+
+public static class CatalogCacheKey
+{
+    public static string Facts(Guid entityId) => $"facts:v1:{Id(entityId)}";
+    public static string Description(Guid entityId, string language) => $"description:v1:{Id(entityId)}:{Language(language)}";
+    public static string Photos(Guid entityId) => $"images:v1:{Id(entityId)}:commons:depicts";
+    public static string Covers(Guid entityId) => $"covers:v1:{Id(entityId)}:unsplash:landscape:v1";
+
+    public static string Language(string language)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(language);
+        // Explicit language tags only; do not silently map unknown languages to a fallback.
+        if (language.Length > 35 || language.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-'))
+            throw new ArgumentException("Invalid language tag.", nameof(language));
+        var culture = CultureInfo.GetCultureInfo(language);
+        if (string.IsNullOrEmpty(culture.Name)) throw new ArgumentException("A language is required.", nameof(language));
+        return culture.Name.ToLowerInvariant();
+    }
+
+    public static string NormalizeName(string name) => string.Join(' ', name.Normalize(NormalizationForm.FormKC)
+        .Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
+
+    private static string Id(Guid id) => id != Guid.Empty ? id.ToString("N") : throw new ArgumentException("An entity ID is required.", nameof(id));
+}
+
+public sealed class CatalogCacheOptions
+{
+    public TimeSpan FactsTtl { get; set; } = TimeSpan.FromDays(30);
+    public TimeSpan DescriptionTtl { get; set; } = TimeSpan.FromDays(7);
+    public TimeSpan PhotosTtl { get; set; } = TimeSpan.FromDays(7);
+    public TimeSpan CoversTtl { get; set; } = TimeSpan.FromDays(1);
+    public TimeSpan NegativeTtl { get; set; } = TimeSpan.FromHours(6);
+    public bool IsValid() => new[] { FactsTtl, DescriptionTtl, PhotosTtl, CoversTtl, NegativeTtl }
+        .All(ttl => ttl > TimeSpan.Zero && ttl <= TimeSpan.FromDays(365));
+}

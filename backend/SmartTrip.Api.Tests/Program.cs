@@ -6,6 +6,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
 using SmartTrip.Api;
 
+if (args.Contains("--place-catalog-only", StringComparer.Ordinal)) { await PlaceCatalogChecks.RunAsync(args.Contains("--postgres", StringComparer.Ordinal)); return; }
+
+await PlaceCatalogChecks.RunAsync(false);
+
 if (args.Contains("--itinerary-only", StringComparer.Ordinal)) { await ItineraryChecks.RunAsync(); return; }
 
 await LlmChecks.RunAsync();

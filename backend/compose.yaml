@@ -1,0 +1,19 @@
+name: smarttrip
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: smarttrip_catalog
+      POSTGRES_USER: smarttrip
+      POSTGRES_PASSWORD: ${SMARTTRIP_POSTGRES_PASSWORD:?Set SMARTTRIP_POSTGRES_PASSWORD in backend/.env}
+    ports:
+      - "127.0.0.1:${SMARTTRIP_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - place_catalog_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smarttrip -d smarttrip_catalog"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  place_catalog_data:

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SmartTrip.Api.Data.PlaceEnrichment;
 using System.Security.Claims;
 using FirebaseAdmin;
 using Google.Apis.Auth.OAuth2;
@@ -35,6 +36,7 @@ public static class SmartTripHost
             context.ProblemDetails.Extensions.TryAdd("code", CodeFor(context.ProblemDetails.Status ?? 500));
         });
         builder.Services.AddHealthChecks();
+        builder.Services.AddPlaceCatalog(builder.Configuration);
         builder.Services.AddLlmClient();
         builder.Services.AddTransient<PackingListGenerator>();
         builder.Services.AddTransient<ItineraryGenerator>();
