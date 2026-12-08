@@ -26,10 +26,15 @@ struct AppDependencies {
     var budgetRepository: (any BudgetRepository)? = nil
     var exchangeRateService: (any ExchangeRateService)? = nil
 
+    var placeEnrichmentRepository: (any PlaceEnrichmentRepository)? = nil
+    var imageLoader: ImageLoader? = nil
+
     var lifetime: SessionLifetime = SessionLifetime()
 
     func invalidate() {
         lifetime.invalidate()
+        placeEnrichmentRepository?.invalidate()
+        imageLoader?.invalidate()
         (tripRepository as? SwiftDataTripRepository)?.invalidate()
         backendHTTPClient.invalidate()
     }
@@ -73,7 +78,9 @@ struct AppDependencies {
             placesRepository: repository,
             placeSearchService: placeSearch,
             itineraryGenerationService: BackendItineraryGenerationService(client: backendClient, repository: repository, weatherService: weatherService, isGuest: scope == .guest, placeSearchService: placeSearch, discovery: discovery, recommendationCache: discoveryCache),
-            itineraryDirectionsService: MapKitItineraryDirectionsService(), itineraryRepository: repository, budgetRepository: repository, exchangeRateService: FrankfurterExchangeRateService()
+            itineraryDirectionsService: MapKitItineraryDirectionsService(), itineraryRepository: repository, budgetRepository: repository, exchangeRateService: FrankfurterExchangeRateService(),
+            placeEnrichmentRepository: BackendPlaceEnrichmentRepository(client: backendClient),
+            imageLoader: ImageLoader()
         ).scoped(to: SessionLifetime())
     }
 }
