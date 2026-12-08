@@ -72,6 +72,7 @@ extension SwiftDataTripRepository: PlacesRepository {
                 throw PlaceError.placeNotFound
             }
             
+            try validateItineraryDeletion(tripID: tripID, destinationID: destinationID, placeID: id, context: context)
             destination.places.removeAll {
                 $0.persistentModelID == record.persistentModelID
             }

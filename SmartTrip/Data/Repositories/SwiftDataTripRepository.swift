@@ -39,6 +39,12 @@ final class SwiftDataTripRepository: TripRepository {
             )
             let allDestinations = try context.fetch(FetchDescriptor<DestinationRecord>())
             let oldDestinations = record.destinations
+            let incomingIDs = Set(trip.destinations.map(\.id))
+            for oldDestination in oldDestinations {
+                if let id = oldDestination.stableID, !incomingIDs.contains(id) {
+                    try validateItineraryDeletion(tripID: trip.id, destinationID: id, context: context)
+                }
+            }
             var destinations: [DestinationRecord] = []
 
             for (index, destination) in trip.destinations.enumerated() {
@@ -104,7 +110,9 @@ final class SwiftDataTripRepository: TripRepository {
             let retainedIDs = Set(trip.destinations.map(\.id))
             for destination in oldDestinations {
                 guard let id = destination.stableID else { throw TripRepositoryError.invalidStoredIdentity }
-                if !retainedIDs.contains(id) { context.delete(destination) }
+                if !retainedIDs.contains(id) {
+                    context.delete(destination)
+                }
             }
             for checklist in try checklistRecords(tripID: trip.id, in: context) {
                 for item in checklist.items where !item.isGeneral {
@@ -122,6 +130,7 @@ final class SwiftDataTripRepository: TripRepository {
     func deleteTrip(id: UUID) throws {
         let context = try makeContext()
         guard let trip = try record(id: id, in: context) else { throw TripRepositoryError.tripNotFound }
+        try validateItineraryDeletion(tripID: id, context: context)
         do {
             for checklist in try checklistRecords(tripID: id, in: context) { context.delete(checklist) }
             for budget in try context.fetch(FetchDescriptor<BudgetRecord>(predicate: #Predicate { $0.tripID == id })) { context.delete(budget) }
