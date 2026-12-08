@@ -82,12 +82,19 @@ extension SwiftDataTripRepository {
             places: try fetchPlaces(tripID: tripID, destinationID: destinationID), days: try itineraryDays(tripID: tripID, destinationID: destinationID),
             accommodation: try accommodation(tripID: tripID, destinationID: destinationID), timeZoneID: timeZoneID)
     }
-    func applyItineraryProposal(_ proposal: ItineraryProposal) throws {
+    private func currentContext(for proposal: ItineraryProposal) throws -> PreparedItineraryContext {
         try Task.checkCancellation()
-        let context = try makeContext()
+        _ = try makeContext()
         let current = try itineraryGenerationInput(tripID: proposal.input.tripID, destinationID: proposal.input.destination.id, timeZoneID: proposal.input.timeZoneID)
         let prepared = try ItineraryContextBuilder().prepare(current, settings: proposal.settings)
         guard prepared.fingerprint == proposal.fingerprint else { throw ItineraryGenerationError.staleProposal }
+        return prepared
+    }
+    func validateItineraryProposal(_ proposal: ItineraryProposal) throws { _ = try currentContext(for: proposal) }
+    func applyItineraryProposal(_ proposal: ItineraryProposal) throws {
+        let prepared = try currentContext(for: proposal)
+        let current = prepared.input
+        let context = try makeContext()
         let originalIDs = Set(current.days.filter { prepared.targetDates.contains($0.date) }.flatMap(\.items).map(\.id))
         var newIDs: [String: UUID] = [:]
         for day in proposal.days { for item in day.items where !originalIDs.contains(item.id) { newIDs["\(day.date):\(item.sortIndex)"] = item.id } }

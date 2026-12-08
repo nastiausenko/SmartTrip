@@ -77,6 +77,7 @@ struct ItineraryCalendar {
 }
 @MainActor protocol ItineraryRepository {
     func itineraryGenerationInput(tripID: UUID, destinationID: UUID, timeZoneID: String) throws -> ItineraryGenerationInput
+    func validateItineraryProposal(_ proposal: ItineraryProposal) throws
     func applyItineraryProposal(_ proposal: ItineraryProposal) throws
     func itineraryDays(tripID: UUID, destinationID: UUID) throws -> [ItineraryDay]
     func saveItineraryDay(_ day: ItineraryDay, tripID: UUID) throws

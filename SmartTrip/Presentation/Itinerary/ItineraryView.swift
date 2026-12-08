@@ -21,6 +21,8 @@ struct DestinationItineraryCard: View {
     @Environment(\.itineraryRepository) private var repository
     @State private var model = ItineraryViewModel()
     @State private var route: String?
+    @Environment(\.itineraryGenerationService) private var generationService
+    @State private var optimization: ItineraryOptimizationViewModel?
     @State private var showWeather = false
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -42,7 +44,7 @@ struct DestinationItineraryCard: View {
                 PlanningDayStrip(model: model, weather: weatherModel.weather) { route = $0 }
             }
             PlanningWeatherStatus(model: weatherModel, retry: retryWeather)
-            PlanningAction(title: "Plan with AI", symbol: "sparkles")
+            PlanningAction(title: "Plan with AI", symbol: "sparkles", action: openOptimization)
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
         .background(.white, in: RoundedRectangle(cornerRadius: 20))
@@ -52,7 +54,14 @@ struct DestinationItineraryCard: View {
         .navigationDestination(item: $route) { date in
             ItineraryView(destination: destination, tripID: tripID, initialDate: date, weatherModel: weatherModel)
         }
+        .sheet(item: $optimization) { optimization in
+            ItineraryOptimizationSheet(destination: destination, selectedDate: model.dates.contains(model.selectedDate ?? "") ? model.selectedDate : nil, onApplied: load, model: optimization)
+        }
         .sheet(isPresented: $showWeather) { PlanningWeatherSheet(model: weatherModel, name: destination.name) }
+    }
+    private func openOptimization() {
+        let date = model.dates.contains(model.selectedDate ?? "") ? model.selectedDate : nil
+        optimization = ItineraryOptimizationViewModel(tripID: tripID, destinationID: destination.id, timeZoneID: model.savedDays.first?.timeZoneID ?? TimeZone.current.identifier, selectedDate: date, scope: .entireStay, service: generationService, repository: repository)
     }
     private func load() { model.load(destination: destination, tripID: tripID, repository: repository) }
 }
@@ -78,6 +87,8 @@ struct ItineraryView: View {
     @State private var showNotes = false
     @State private var actionError: String?
     @State private var model = ItineraryViewModel()
+    @Environment(\.itineraryGenerationService) private var generationService
+    @State private var optimization: ItineraryOptimizationViewModel?
     @State private var showWeather = false
     var body: some View {
         ScrollView {
@@ -107,7 +118,7 @@ struct ItineraryView: View {
                         Text(model.selectedDay?.notes.isEmpty == false ? model.selectedDay?.notes ?? "" : "No notes for this day")
                             .font(.subheadline).foregroundStyle(TripStyle.secondary)
                     }.onTapGesture { showNotes = true }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(.white, in: RoundedRectangle(cornerRadius: 20))
-                    PlanningAction(title: "Optimize with AI", symbol: "sparkles")
+                    PlanningAction(title: "Optimize with AI", symbol: "sparkles", action: openOptimization)
                 }
             }.padding(16).padding(.bottom, 20)
         }
@@ -142,7 +153,14 @@ struct ItineraryView: View {
             }
         }
         .alert("Itinerary", isPresented: Binding(get: { actionError != nil || planning.error != nil }, set: { if !$0 { actionError = nil; planning.error = nil } })) { Button("OK") {} } message: { Text(actionError ?? planning.error ?? "") }
+        .sheet(item: $optimization) { optimization in
+            ItineraryOptimizationSheet(destination: destination, selectedDate: model.dates.contains(model.selectedDate ?? "") ? model.selectedDate : nil, onApplied: load, model: optimization)
+        }
         .sheet(isPresented: $showWeather) { PlanningWeatherSheet(model: weatherModel, name: destination.name) }
+    }
+    private func openOptimization() {
+        let date = model.dates.contains(model.selectedDate ?? "") ? model.selectedDate : nil
+        optimization = ItineraryOptimizationViewModel(tripID: tripID, destinationID: destination.id, timeZoneID: model.savedDays.first?.timeZoneID ?? TimeZone.current.identifier, selectedDate: date, scope: date == nil ? .entireStay : .selectedDay, service: generationService, repository: repository)
     }
     private func load() {
         model.load(destination: destination, tripID: tripID, repository: repository)
@@ -175,25 +193,7 @@ struct ItineraryView: View {
             }
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 HStack(alignment: .top, spacing: 14) {
-                    VStack(spacing: 0) {
-                        Circle().stroke(TripStyle.blue, lineWidth: 2).frame(width: 12, height: 12)
-                        Rectangle().fill(TripStyle.blue.opacity(0.25)).frame(width: 2).frame(minHeight: 54).opacity(index == items.count - 1 ? 0 : 1)
-                    }.frame(width: 14)
-                    let place = planning.places.first { $0.id == item.savedPlaceID }
-                    let category = place?.category ?? item.placeCategory
-                    Image(systemName: category?.systemImage ?? "calendar")
-                        .font(.system(size: 22)).foregroundStyle(TripStyle.blue)
-                        .frame(width: 42, height: 48).background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 12))
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(item.title).font(.headline).fixedSize(horizontal: false, vertical: true)
-                        Text(category?.title ?? "Custom activity").font(.caption).foregroundStyle(TripStyle.secondary)
-                        if item.startMinute != nil || item.durationMinutes != nil {
-                            HStack(spacing: 10) {
-                                if let minute = item.startMinute { Label(model.startTime(minute), systemImage: "clock") }
-                                if let duration = item.durationMinutes { Text(model.duration(duration)) }
-                            }.font(.caption).foregroundStyle(TripStyle.secondary)
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
+                    ItineraryTimelineRow(item: item, category: planning.places.first { $0.id == item.savedPlaceID }?.category ?? item.placeCategory, isLast: index == items.count - 1)
                     Menu {
                         Button("Edit", systemImage: "pencil") { activityDraft = ItineraryActivityDraft(item: item) }
                         if let repository, let day = currentDay {
@@ -220,13 +220,13 @@ struct ItineraryView: View {
 struct PlanningAction: View {
     let title: String
     let symbol: String
+    var action: (() -> Void)? = nil
     var body: some View {
-        Button {} label: {
+        Button { action?() } label: {
             Label(title, systemImage: symbol).font(.system(size: 15, weight: .semibold))
                 .frame(maxWidth: .infinity).padding(.vertical, 14)
                 .background(TripStyle.panel, in: Capsule())
-        }.buttonStyle(.plain).foregroundStyle(TripStyle.blue).disabled(true)
-            .accessibilityHint("Not available yet")
+        }.buttonStyle(.plain).foregroundStyle(TripStyle.blue).disabled(action == nil)
     }
 }
 struct PlanningWeatherStatus: View {
