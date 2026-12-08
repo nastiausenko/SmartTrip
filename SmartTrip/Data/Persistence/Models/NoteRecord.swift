@@ -12,4 +12,4 @@ extension TripSchemaV2 {
     }
 }
 
-typealias NoteRecord = TripSchemaV4.Note
+typealias NoteRecord = TripSchemaV5.Note

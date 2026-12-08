@@ -4,7 +4,7 @@ import SwiftData
 extension SwiftDataTripRepository: AccommodationRepository {
     func accommodation(tripID: UUID, destinationID: UUID) throws -> Accommodation? {
         let context = try makeContext()
-        let destination = try accommodationDestination(tripID: tripID, destinationID: destinationID, context: context)
+        let destination = try destinationRecord(tripID: tripID, destinationID: destinationID, in: context)
         guard let record = destination.accommodation else { return nil }
         let result = Accommodation(id: record.id, destinationID: destinationID, name: record.name,
                                    address: record.address,
@@ -18,7 +18,7 @@ extension SwiftDataTripRepository: AccommodationRepository {
         try accommodation.validate()
         let context = try makeContext()
         do {
-            let destination = try accommodationDestination(tripID: tripID, destinationID: accommodation.destinationID, context: context)
+            let destination = try destinationRecord(tripID: tripID, destinationID: accommodation.destinationID, in: context)
             let id = accommodation.id
             let matches = try context.fetch(FetchDescriptor<AccommodationRecord>(predicate: #Predicate { $0.id == id }))
             guard matches.allSatisfy({ $0.persistentModelID == destination.accommodation?.persistentModelID }),
@@ -49,7 +49,7 @@ extension SwiftDataTripRepository: AccommodationRepository {
     func deleteAccommodation(tripID: UUID, destinationID: UUID) throws {
         let context = try makeContext()
         do {
-            let destination = try accommodationDestination(tripID: tripID, destinationID: destinationID, context: context)
+            let destination = try destinationRecord(tripID: tripID, destinationID: destinationID, in: context)
             if let record = destination.accommodation {
                 destination.accommodation = nil
                 context.delete(record)
@@ -61,11 +61,11 @@ extension SwiftDataTripRepository: AccommodationRepository {
         }
     }
 
-    private func accommodationDestination(tripID: UUID, destinationID: UUID, context: ModelContext) throws -> DestinationRecord {
-        let trips = try context.fetch(FetchDescriptor<TripRecord>(predicate: #Predicate { $0.stableID == tripID }))
-        guard trips.count == 1, let trip = trips.first else { throw TripRepositoryError.tripNotFound }
-        let matches = trip.destinations.filter { $0.stableID == destinationID }
-        guard matches.count == 1, let destination = matches.first else { throw AccommodationError.destinationNotFound }
-        return destination
-    }
+//    private func accommodationDestination(tripID: UUID, destinationID: UUID, context: ModelContext) throws -> DestinationRecord {
+//        let trips = try context.fetch(FetchDescriptor<TripRecord>(predicate: #Predicate { $0.stableID == tripID }))
+//        guard trips.count == 1, let trip = trips.first else { throw TripRepositoryError.tripNotFound }
+//        let matches = trip.destinations.filter { $0.stableID == destinationID }
+//        guard matches.count == 1, let destination = matches.first else { throw AccommodationError.destinationNotFound }
+//        return destination
+//    }
 }

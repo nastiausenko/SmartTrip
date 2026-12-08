@@ -47,4 +47,4 @@ extension TripSchemaV2 {
     }
 }
 
-typealias TripRecord = TripSchemaV4.Trip
+typealias TripRecord = TripSchemaV5.Trip

@@ -13,12 +13,14 @@ protocol TripRepository {
 
 enum TripRepositoryError: LocalizedError, Equatable {
     case tripNotFound
+    case destinationNotFound
     case invalidStoredIdentity
     case destinationBelongsToAnotherTrip
 
     var errorDescription: String? {
         switch self {
         case .tripNotFound: "This trip no longer exists."
+        case .destinationNotFound: "This destination is no longer available in this trip."
         case .invalidStoredIdentity: "The stored trip data could not be read."
         case .destinationBelongsToAnotherTrip: "This stop already belongs to another trip."
         }

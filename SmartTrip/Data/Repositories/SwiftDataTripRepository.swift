@@ -117,6 +117,26 @@ final class SwiftDataTripRepository: TripRepository {
             throw error
         }
     }
+    
+    func destinationRecord(tripID: UUID, destinationID: UUID, in context: ModelContext) throws -> DestinationRecord {
+        guard let trip = try record(id: tripID, in: context) else {
+            throw TripRepositoryError.tripNotFound
+        }
+
+        let matches = trip.destinations.filter {
+            $0.stableID == destinationID
+        }
+
+        guard matches.count <= 1 else {
+            throw TripRepositoryError.invalidStoredIdentity
+        }
+
+        guard let destination = matches.first else {
+            throw TripRepositoryError.destinationNotFound
+        }
+
+        return destination
+    }
 
     func makeContext() throws -> ModelContext {
         guard isActive else { throw CancellationError() }
