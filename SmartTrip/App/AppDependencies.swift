@@ -28,11 +28,13 @@ struct AppDependencies {
 
     var placeEnrichmentRepository: (any PlaceEnrichmentRepository)? = nil
     var imageLoader: ImageLoader? = nil
+    var destinationPhotos: DestinationPhotoPrefetcher? = nil
 
     var lifetime: SessionLifetime = SessionLifetime()
 
     func invalidate() {
         lifetime.invalidate()
+        destinationPhotos?.invalidate()
         placeEnrichmentRepository?.invalidate()
         imageLoader?.invalidate()
         (tripRepository as? SwiftDataTripRepository)?.invalidate()
@@ -63,6 +65,10 @@ struct AppDependencies {
         if scope == .guest { packingService = SignInRequiredPackingService() }
         else { packingService = BackendPackingListGenerationService(client: backendClient, weatherService: weatherService) }
         let repository = SwiftDataTripRepository(container: container)
+        let enrichment = BackendPlaceEnrichmentRepository(client: backendClient)
+        let imageLoader = ImageLoader()
+        let prefetch = DestinationPhotoPrefetcher(repository: enrichment, loader: imageLoader)
+        repository.destinationPhotos = prefetch
         let placeSearch = MapKitPlaceSearchService()
         let discoveryCache = PlaceDiscoveryCache()
         let discovery = MapKitPlaceDiscoveryService(search: placeSearch, cache: discoveryCache)
@@ -79,8 +85,8 @@ struct AppDependencies {
             placeSearchService: placeSearch,
             itineraryGenerationService: BackendItineraryGenerationService(client: backendClient, repository: repository, weatherService: weatherService, isGuest: scope == .guest, placeSearchService: placeSearch, discovery: discovery, recommendationCache: discoveryCache),
             itineraryDirectionsService: MapKitItineraryDirectionsService(), itineraryRepository: repository, budgetRepository: repository, exchangeRateService: FrankfurterExchangeRateService(),
-            placeEnrichmentRepository: BackendPlaceEnrichmentRepository(client: backendClient),
-            imageLoader: ImageLoader()
+            placeEnrichmentRepository: enrichment,
+            imageLoader: imageLoader, destinationPhotos: prefetch
         ).scoped(to: SessionLifetime())
     }
 }

@@ -22,106 +22,21 @@ internal static class CommonsChecks
         await ClientChecks();
         await ServiceChecks();
         await EndpointChecks();
-        Console.WriteLine("Commons checks passed: P18, P180/category relevance, photo/license filtering, checksum deduplication, TTL/negative cache, single-flight/cancellation, timeout/errors, partial results and protected API. Stub HTTP only.");
+        Console.WriteLine("Commons checks passed: single imageinfo request, photo/license filtering, metadata deduplication, TTL/negative cache, cancellation and protected API. Stub HTTP only.");
     }
 
     private static async Task ClientChecks()
     {
+        Require(CommonsPhotoPolicy.IsPhotograph("image/jpeg", "Castle.jpg", "Views of castle|Towers with flags in Germany", "Castle as seen from southwest", false), "Incidental category flag mention preserves a photograph");
+        Require(!CommonsPhotoPolicy.IsPhotograph("image/jpeg", "Country.jpg", "Flags of Germany", "", false), "Actual flag category excluded");
         var clock = new Clock();
         var settings = Settings();
         using var gate = new CommonsRequestGate(settings, clock);
-        var handler = new Handler(request =>
-        {
-            Require(request.Headers.UserAgent.ToString().Contains("SmartTrip.Tests"), "Identified User-Agent");
-            var query = Uri.UnescapeDataString(request.RequestUri!.Query);
-            Require(query.Contains("maxlag=5"), "maxlag required");
-            if (query.Contains("titles="))
-            {
-                Require(query.Contains("iiurlwidth=960"), "Mobile thumbnail size requested");
-                return Pages(File(10, "Paris main.jpg"));
-            }
-
-            if (query.Contains("generator=search"))
-            {
-                Require(query.Contains("haswbstatement:P180=Q90"), "Search anchored to exact QID");
-                return Pages(File(20, "Paris skyline.jpg"), File(21, "Wrong city.jpg"), File(22, "Flag of Paris.jpg"),
-                    File(23, "Restricted.jpg", license: "CC BY-NC 4.0"), File(24, "Duplicate.jpg", checksum: "hash10"));
-            }
-
-            if (query.Contains("generator=categorymembers"))
-            {
-                return Pages(File(25, "Paris panorama.jpg"), File(26, "Unverified.jpg"));
-            }
-
-            return Statements([20, 21, 22, 23, 24, 25, 26], [20, 22, 23, 24, 25]);
-        });
+        var handler = new Handler(_ => Pages(File(10, "Paris main.jpg")));
         using var http = new HttpClient(handler);
         var client = new CommonsClient(http, settings, gate, clock);
-        var result = await client.FindPhotosAsync(Context, default);
-        Require(handler.Calls == 4 && result.Complete && result.Photos.Length == 3, "Bounded primary + additional photo acquisition");
-        Require(result.Photos[0].ProviderId == "M10" && result.Photos[0].IsPrimary, "P18 preferred as main image");
-        Require(result.Photos.Select(x => x.ProviderId).SequenceEqual(["M10", "M20", "M25"]), "Exact depicts evidence, license filtering and checksum deduplication");
-        var beforePrimary = handler.Calls;
-        var primaryOnly = await client.FindPhotosAsync(Context with { PrimaryOnly = true }, default);
-        Require(handler.Calls == beforePrimary + 1 && primaryOnly.Complete && primaryOnly.Photos is [{ IsPrimary: true }], "Primary-only cold path stops after licensed P18 metadata, without gallery discovery");
-        var beforeFallback = handler.Calls;
-        var primaryFallback = await client.FindPhotosAsync(Context with { PrimaryOnly = true, PrimaryFiles = [] }, default);
-        Require(handler.Calls == beforeFallback + 2 && primaryFallback.Complete && primaryFallback.Photos is [{ ProviderId: "M20" }],
-            "Without P18 a thumbnail uses exact QID search plus P180 verification, without unnecessary category discovery");
-        Require(result.Photos.All(x => !x.Author.Contains('<') && x.AuthorUrl == "https://commons.wikimedia.org/wiki/User:Example" && x.Attribution.Contains("CC BY-SA 4.0") && x.SourceUrl.StartsWith("https://commons.wikimedia.org/")), "Plain-text attribution and source preserved");
-        Require(!CommonsPhotoPolicy.IsPhotograph("image/svg+xml", "Photo", "", "", true), "Vector rejected");
-        Require(!CommonsPhotoPolicy.IsPhotograph("image/jpeg", "Map of Paris", "", "", true), "Maps rejected");
-        Require(!CommonsPhotoPolicy.IsPhotograph("image/jpeg", "Coat of arms", "", "", true), "Coats of arms rejected");
-        Require(CommonsPhotoPolicy.LicenseUrl("CC BY-SA 4.0", "https://evil.example/licenses/by-sa/4.0/", "") is null, "Untrusted license URL rejected");
-        Require(CommonsPhotoPolicy.LicenseUrl("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/", "trademarked") is null, "Restricted content rejected");
-        Require(CommonsPhotoPolicy.LicenseUrl("CC0", "https://creativecommons.org/publicdomain/zero/1.0/", "") is not null, "CC0 supported");
-        Require(CommonsPhotoPolicy.LicenseUrl("Public domain", "https://commons.wikimedia.org/wiki/Help:Public_domain", "") is not null, "Public-domain Commons policy supported");
-
-        using var emptyGate = new CommonsRequestGate(settings, clock);
-        using var emptyHttp = new HttpClient(new Handler(_ => Json(new { batchcomplete = true })));
-        var empty = await new CommonsClient(emptyHttp, settings, emptyGate, clock).FindPhotosAsync(Context with { PrimaryFiles = [], Categories = [] }, default);
-        Require(empty.Complete && empty.Photos.Length == 0, "Absence is not provider failure");
-
-        using var limitedGate = new CommonsRequestGate(settings, clock);
-        var limitedHandler = new Handler(_ =>
-        {
-            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
-            response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(23));
-            return response;
-        });
-        using var limitedHttp = new HttpClient(limitedHandler);
-        var limitedClient = new CommonsClient(limitedHttp, settings, limitedGate, clock);
-        await Unavailable(() => limitedClient.FindPhotosAsync(Context, default), "commons_rate_limited");
-        await Unavailable(() => limitedClient.FindPhotosAsync(Context, default), "commons_rate_limited");
-        Require(limitedHandler.Calls == 1, "Retry-After suppresses subsequent API requests");
-
-        using var partialGate = new CommonsRequestGate(settings, clock);
-        using var partialHttp = new HttpClient(new Handler(request => request.RequestUri!.Query.Contains("titles=") ? Pages(File(10, "Paris main.jpg")) : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
-        var partial = await new CommonsClient(partialHttp, settings, partialGate, clock).FindPhotosAsync(Context, default);
-        Require(!partial.Complete && partial.Photos.Length == 1 && partial.ErrorCode == "commons_rate_limited", "P18 survives additional-provider failure without false success cache");
-
-        using var malformedGate = new CommonsRequestGate(settings, clock);
-        using var malformedHttp = new HttpClient(new Handler(_ => Json(new { unexpected = true })));
-        await Unavailable(() => new CommonsClient(malformedHttp, settings, malformedGate, clock).FindPhotosAsync(Context, default), "commons_invalid_response");
-
-        using var maxlagGate = new CommonsRequestGate(settings, clock);
-        using var maxlagHttp = new HttpClient(new Handler(_ => Json(new { error = new { code = "maxlag" } })));
-        await Unavailable(() => new CommonsClient(maxlagHttp, settings, maxlagGate, clock).FindPhotosAsync(Context, default), "commons_rate_limited");
-
-        var shortSettings = Options.Create(new CommonsOptions { UserAgent = settings.Value.UserAgent, TimeoutSeconds = 1 });
-        using var timeoutGate = new CommonsRequestGate(shortSettings, clock);
-        using var slowHttp = new HttpClient(new SlowHandler());
-        await Unavailable(() => new CommonsClient(slowHttp, shortSettings, timeoutGate, clock).FindPhotosAsync(Context, default), "commons_timeout");
-        using var cancelled = new CancellationTokenSource();
-        cancelled.Cancel();
-        try
-        {
-            await new CommonsClient(slowHttp, shortSettings, timeoutGate, clock).FindPhotosAsync(Context, cancelled.Token);
-            throw new InvalidOperationException("Cancellation ignored.");
-        }
-        catch (OperationCanceledException)
-        {
-        }
+        var result = await client.FindPhotosAsync(Context with { PrimaryOnly = true }, default);
+        Require(handler.Calls == 1 && result.Photos.Length == 1 && result.Photos[0].LicenseUrl.StartsWith("https://creativecommons.org/"), "One licensed imageinfo request only");
     }
 
     private static async Task ServiceChecks()

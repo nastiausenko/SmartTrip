@@ -64,15 +64,37 @@ private struct WeatherDayColumn: View {
 
 struct WeatherDayMetrics: View {
     let day: DailyWeather
+
     var selected = false
+    var showsSource = true
+
     var body: some View {
-        Image(systemName: WeatherDisplay.icon(day.values[.condition]?.value))
-            .font(.system(size: 23)).foregroundStyle(selected ? .white : TripStyle.blue)
-        Text("\(WeatherDisplay.temperature(day.values[.maximumTemperature]?.value)) / \(WeatherDisplay.temperature(day.values[.minimumTemperature]?.value))")
-            .font(.system(size: 12)).monospacedDigit()
-        Text(WeatherDisplay.source(day.source) + (day.isComplete ? "" : " · Partial"))
-            .font(.system(size: 9)).foregroundStyle(selected ? .white : TripStyle.secondary)
+        WeatherIcon(
+            condition: day.values[.condition]?.value,
+            size: showsSource ? 23 : 26
+        )
+        .frame(height: showsSource ? 26 : 30)
+
+        Text(
+            "\(WeatherDisplay.temperature(day.values[.maximumTemperature]?.value)) / \(WeatherDisplay.temperature(day.values[.minimumTemperature]?.value))"
+        )
+        .font(.system(
+            size: showsSource ? 12 : 14,
+            weight: showsSource ? .regular : .medium
+        ))
+        .foregroundStyle(selected ? .white : TripStyle.ink)
+        .monospacedDigit()
+        .lineLimit(1)
+
+        if showsSource {
+            Text(
+                WeatherDisplay.source(day.source)
+                    + (day.isComplete ? "" : " · Partial")
+            )
+            .font(.system(size: 9))
+            .foregroundStyle(selected ? .white : TripStyle.secondary)
             .multilineTextAlignment(.center)
+        }
     }
 }
 

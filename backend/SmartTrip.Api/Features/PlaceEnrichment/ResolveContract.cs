@@ -39,30 +39,32 @@ public static partial class ResolveContract
 }
 
 // Immutable, independently sourced data; request hints must never be copied here.
-public sealed record WikidataName(string Language, string Value, bool Preferred);
-public sealed record WikidataSitelink(string Wiki, string Title, string Url);
-public sealed record WikidataEntity(string Qid, string Revision, WikidataName[] Names, string[] Types,
+public sealed record GeographicName(string Language, string Value, bool Preferred);
+public sealed record GeographicSitelink(string Wiki, string Title, string Url);
+public sealed record GeographicEntitySnapshot(string Qid, string Revision, GeographicName[] Names, string[] Types,
     string[] CountryQids, string? CountryCode, string[] AdminQids, string[] AdminNames,
-    ResolveCoordinate? Coordinate, Dictionary<string, string[]> Facts, WikidataSitelink[] Sitelinks,
-    Guid? CatalogId = null, GeoEntityKind? CatalogKind = null, WikidataEntity[]? ContextEntities = null, DateTimeOffset RetrievedAt = default, DateTimeOffset ExpiresAt = default, WikidataTypeEvidence[]? TypeHierarchy = null);
-public sealed record WikidataLookup(WikidataEntity[] Entities, bool Truncated);
-public interface IWikidataClient
+    ResolveCoordinate? Coordinate, Dictionary<string, string[]> Facts, GeographicSitelink[] Sitelinks,
+    Guid? CatalogId = null, GeoEntityKind? CatalogKind = null, GeographicEntitySnapshot[]? ContextEntities = null, DateTimeOffset RetrievedAt = default, DateTimeOffset ExpiresAt = default, WikidataTypeEvidence[]? TypeHierarchy = null, CatalogProvider Provider = CatalogProvider.Wikidata, WikipediaMetadata? Metadata = null);
+public sealed record GeographicLookup(GeographicEntitySnapshot[] Entities, bool Truncated);
+public interface IGeographicSource
 {
-    Task<WikidataLookup> FindAsync(string name, string language, string? qid, CancellationToken cancellationToken);
-    Task<WikidataLookup> FindAsync(ResolveRequest request, string? qid, CancellationToken cancellationToken) =>
+    Task<GeographicLookup> FindAsync(string name, string language, string? qid, CancellationToken cancellationToken);
+    Task<GeographicLookup> FindAsync(ResolveRequest request, string? qid, CancellationToken cancellationToken) =>
         FindAsync(request.Name, request.Language, qid, cancellationToken);
 }
 public interface IGeographicCatalog
 {
-    Task<WikidataEntity[]> FindAsync(ResolveRequest request, CancellationToken cancellationToken);
-    Task<Guid> SaveConfirmedAsync(WikidataEntity entity, GeoEntityKind kind, CancellationToken cancellationToken);
+    Task<GeographicEntitySnapshot[]> FindAsync(ResolveRequest request, CancellationToken cancellationToken);
+    Task<Guid> SaveConfirmedAsync(GeographicEntitySnapshot entity, GeoEntityKind kind, CancellationToken cancellationToken);
 }
 public sealed class ResolveIdentityConflictException : Exception;
 
-public sealed class WikidataUnavailableException(string code, int? retryAfter = null) : Exception(code)
+public sealed class GeographicProviderUnavailableException(string code, int? retryAfter = null) : Exception(code)
 {
     public string Code { get; } = code;
     public int? RetryAfter { get; } = retryAfter;
 }
 
 public sealed record WikidataTypeEvidence(string Qid, string Revision, string[] Parents, DateTimeOffset RetrievedAt);
+
+public sealed record WikipediaMetadata(string? Image, string? Description, string Language, string Url);

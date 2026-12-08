@@ -25,103 +25,29 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
-        var budget = options.MaxRequestsPerFetch;
-        var candidates = new Dictionary<long, FileCandidate>();
         var primary = new List<CommonsPhoto>();
-
-        async Task<JsonDocument> Request(string query)
-        {
-            budget--;
-            if (budget < 0)
-            {
-                throw new CommonsUnavailableException("commons_request_budget");
-            }
-
-            return await RequestAsync(query, deadline.Token);
-        }
 
         try
         {
             if (entity.PrimaryFiles.Length > 0)
             {
-                var titles = entity.PrimaryFiles.Take(2).Select(x => "File:" + x.Replace('_', ' '));
-                using var document = await Request("action=query&redirects=1&titles=" + Uri.EscapeDataString(string.Join('|', titles)) + ImageQuery());
+                var titles = entity.PrimaryFiles.Take(1).Select(x => "File:" + x.Replace('_', ' '));
+                using var document = await RequestAsync("action=query&redirects=1&titles=" + Uri.EscapeDataString(string.Join('|', titles)) + ImageQuery(!entity.PrimaryFiles[0].EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) && !entity.PrimaryFiles[0].EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)), deadline.Token);
                 foreach (var file in ParseFiles(document.RootElement, true))
                 {
-                    candidates[file.PageId] = file;
-                    if (ToPhoto(file, "https://www.wikidata.org/wiki/" + entity.Qid) is { } photo)
+                    if (ToPhoto(file, entity.EvidenceUrl ?? "https://www.wikidata.org/wiki/" + entity.Qid) is { } photo)
                     {
                         primary.Add(photo);
                     }
                 }
             }
 
-            if (entity.PrimaryOnly && primary.Count > 0)
+            if (primary.Count > 0)
             {
                 return new CommonsLookup(primary.Take(1).ToArray(), true);
             }
 
-            // Discovery is tied to a QID, never a free-text place-name search.
-            using (var document = await Request("action=query&generator=search&gsrnamespace=6&gsrlimit=" + options.MaxCandidates +
-                "&gsrsearch=" + Uri.EscapeDataString("haswbstatement:P180=" + entity.Qid + " filetype:bitmap") + ImageQuery()))
-            {
-                foreach (var file in ParseFiles(document.RootElement, false))
-                {
-                    candidates.TryAdd(file.PageId, file);
-                }
-            }
-
-            var deferCategory = entity.PrimaryOnly && candidates.Values.Any(file => !file.Primary &&
-                ToPhoto(file, "https://www.wikidata.org/wiki/" + entity.Qid) is not null);
-            if (!deferCategory && entity.Categories.FirstOrDefault() is { } category)
-            {
-                using var document = await Request("action=query&generator=categorymembers&gcmnamespace=6&gcmtype=file&gcmlimit=" + options.MaxCandidates +
-                    "&gcmtitle=" + Uri.EscapeDataString("Category:" + category) + ImageQuery());
-                foreach (var file in ParseFiles(document.RootElement, false))
-                {
-                    candidates.TryAdd(file.PageId, file);
-                }
-            }
-
-            var additional = candidates.Values.Where(x => !x.Primary).Take(options.MaxCandidates * 2).ToArray();
-            var verified = new List<CommonsPhoto>();
-            if (additional.Length > 0)
-            {
-                var ids = additional.Select(x => "M" + x.PageId);
-                using var document = await Request("action=wbgetentities&props=claims&ids=" + string.Join('|', ids));
-                if (!document.RootElement.TryGetProperty("entities", out var entities) || entities.ValueKind != JsonValueKind.Object)
-                {
-                    throw new JsonException();
-                }
-
-                foreach (var file in additional)
-                {
-                    var mediaId = "M" + file.PageId;
-                    if (!entities.TryGetProperty(mediaId, out var media))
-                    {
-                        throw new JsonException();
-                    }
-
-                    if (media.TryGetProperty("missing", out _))
-                    {
-                        continue;
-                    }
-
-                    if (Depicts(media, entity.Qid) && ToPhoto(file, "https://commons.wikimedia.org/wiki/Special:EntityData/" + mediaId) is { } photo)
-                    {
-                        verified.Add(photo);
-                    }
-                }
-            }
-
-            var photos = primary.Concat(verified.OrderBy(x => x.ProviderId, StringComparer.Ordinal))
-                .DistinctBy(x => x.ProviderId)
-                .DistinctBy(x => x.Checksum is { } checksum ? "sha1:" + checksum : x.ProviderId).Take(entity.PrimaryOnly ? 1 : options.MaxPhotos).ToArray();
-            if (deferCategory && photos.Length == 0)
-            {
-                return new CommonsLookup([], false, "commons_candidates_unverified", 60);
-            }
-            return new CommonsLookup(photos, true);
+            return new CommonsLookup([], true);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -144,16 +70,16 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
         {
             if (primary.Count > 0)
             {
-                return new CommonsLookup(primary.Take(entity.PrimaryOnly ? 1 : options.MaxPhotos).ToArray(), false, code, retryAfter);
+                return new CommonsLookup(primary.Take(1).ToArray(), false, code, retryAfter);
             }
 
             throw new CommonsUnavailableException(code, retryAfter);
         }
     }
 
-    private string ImageQuery()
+    private string ImageQuery(bool exif)
     {
-        return "&prop=imageinfo|info&iiprop=url|size|mime|mediatype|sha1|timestamp|extmetadata|metadata&iiurlwidth=" + options.ThumbnailWidth +
+        return "&prop=imageinfo|info&iiprop=url|size|mime|mediatype|sha1|timestamp|extmetadata" + (exif ? "|metadata" : "") + "&iiurlwidth=" + options.ThumbnailWidth +
             "&iiextmetadatalanguage=en&iiextmetadatafilter=Artist|Credit|Attribution|LicenseShortName|LicenseUrl|Restrictions|ImageDescription|Categories|ObjectName";
     }
 
@@ -203,11 +129,8 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
 
         var bodyMs = timing.Elapsed.TotalMilliseconds;
         var document = JsonDocument.Parse(buffer.ToArray(), new JsonDocumentOptions { MaxDepth = 64 });
-        var operation = query.Contains("generator=search", StringComparison.Ordinal) ? "depicts" :
-            query.Contains("generator=categorymembers", StringComparison.Ordinal) ? "category" :
-            query.Contains("action=wbgetentities", StringComparison.Ordinal) ? "mediaInfo" : "primary";
         logger?.LogDebug("Enrichment HTTP provider={Provider} operation={Operation} status={Status} queueMs={QueueMs} headersMs={HeadersMs} bodyMs={BodyMs} parseMs={ParseMs} bytes={Bytes}",
-            "commons", operation, (int)response.StatusCode, queueMs, headersMs, bodyMs - headersMs, timing.Elapsed.TotalMilliseconds - bodyMs, buffer.Length);
+            "commons", "primary", (int)response.StatusCode, queueMs, headersMs, bodyMs - headersMs, timing.Elapsed.TotalMilliseconds - bodyMs, buffer.Length);
         if (document.RootElement.TryGetProperty("error", out var error))
         {
             var code = Text(error, "code");
@@ -238,7 +161,7 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
             throw new JsonException();
         }
 
-        if (!query.TryGetProperty("pages", out var pages) || pages.ValueKind != JsonValueKind.Array || pages.GetArrayLength() > options.MaxCandidates + 2)
+        if (!query.TryGetProperty("pages", out var pages) || pages.ValueKind != JsonValueKind.Array || pages.GetArrayLength() > 2)
         {
             throw new JsonException();
         }
@@ -322,23 +245,6 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
         return new CommonsPhoto("M" + file.PageId.ToString(CultureInfo.InvariantCulture), original, thumbnail, width, height, author, authorUrl,
             license, licenseUrl, attribution, source, file.Revision, checksum?.ToLowerInvariant(),
             description.Length > 2048 ? description[..2048] : description, evidenceUrl, file.Primary, clock.GetUtcNow());
-    }
-
-    private static bool Depicts(JsonElement media, string qid)
-    {
-        if (!media.TryGetProperty("statements", out var statements) && !media.TryGetProperty("claims", out statements))
-        {
-            throw new JsonException();
-        }
-
-        if (!statements.TryGetProperty("P180", out var claims))
-        {
-            return false;
-        }
-
-        return claims.EnumerateArray().Any(claim => Text(claim, "rank") != "deprecated" &&
-            claim.TryGetProperty("mainsnak", out var snak) && Text(snak, "snaktype") == "value" &&
-            snak.TryGetProperty("datavalue", out var data) && Text(data.GetProperty("value"), "id") == qid);
     }
 
     private static string? SafeUrl(string? value, bool image)

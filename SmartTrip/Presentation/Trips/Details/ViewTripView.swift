@@ -8,6 +8,9 @@ import SwiftUI
 import UIKit
 
 struct ViewTripView: View {
+    @State private var geographicNames = GeographicNamesModel()
+    @Environment(\.placeEnrichmentRepository) private var enrichment
+    @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @State private var showEditTrip = false
     @State private var showDestinations = false
@@ -35,7 +38,7 @@ struct ViewTripView: View {
                         tripSummary
                         destinationsSection
 
-                        TripRouteMap(destinations: trip.destinations)
+                        TripRouteMap(destinations: trip.destinations.map { var copy = $0; copy.name = geographicNames.name(.destinationName($0)); return copy })
 
                         additionalDetails
                     }
@@ -50,6 +53,9 @@ struct ViewTripView: View {
         .foregroundStyle(TripStyle.ink)
         .tint(TripStyle.blue)
         .toolbar(.hidden, for: .navigationBar)
+        .task(id: "\(trip.destinations.hashValue):\(locale.identifier)") {
+            await geographicNames.load(trip.destinations.map { .destinationName($0) }, language: locale.language.languageCode?.identifier ?? "en", repository: enrichment)
+        }
         .preference(key: TripTabBarHiddenKey.self, value: true)
         .navigationDestination(isPresented: $showEditTrip) {
             EditView(trip: trip, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip)
@@ -256,7 +262,7 @@ struct ViewTripView: View {
             .clipShape(RoundedRectangle(cornerRadius: 15))
 
             HStack(spacing: 4) {
-                Text(destination.name)
+                Text(trip.destinations.first { $0.id == destination.id }.map { geographicNames.name(.destinationName($0)) } ?? destination.name)
                     .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 0)

@@ -10,9 +10,6 @@ public sealed class CommonsOptions
     public int TimeoutSeconds { get; set; } = 12;
     public int MaxConcurrentRequests { get; set; } = 2;
     public int RequestsPerMinute { get; set; } = 30;
-    public int MaxRequestsPerFetch { get; set; } = 4;
-    public int MaxCandidates { get; set; } = 12;
-    public int MaxPhotos { get; set; } = 6;
     public int ThumbnailWidth { get; set; } = 960;
 
     public bool IsValid()
@@ -20,9 +17,6 @@ public sealed class CommonsOptions
         return TimeoutSeconds is >= 1 and <= 20 &&
             MaxConcurrentRequests is >= 1 and <= 8 &&
             RequestsPerMinute is >= 1 and <= 120 &&
-            MaxRequestsPerFetch is >= 1 and <= 4 &&
-            MaxCandidates is >= 2 and <= 12 &&
-            MaxPhotos is >= 1 and <= 6 &&
             ThumbnailWidth is >= 320 and <= 1280 &&
             (UserAgent is null || UserAgent.Length is > 10 and <= 256 &&
                 !UserAgent.Any(char.IsControl) && (UserAgent.Contains("https://", StringComparison.Ordinal) || UserAgent.Contains('@')));
@@ -44,7 +38,7 @@ public sealed class CommonsRequestGate : IDisposable
         concurrency = new SemaphoreSlim(options.MaxConcurrentRequests);
         rate = new TokenBucketRateLimiter(new TokenBucketRateLimiterOptions
         {
-            TokenLimit = Math.Min(options.RequestsPerMinute, options.MaxConcurrentRequests * options.MaxRequestsPerFetch),
+            TokenLimit = Math.Min(options.RequestsPerMinute, 8),
             TokensPerPeriod = 1,
             ReplenishmentPeriod = TimeSpan.FromMinutes(1d / options.RequestsPerMinute),
             AutoReplenishment = true,

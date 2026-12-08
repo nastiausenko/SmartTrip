@@ -18,52 +18,277 @@ struct DestinationItineraryCard: View {
     let tripID: UUID
     let weatherModel: DestinationWeatherModel
     let retryWeather: () -> Void
-    @Environment(\.itineraryRepository) private var repository
+
+    var onEditDates: (() -> Void)? = nil
+
+    @Environment(\.itineraryRepository)
+    private var repository
+
+    @Environment(\.itineraryGenerationService)
+    private var generationService
+
     @State private var model = ItineraryViewModel()
     @State private var route: String?
-    @Environment(\.itineraryGenerationService) private var generationService
     @State private var optimization: ItineraryOptimizationViewModel?
     @State private var showWeather = false
+
+    private var hasStayDates: Bool {
+        !model.dates.isEmpty
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Label("Itinerary", systemImage: "calendar").font(.headline)
-                Spacer()
-                Button { showWeather = true } label: { Label("Weather", systemImage: "cloud.sun") }
-                    .font(.caption).disabled(weatherModel.weather == nil)
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            header
+
             if let error = model.error {
-                Text(error).font(.caption).foregroundStyle(.orange)
-                Button("Retry itinerary", action: load).font(.caption)
+                errorContent(error)
             }
-            Text("\(model.plannedDays) of \(model.dates.count) days planned")
-                .font(.caption).foregroundStyle(TripStyle.secondary)
-            ProgressView(value: model.dates.isEmpty ? 0 : Double(model.plannedDays) / Double(model.dates.count))
-            if model.allDates.isEmpty { Text("Set arrival and departure dates to plan your stay.").font(.callout).foregroundStyle(TripStyle.secondary) }
-            else {
-                PlanningDayStrip(model: model, weather: weatherModel.weather) { route = $0 }
+
+            if model.allDates.isEmpty {
+                emptyState
+            } else {
+                PlanningDayStrip(
+                    model: model,
+                    weather: weatherModel.weather
+                ) { date in
+                    model.selectedDate = date
+                    route = date
+                }
             }
-            PlanningWeatherStatus(model: weatherModel, retry: retryWeather)
-            PlanningAction(title: "Plan with AI", symbol: "sparkles", action: openOptimization)
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white, in: RoundedRectangle(cornerRadius: 20))
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            .white,
+            in: RoundedRectangle(cornerRadius: 20)
+        )
         .tint(TripStyle.blue)
         .onAppear(perform: load)
-        .onChange(of: destination) { load() }
+        .onChange(of: destination) {
+            load()
+        }
         .navigationDestination(item: $route) { date in
-            ItineraryView(destination: destination, tripID: tripID, initialDate: date, weatherModel: weatherModel)
+            ItineraryView(
+                destination: destination,
+                tripID: tripID,
+                initialDate: date,
+                weatherModel: weatherModel
+            )
         }
         .sheet(item: $optimization) { optimization in
-            ItineraryOptimizationSheet(destination: destination, selectedDate: model.dates.contains(model.selectedDate ?? "") ? model.selectedDate : nil, onApplied: load, model: optimization)
+            ItineraryOptimizationSheet(
+                destination: destination,
+                selectedDate: model.dates.contains(
+                    model.selectedDate ?? ""
+                ) ? model.selectedDate : nil,
+                onApplied: load,
+                model: optimization
+            )
         }
-        .sheet(isPresented: $showWeather) { PlanningWeatherSheet(model: weatherModel, name: destination.name) }
+        .sheet(isPresented: $showWeather) {
+            PlanningWeatherSheet(
+                model: weatherModel,
+                name: destination.name
+            )
+        }
     }
+
+    // MARK: - Header
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Label("Itinerary", systemImage: "calendar")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(TripStyle.ink)
+
+            if hasStayDates {
+                plannedDaysBadge
+            }
+
+            Spacer(minLength: 4)
+
+            weatherButton
+
+            aiButton
+        }
+    }
+
+    private var plannedDaysBadge: some View {
+        Text("\(model.plannedDays)/\(model.dates.count)")
+            .font(.system(size: 12, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(
+                model.plannedDays == model.dates.count
+                    ? TripStyle.blue
+                    : TripStyle.secondary
+            )
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(TripStyle.panel, in: Capsule())
+            .accessibilityLabel(
+                "\(model.plannedDays) of \(model.dates.count) days planned"
+            )
+    }
+
+    // MARK: - Weather button
+
+    private var weatherButton: some View {
+        Button {
+            if weatherModel.weather != nil {
+                showWeather = true
+            } else if weatherModel.canRetry {
+                retryWeather()
+            }
+        } label: {
+            Group {
+                if weatherModel.isLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                } else if weatherModel.weather != nil {
+                    WeatherIcon(condition: 1, size: 23)
+                } else {
+                    Image(systemName: "cloud.sun")
+                        .font(.system(size: 23))
+                        .foregroundStyle(TripStyle.secondary)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .background(
+                TripStyle.panel,
+                in: RoundedRectangle(cornerRadius: 12)
+            )
+            .contentShape(
+                RoundedRectangle(cornerRadius: 12)
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(
+            weatherModel.isLoading ||
+            (weatherModel.weather == nil && !weatherModel.canRetry)
+        )
+        .accessibilityLabel(
+            weatherModel.weather != nil
+                ? "Detailed weather"
+                : "Retry weather"
+        )
+    }
+
+    // MARK: - AI button
+
+    private var canOptimize: Bool {
+        hasStayDates &&
+        generationService != nil &&
+        repository != nil
+    }
+
+    private var aiButton: some View {
+        Button(action: openOptimization) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [
+                            TripStyle.blue,
+                            Color.purple
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: 44, height: 44)
+                .background {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    TripStyle.blue.opacity(0.08),
+                                    Color.purple.opacity(0.08)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
+                .contentShape(
+                    RoundedRectangle(cornerRadius: 12)
+                )
+        }
+        .buttonStyle(.plain)
+        .disabled(!canOptimize)
+        .opacity(canOptimize ? 1 : 0.45)
+        .accessibilityLabel("Plan with AI")
+    }
+
+    // MARK: - Empty state
+
+    private var emptyState: some View {
+        HStack(spacing: 8) {
+            Text("Stay dates not set")
+                .font(.system(size: 14))
+                .foregroundStyle(TripStyle.secondary)
+
+            Spacer(minLength: 0)
+
+            if let onEditDates {
+                Button(action: onEditDates) {
+                    HStack(spacing: 5) {
+                        Text("Set dates")
+                            .font(
+                                .system(size: 14, weight: .medium)
+                            )
+
+                        Image(systemName: "chevron.right")
+                            .font(
+                                .system(size: 11, weight: .semibold)
+                            )
+                    }
+                    .foregroundStyle(TripStyle.blue)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    // MARK: - Error
+
+    private func errorContent(_ error: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(error)
+                .font(.caption)
+                .foregroundStyle(.orange)
+
+            Button("Retry itinerary", action: load)
+                .font(.caption)
+        }
+    }
+
+    // MARK: - Actions
+
     private func openOptimization() {
-        let date = model.dates.contains(model.selectedDate ?? "") ? model.selectedDate : nil
-        optimization = ItineraryOptimizationViewModel(tripID: tripID, destinationID: destination.id, timeZoneID: model.savedDays.first?.timeZoneID ?? TimeZone.current.identifier, selectedDate: date, scope: .entireStay, service: generationService, repository: repository)
+        let date = model.dates.contains(model.selectedDate ?? "")
+            ? model.selectedDate
+            : nil
+
+        optimization = ItineraryOptimizationViewModel(
+            tripID: tripID,
+            destinationID: destination.id,
+            timeZoneID: model.savedDays.first?.timeZoneID
+                ?? TimeZone.current.identifier,
+            selectedDate: date,
+            scope: .entireStay,
+            service: generationService,
+            repository: repository
+        )
     }
-    private func load() { model.load(destination: destination, tripID: tripID, repository: repository) }
+
+    private func load() {
+        model.load(
+            destination: destination,
+            tripID: tripID,
+            repository: repository
+        )
+    }
 }
 
 private struct ItineraryActivityDraft: Identifiable {
@@ -193,7 +418,7 @@ struct ItineraryView: View {
             }
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 HStack(alignment: .top, spacing: 14) {
-                    ItineraryTimelineRow(item: item, category: planning.places.first { $0.id == item.savedPlaceID }?.category ?? item.placeCategory, isLast: index == items.count - 1, photoQuery: planning.places.first { $0.id == item.savedPlaceID }.map { .savedPlace($0) })
+                    ItineraryTimelineRow(item: item, category: planning.places.first { $0.id == item.savedPlaceID }?.category ?? item.placeCategory, isLast: index == items.count - 1)
                     Menu {
                         Button("Edit", systemImage: "pencil") { activityDraft = ItineraryActivityDraft(item: item) }
                         if let repository, let day = currentDay {
@@ -250,7 +475,7 @@ struct PlanningWeatherSheet: View {
             if let weather = model.weather {
                 WeatherDetailsView(weather: weather, destinationName: name)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            } else { ContentUnavailableView("Weather unavailable", systemImage: "cloud.slash") }
+            } else { ContentUnavailableView("Weather unavailable", systemImage: "cloud") }
         }
     }
 }

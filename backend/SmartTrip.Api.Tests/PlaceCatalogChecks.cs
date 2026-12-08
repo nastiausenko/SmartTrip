@@ -100,7 +100,7 @@ internal static class PlaceCatalogChecks
                 await migrator.MigrateAsync();
                 Require(!await db.Entities.AnyAsync(), "Migration rollback and reapply");
             }
-            await WikidataResolverChecks.PersistenceChecks(connection);
+            await GeographicSourceChecks.PersistenceChecks(connection);
             await CommonsChecks.PersistenceChecks(connection);
             Console.WriteLine("Place catalog PostgreSQL migration, constraint, deduplication and TTL checks passed.");
         }

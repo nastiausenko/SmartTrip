@@ -25,8 +25,11 @@ final class FirebaseAuthService: AuthService {
     }
 
     private func session(_ user: User?) -> AuthSession {
-        guard let user, !user.isAnonymous, let projectID else { return .guest }
-        return .authenticated(AuthUser(projectID: projectID, uid: user.uid, displayName: user.displayName))
+        guard let user, !user.isAnonymous, let projectID else {
+            return .guest
+        }
+
+        return .authenticated(makeAuthUser(user, projectID: projectID))
     }
 
     func sessions() -> AsyncStream<AuthSession> {
@@ -57,7 +60,7 @@ final class FirebaseAuthService: AuthService {
             guard let idToken = result.user.idToken?.tokenString else { throw AuthenticationError.missingCredential }
             let credential = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: result.user.accessToken.tokenString)
             let resultUser = try await auth.signIn(with: credential).user
-            return AuthUser(projectID: projectID, uid: resultUser.uid, displayName: resultUser.displayName)
+            return makeAuthUser(resultUser, projectID: projectID)
         } catch {
             GIDSignIn.sharedInstance.signOut()
             let nsError = error as NSError
@@ -102,4 +105,14 @@ final class FirebaseAuthService: AuthService {
     }
 
     func handleURL(_ url: URL) -> Bool { GIDSignIn.sharedInstance.handle(url) }
+    
+    private func makeAuthUser(_ user: User, projectID: String) -> AuthUser {
+        AuthUser(
+            projectID: projectID,
+            uid: user.uid,
+            displayName: user.displayName,
+            email: user.email,
+            photoURL: user.photoURL
+        )
+    }
 }

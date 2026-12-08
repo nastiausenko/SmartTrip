@@ -2,31 +2,29 @@ using System.Threading.RateLimiting;
 using Microsoft.Extensions.Options;
 using SmartTrip.Api.Features.PlaceEnrichment;
 
-namespace SmartTrip.Api.Integrations.Wikidata;
+namespace SmartTrip.Api.Integrations.Wikipedia;
 
-public sealed class WikidataOptions
+public sealed class WikimediaOptions
 {
     // Configure a real operator contact before enabling outbound requests.
     public string? UserAgent { get; set; }
-    public int TimeoutSeconds { get; set; } = 20;
+    public int TimeoutSeconds { get; set; } = 8;
     public int MaxConcurrentRequests { get; set; } = 2;
     public int RequestsPerMinute { get; set; } = 30;
-    public int SearchLimit { get; set; } = 8;
-    public int MaxRequestsPerResolve { get; set; } = 7;
     public bool IsValid() => TimeoutSeconds is >= 1 and <= 20 && MaxConcurrentRequests is >= 1 and <= 8 &&
-        RequestsPerMinute is >= 1 and <= 120 && SearchLimit is >= 2 and <= 8 && MaxRequestsPerResolve is >= 2 and <= 7 &&
+        RequestsPerMinute is >= 1 and <= 120 && 
         (UserAgent is null || UserAgent.Length is > 10 and <= 256 && !UserAgent.Any(char.IsControl) &&
         (UserAgent.Contains("https://", StringComparison.Ordinal) || UserAgent.Contains('@')));
 }
 
-public sealed class WikidataRequestGate : IDisposable
+public sealed class WikimediaRequestGate : IDisposable
 {
     private readonly SemaphoreSlim concurrent;
     private readonly TokenBucketRateLimiter rate;
     private readonly TimeProvider clock;
     private readonly object sync = new();
     private DateTimeOffset blockedUntil;
-    public WikidataRequestGate(IOptions<WikidataOptions> options, TimeProvider clock)
+    public WikimediaRequestGate(IOptions<WikimediaOptions> options, TimeProvider clock)
     {
         this.clock = clock;
         concurrent = new(options.Value.MaxConcurrentRequests);
@@ -40,7 +38,7 @@ public sealed class WikidataRequestGate : IDisposable
         {
             if (blockedUntil > clock.GetUtcNow())
             {
-                throw new WikidataUnavailableException("wikidata_rate_limited", (int)Math.Ceiling((blockedUntil - clock.GetUtcNow()).TotalSeconds));
+                throw new GeographicProviderUnavailableException("wikimedia_rate_limited", (int)Math.Ceiling((blockedUntil - clock.GetUtcNow()).TotalSeconds));
             }
         }
         await concurrent.WaitAsync(ct);
@@ -49,13 +47,13 @@ public sealed class WikidataRequestGate : IDisposable
             using var lease = await rate.AcquireAsync(1, ct);
             if (!lease.IsAcquired)
             {
-                throw new WikidataUnavailableException("wikidata_rate_limited", 2);
+                throw new GeographicProviderUnavailableException("wikimedia_rate_limited", 2);
             }
             lock (sync)
             {
                 if (blockedUntil > clock.GetUtcNow())
                 {
-                    throw new WikidataUnavailableException("wikidata_rate_limited", (int)Math.Ceiling((blockedUntil - clock.GetUtcNow()).TotalSeconds));
+                    throw new GeographicProviderUnavailableException("wikimedia_rate_limited", (int)Math.Ceiling((blockedUntil - clock.GetUtcNow()).TotalSeconds));
                 }
             }
         }

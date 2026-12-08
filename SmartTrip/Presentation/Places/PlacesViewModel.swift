@@ -31,6 +31,25 @@ final class PlacesViewModel {
     var savedPriorities: Set<PlacePriority> = []
     var savedTags: Set<String> = []
     
+    private var nameLanguage: String?
+    private var localizedNames: [String: String] = [:]
+    func localized(_ name: String, coordinate: GeographicCoordinate) -> String {
+        localizedNames["\(name)|\(coordinate)"] ?? name
+    }
+    func localize(using repository: (any PlaceEnrichmentRepository)?, language: String) async {
+        guard let repository else { return }
+        if nameLanguage != language { localizedNames.removeAll(); nameLanguage = language }
+        let queries = results.map { PlaceEnrichmentQuery(name: $0.name, kind: .place, coordinate: $0.coordinate) } + savedPlaces.map { .savedPlace($0) }
+        for start in stride(from: 0, to: queries.count, by: 20) {
+            let chunk = Array(queries[start..<min(start + 20, queries.count)])
+            guard !Task.isCancelled else { return }
+            guard let names = try? await repository.localizedNames(chunk, language: language), !Task.isCancelled, nameLanguage == language else { return }
+            for (index, name) in names where chunk.indices.contains(index) {
+                if let coordinate = chunk[index].coordinate { localizedNames["\(chunk[index].name)|\(coordinate)"] = name }
+            }
+        }
+    }
+
     private var searchRevision = UUID()
     
     init(tripID: UUID, destinationID: UUID) {

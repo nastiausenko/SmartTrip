@@ -5,7 +5,6 @@ struct PlaceCard: View {
     let address: String?
     let category: PlaceCategory
 
-    var photoQuery: PlaceEnrichmentQuery? = nil
 
     var distance: Double? = nil
     var distanceReference: String = "city center"
@@ -15,11 +14,21 @@ struct PlaceCard: View {
     var isSaved = false
     var isSelected = false
 
-    var onAdd: (() -> Void)? = nil
     var onOpen: (() -> Void)? = nil
+    var onAdd: (() -> Void)? = nil
     var onPriorityChange: ((PlacePriority) -> Void)? = nil
 
     var body: some View {
+        Group {
+            if let onOpen {
+                content.contentShape(Rectangle()).onTapGesture(perform: onOpen)
+            } else {
+                content
+            }
+        }
+    }
+
+    private var content: some View {
         HStack(alignment: .center, spacing: 14) {
             categoryImage
 
@@ -67,16 +76,8 @@ struct PlaceCard: View {
     }
 
     private var categoryImage: some View {
-        RoundedRectangle(cornerRadius: 16)
-            .fill(TripStyle.panel)
-            .frame(width: 76, height: 76)
-            .overlay {
-                Image(systemName: category.systemImage)
-                    .font(.system(size: 29, weight: .light))
-                    .foregroundStyle(TripStyle.blue)
-            }
-            .commonsPhoto(photoQuery)
-            .clipShape(RoundedRectangle(cornerRadius: 16))
+        Image(systemName: category.systemImage).font(.title2).foregroundStyle(TripStyle.blue)
+            .frame(width: 44, height: 52).background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 12))
     }
 
     @ViewBuilder

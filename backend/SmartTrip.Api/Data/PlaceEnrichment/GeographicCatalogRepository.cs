@@ -9,7 +9,7 @@ namespace SmartTrip.Api.Data.PlaceEnrichment;
 public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, CatalogFetchRepository fetch,
     IOptions<CatalogCacheOptions> cache, TimeProvider clock) : IGeographicCatalog
 {
-    public async Task<WikidataEntity[]> FindAsync(ResolveRequest request, CancellationToken ct)
+    public async Task<GeographicEntitySnapshot[]> FindAsync(ResolveRequest request, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var normalized = CatalogCacheKey.NormalizeName(request.Name);
@@ -20,31 +20,22 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
             .OrderBy(x => x.Id).Take(33).ToArrayAsync(ct);
         var ids = rows.Select(x => x.Id).ToArray();
         var names = await db.Names.AsNoTracking().Where(x => ids.Contains(x.EntityId) && x.ExpiresAt > now).ToArrayAsync(ct);
-        var facts = await db.Facts.AsNoTracking().Where(x => ids.Contains(x.EntityId) && x.ExpiresAt > now).ToArrayAsync(ct);
-        var links = await db.Sitelinks.AsNoTracking().Where(x => ids.Contains(x.EntityId) && x.ExpiresAt > now).ToArrayAsync(ct);
-        var adminQids = facts.Where(x => x.PropertyId == "P131").Select(x => x.Value).ToArray();
-        var adminNames = await (from name in db.Names.AsNoTracking() join entity in db.Entities.AsNoTracking() on name.EntityId equals entity.Id
-            where adminQids.Contains(entity.Provenance.SourceId) && name.ExpiresAt > now
-            select new { Qid = entity.Provenance.SourceId, name.Value }).ToArrayAsync(ct);
-        var result = new List<WikidataEntity>();
+        var result = new List<GeographicEntitySnapshot>();
         foreach (var row in rows)
         {
             var state = await fetch.FindFreshAsync(row.Id, CatalogSection.Facts, cancellationToken: ct);
-            var values = facts.Where(x => x.EntityId == row.Id).GroupBy(x => x.PropertyId).ToDictionary(x => x.Key, x => x.Select(y => y.Value).ToArray());
-            var admins = values.GetValueOrDefault("P131") ?? [];
-            result.Add(new(row.Provenance.SourceId, row.Provenance.Revision ?? "", names.Where(x => x.EntityId == row.Id).Select(x => new WikidataName(x.Language, x.Value, x.IsPreferred)).ToArray(),
-                values.GetValueOrDefault("P31") ?? [], values.GetValueOrDefault("P17") ?? [], row.CountryCode, admins,
-                adminNames.Where(x => admins.Contains(x.Qid)).Select(x => x.Value).Distinct().ToArray(),
+            result.Add(new(row.Provenance.SourceId, row.Provenance.Revision ?? "", names.Where(x => x.EntityId == row.Id).Select(x => new GeographicName(x.Language, x.Value, x.IsPreferred)).ToArray(),
+                [], [], row.CountryCode, [], [],
                 row.Latitude is { } latitude && row.Longitude is { } longitude ? new(latitude, longitude) : null,
-                values, links.Where(x => x.EntityId == row.Id).Select(x => new WikidataSitelink(x.Wiki, x.Title, x.Url)).ToArray(),
+                [], [],
                 row.Id, row.Kind, RetrievedAt: row.Provenance.RetrievedAt,
                 ExpiresAt: state?.Outcome == FetchOutcome.Available ? (row.ExpiresAt < state.ExpiresAt ? row.ExpiresAt : state.ExpiresAt) : DateTimeOffset.MinValue,
-                TypeHierarchy: JsonSerializer.Deserialize<WikidataTypeEvidence[]>(row.TypeHierarchyJson)));
+                Provider: row.Provenance.Provider, Metadata: row.WikipediaMetadataJson is null ? null : JsonSerializer.Deserialize<WikipediaMetadata>(row.WikipediaMetadataJson)));
         }
         return result.ToArray();
     }
 
-    public async Task<Guid> SaveConfirmedAsync(WikidataEntity entity, GeoEntityKind kind, CancellationToken ct)
+    public async Task<Guid> SaveConfirmedAsync(GeographicEntitySnapshot entity, GeoEntityKind kind, CancellationToken ct)
     {
         // Ordinary short SQL transactions/row locks, not distributed refresh leases.
         for (var attempt = 0; ; attempt++)
@@ -66,9 +57,10 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
                     {
                         var expires = (item.TypeHierarchy ?? []).Select(x => x.RetrievedAt + cache.Value.FactsTtl)
                             .Append(retrieved + cache.Value.FactsTtl).Min();
-                        Provenance Source() => new() { Provider = CatalogProvider.Wikidata, SourceId = item.Qid,
-                            SourceUrl = "https://www.wikidata.org/wiki/" + item.Qid, Revision = string.IsNullOrEmpty(item.Revision) ? null : item.Revision,
-                            License = "CC0-1.0", LicenseUrl = "https://creativecommons.org/publicdomain/zero/1.0/", RetrievedAt = retrieved };
+                        Provenance Source() => new() { Provider = item.Provider, SourceId = item.Qid,
+                            SourceUrl = item.Metadata?.Url ?? "https://www.wikidata.org/wiki/" + item.Qid, Revision = string.IsNullOrEmpty(item.Revision) ? null : item.Revision,
+                            License = item.Provider == CatalogProvider.Wikipedia ? "CC BY-SA 4.0" : "CC0-1.0", LicenseUrl = item.Provider == CatalogProvider.Wikipedia ? "https://creativecommons.org/licenses/by-sa/4.0/" : "https://creativecommons.org/publicdomain/zero/1.0/", RetrievedAt = retrieved };
+                        row.WikipediaMetadataJson = item.Metadata is null ? null : JsonSerializer.Serialize(item.Metadata);
                         row.TypeHierarchyJson = JsonSerializer.Serialize(item.TypeHierarchy ?? []);
                         row.Kind = item.Qid == entity.Qid ? kind : GeographicMatcher.Kind(item) ?? GeoEntityKind.Region;
                         row.Latitude = item.Coordinate?.Latitude; row.Longitude = item.Coordinate?.Longitude;
@@ -87,6 +79,16 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
                             foreach (var value in values.Distinct()) db.Facts.Add(new EntityFact { EntityId = row.Id, PropertyId = property, Value = value, Provenance = Source(), ExpiresAt = expires });
                         foreach (var link in item.Sitelinks.DistinctBy(x => x.Wiki)) db.Sitelinks.Add(new EntitySitelink { EntityId = row.Id,
                             Wiki = link.Wiki, Title = link.Title, Url = link.Url, Provenance = Source(), ExpiresAt = expires });
+                        if (item.Metadata is { } metadata && kind == GeoEntityKind.Place)
+                        {
+                            await db.Descriptions.Where(x => x.EntityId == row.Id && x.Language == metadata.Language).ExecuteDeleteAsync(ct);
+                            if (!string.IsNullOrWhiteSpace(metadata.Description))
+                            {
+                                db.Descriptions.Add(new LocalizedDescription { EntityId = row.Id, Language = metadata.Language,
+                                    Text = metadata.Description, Provenance = Source(), ExpiresAt = retrieved + cache.Value.DescriptionTtl });
+                            }
+                            await fetch.RecordAsync(row.Id, CatalogSection.Description, string.IsNullOrWhiteSpace(metadata.Description) ? FetchOutcome.NotFound : FetchOutcome.Available, metadata.Language, ct);
+                        }
                         var identity = await db.ExternalIdentities.SingleOrDefaultAsync(x => x.EntityId == row.Id && x.Provider == CatalogProvider.Wikidata, ct);
                         if (identity is null) db.ExternalIdentities.Add(new ExternalIdentity { EntityId = row.Id, Provider = CatalogProvider.Wikidata, ExternalId = item.Qid, VerifiedAt = retrieved });
                         else identity.VerifiedAt = retrieved;

@@ -1,6 +1,6 @@
 namespace SmartTrip.Api.Features.PlaceEnrichment;
 
-public sealed record PhotoEntityContext(Guid EntityId, string Qid, string[] PrimaryFiles, string[] Categories, bool FactsFresh, bool PrimaryOnly = false);
+public sealed record PhotoEntityContext(Guid EntityId, string Qid, string[] PrimaryFiles, string[] Categories, bool FactsFresh, bool PrimaryOnly = false, string? EvidenceUrl = null);
 
 public sealed record CommonsPhoto(
     string ProviderId,

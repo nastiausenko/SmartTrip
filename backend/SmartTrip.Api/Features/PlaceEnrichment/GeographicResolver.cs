@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using SmartTrip.Api.Integrations.Wikidata;
+using SmartTrip.Api.Integrations.Wikipedia;
 
 namespace SmartTrip.Api.Features.PlaceEnrichment;
 
-public sealed class GeographicResolver(IGeographicCatalog catalog, IWikidataClient wikidata, TimeProvider clock, ILogger<GeographicResolver>? logger = null)
+public sealed class GeographicResolver(IGeographicCatalog catalog, IGeographicSource source, TimeProvider clock, ILogger<GeographicResolver>? logger = null)
 {
     public async Task<ResolveResult> ResolveAsync(ResolveRequest request, CancellationToken ct)
     {
@@ -15,11 +15,12 @@ public sealed class GeographicResolver(IGeographicCatalog catalog, IWikidataClie
         logger?.LogDebug("Enrichment stage={Stage} elapsedMs={ElapsedMs} count={Count}", "catalog.lookup", stage.Elapsed.TotalMilliseconds, local.Length);
         if (request.EntityId is { } knownId && request.KnownIdentity is { } identity && local.Any(x => x.CatalogId == knownId && x.Qid != identity.ExternalId))
             throw new ResolveIdentityConflictException();
-        var localMatch = GeographicMatcher.Match(request, local.Where(x => x.ExpiresAt > clock.GetUtcNow()), local.Length >= 33);
+        var localMatch = GeographicMatcher.Match(request, local.Where(x => x.ExpiresAt > clock.GetUtcNow() && x.Provider == CatalogProvider.Wikipedia && x.Metadata is not null && (request.Kind == "city" || x.RetrievedAt.AddDays(7) > clock.GetUtcNow())), local.Length >= 33);
         if (localMatch.Status == "resolved") return Result(request, localMatch.Status, localMatch.Candidates);
         var qid = request.KnownIdentity?.ExternalId ?? local.FirstOrDefault(x => x.CatalogId == request.EntityId)?.Qid;
         stage.Restart();
-        var remote = await wikidata.FindAsync(request, qid, ct);
+        var canonical = qid is null ? null : local.FirstOrDefault(x => x.Qid == qid)?.Names.FirstOrDefault(x => x.Preferred)?.Value;
+        var remote = await source.FindAsync(canonical is null ? request : request with { Name = canonical }, qid, ct);
         logger?.LogDebug("Enrichment stage={Stage} elapsedMs={ElapsedMs} count={Count}", "provider.resolve", stage.Elapsed.TotalMilliseconds, remote.Entities.Length);
         stage.Restart();
         var candidates = remote.Entities.Select(x => x with { CatalogId = local.FirstOrDefault(l => l.Qid == x.Qid)?.CatalogId }).ToArray();
@@ -39,7 +40,7 @@ public sealed class GeographicResolver(IGeographicCatalog catalog, IWikidataClie
         return Result(request, match.Status, match.Candidates);
     }
 
-    private static ResolveResult Result(ResolveRequest request, string status, WikidataEntity[] entities) => new(status,
+    private static ResolveResult Result(ResolveRequest request, string status, GeographicEntitySnapshot[] entities) => new(status,
         status == "resolved" ? entities[0].CatalogId : null, entities.Select(x => new ResolveCandidate(x.CatalogId, x.Qid,
             x.Names.FirstOrDefault(n => n.Preferred && n.Language == request.Language)?.Value ?? x.Names.FirstOrDefault(n => n.Preferred && n.Language == "en")?.Value ?? x.Names.FirstOrDefault()?.Value ?? x.Qid,
             GeographicMatcher.Kind(x) switch { GeoEntityKind.City => "city", GeoEntityKind.Place => "place", _ => "unknown" }, x.Coordinate, x.CountryCode, x.AdminQids, x.AdminNames.Take(12).ToArray())).ToArray());
@@ -47,7 +48,7 @@ public sealed class GeographicResolver(IGeographicCatalog catalog, IWikidataClie
 
 // Process-wide coordination. Each shared operation owns a scope and deadline;
 // cancellation of one HTTP waiter cannot dispose another waiter's DbContext.
-public sealed class ResolveCoordinator(IServiceScopeFactory scopes, IOptions<WikidataOptions> options,
+public sealed class ResolveCoordinator(IServiceScopeFactory scopes, IOptions<WikimediaOptions> options,
     IOptions<CatalogCacheOptions> cache, TimeProvider clock)
 {
     private readonly object sync = new();
@@ -77,7 +78,7 @@ public sealed class ResolveCoordinator(IServiceScopeFactory scopes, IOptions<Wik
         }
         catch (EnrichmentQueueFullException)
         {
-            throw new WikidataUnavailableException("place_resolver_busy", 1);
+            throw new GeographicProviderUnavailableException("place_resolver_busy", 1);
         }
     }
     private async Task<ResolveResult> RunAsync(string key, ResolveRequest request, CancellationToken cancellationToken)
@@ -92,7 +93,7 @@ public sealed class ResolveCoordinator(IServiceScopeFactory scopes, IOptions<Wik
         }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            throw new WikidataUnavailableException("place_resolver_timeout");
+            throw new GeographicProviderUnavailableException("place_resolver_timeout");
         }
         if (result.Status != "resolved")
         {

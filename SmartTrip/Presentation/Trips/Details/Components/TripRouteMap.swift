@@ -6,6 +6,7 @@ struct TripRouteMap: View {
     var showsRoute = true
     var accommodation: Accommodation? = nil
     var places: [SavedPlace] = []
+    var onPlaceOpen: ((SavedPlace) -> Void)? = nil
     var itineraryStops: [ItineraryMapStop] = []
     var routePaths: [[GeographicCoordinate]] = []
     var alwaysShowsMap = false
@@ -95,9 +96,15 @@ struct TripRouteMap: View {
                         .tint(.orange)
                     }
                     ForEach(places) { place in
-                        Marker(place.name, systemImage: place.category.systemImage, coordinate: CLLocationCoordinate2D(
-                            latitude: place.coordinate.latitude, longitude: place.coordinate.longitude
-                        )).tint(TripStyle.blue)
+                        if let onPlaceOpen {
+                            Annotation(place.name, coordinate: CLLocationCoordinate2D(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)) {
+                                Button { onPlaceOpen(place) } label: {
+                                    Image(systemName: place.category.systemImage).padding(8).foregroundStyle(.white).background(TripStyle.blue, in: Circle())
+                                }.buttonStyle(.plain).accessibilityLabel(place.name)
+                            }
+                        } else {
+                            Marker(place.name, systemImage: place.category.systemImage, coordinate: CLLocationCoordinate2D(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)).tint(TripStyle.blue)
+                        }
                     }
                     if accommodation == nil {
                         ForEach(stops) { stop in

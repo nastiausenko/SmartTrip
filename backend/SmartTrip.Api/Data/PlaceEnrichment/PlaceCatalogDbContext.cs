@@ -33,7 +33,8 @@ public sealed class PlaceCatalogDbContext(DbContextOptions<PlaceCatalogDbContext
         entity.Property(x => x.CountryCode).HasMaxLength(2);
         entity.HasOne(x => x.AdminEntity).WithMany().HasForeignKey(x => x.AdminEntityId).OnDelete(DeleteBehavior.Restrict);
         entity.HasIndex(x => new { x.Latitude, x.Longitude });
-        Provenance(entity, "Wikidata");
+        Provenance(entity, "Wikidata", "Wikipedia");
+        entity.Property(x => x.WikipediaMetadataJson).HasColumnType("jsonb");
         entity.OwnsOne(x => x.Provenance).HasIndex(x => x.SourceId).IsUnique();
         entity.HasIndex(x => x.ExpiresAt);
 
@@ -61,7 +62,7 @@ public sealed class PlaceCatalogDbContext(DbContextOptions<PlaceCatalogDbContext
         name.HasIndex(x => new { x.Language, x.NormalizedValue });
         name.HasIndex(x => x.NormalizedValue);
         name.HasOne(x => x.Entity).WithMany().HasForeignKey(x => x.EntityId).OnDelete(DeleteBehavior.Cascade);
-        Provenance(name, "Wikidata");
+        Provenance(name, "Wikidata", "Wikipedia");
 
         var fact = model.Entity<EntityFact>();
         fact.ToTable("Facts", t => t.HasCheckConstraint("CK_Facts_Value", "\"PropertyId\" ~ '^P[1-9][0-9]*$' AND length(btrim(\"Value\")) > 0"));
@@ -128,7 +129,7 @@ public sealed class PlaceCatalogDbContext(DbContextOptions<PlaceCatalogDbContext
         sitelink.Property(x => x.Url).HasMaxLength(4096).IsRequired();
         sitelink.HasIndex(x => new { x.Wiki, x.Title }).IsUnique();
         sitelink.HasOne(x => x.Entity).WithMany().HasForeignKey(x => x.EntityId).OnDelete(DeleteBehavior.Cascade);
-        Provenance(sitelink, "Wikidata");
+        Provenance(sitelink, "Wikidata", "Wikipedia");
 
         var fetch = model.Entity<FetchState>();
         fetch.ToTable("FetchStates", t =>

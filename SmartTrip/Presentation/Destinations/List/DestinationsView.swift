@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct DestinationsView: View {
+    @State private var geographicNames = GeographicNamesModel()
+    @Environment(\.placeEnrichmentRepository) private var enrichment
+    @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @State private var model: DestinationsViewModel
     @State private var destinationToView: DestinationPlan?
@@ -33,6 +36,7 @@ struct DestinationsView: View {
                 ForEach(Array(model.trip.destinations.enumerated()), id: \.element.id) { index, destination in
                     DestinationCard(
                         destination: destination,
+                        displayName: geographicNames.name(.destinationName(destination)),
                         number: index + 1,
                         onOpen: { destinationToView = destination },
                         onEdit: { destinationToEdit = destination }
@@ -104,6 +108,9 @@ struct DestinationsView: View {
         }
         .navigationDestination(item: $destinationToView) { destination in
             DestinationDetailsView(trip: model.trip, destinationID: destination.id, repository: repository, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip, onChange: onChecklistChange)
+        }
+        .task(id: "\(model.trip.destinations.hashValue):\(locale.identifier)") {
+            await geographicNames.load(model.trip.destinations.map { .destinationName($0) }, language: locale.language.languageCode?.identifier ?? "en", repository: enrichment)
         }
         .onAppear { model.reload(using: repository) }
         .toolbar(.hidden, for: .navigationBar)

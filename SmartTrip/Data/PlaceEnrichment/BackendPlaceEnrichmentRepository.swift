@@ -5,6 +5,7 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
     private enum Key: Hashable {
         case resolve(PlaceResolveRequestDTO)
         case photos(PhotoKey)
+        case names(String)
     }
     private struct PhotoKey: Hashable {
         let entityID: UUID
@@ -13,6 +14,7 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
     private enum Payload {
         case resolution(PlaceResolution)
         case photos(PlacePhotoEnrichment)
+        case names([Int: String])
     }
     private struct Cached<Value> {
         let value: Value
@@ -164,9 +166,51 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
         return value
     }
 
+    private var namesCache: [String: (Date, [Int: String])] = [:]
+    func localizedNames(_ queries: [PlaceEnrichmentQuery], language: String) async throws -> [Int: String] {
+        struct Body: Encodable { let language: String; let places: [PlaceResolveRequestDTO] }
+        struct Item: Decodable { let index: Int; let name: String }
+        struct Response: Decodable { let names: [Item]; let retryAfterSeconds: Int? }
+        let bodies = try queries.prefix(20).map(PlaceResolveRequestDTO.init)
+        let key = "\(language):\(bodies.hashValue)"
+        if let cached = namesCache[key], cached.0 > now() { return cached.1 }
+        try checkActive()
+        let requestKey = Key.names(key)
+        try checkCooldown(requestKey)
+        let payload = try await requests.value(for: requestKey) { [self] in
+            do {
+                try checkActive()
+                try checkCooldown(requestKey)
+                let response = try await client.json(Response.self, path: "/api/v1/place-enrichment/names", method: .post, body: Body(language: language, places: bodies))
+                try checkActive()
+                let names = Dictionary(response.names.filter { bodies.indices.contains($0.index) }.map { ($0.index, $0.name) }, uniquingKeysWith: { first, _ in first })
+                if namesCache.count >= 64 { namesCache.removeAll() }
+                namesCache[key] = (now().addingTimeInterval(TimeInterval(max(1, response.retryAfterSeconds ?? 3600))), names)
+                return .names(names)
+            } catch {
+                rememberCooldown(error, key: requestKey)
+                throw error
+            }
+        }
+        guard case let .names(names) = payload else { throw PlaceEnrichmentError.invalidResponse }
+        return names
+    }
+
+    func details(for query: PlaceEnrichmentQuery) async throws -> PlaceDetailsEnrichment? {
+        guard case let .resolved(identity) = try await resolve(query) else { return nil }
+        struct Metadata: Decodable { let description: String?; let url: URL; let language: String }
+        struct Response: Decodable { let description: Metadata? }
+        let response = try? await client.json(Response.self, path: "/api/v1/geo-entities/\(identity.entityID)/enrichment?language=\(query.language)&include=description")
+        let pending = cachedPhotos(for: query) ?? PlacePhotoEnrichment(entityID: identity.entityID, status: .temporarilyUnavailable,
+            primary: nil, additional: [], isComplete: false, fetchedAt: nil, expiresAt: nil, errorCode: nil, retryAfterSeconds: nil)
+        return PlaceDetailsEnrichment(photos: pending, description: response?.description?.description,
+                                     wikipediaURL: (response?.description?.url).flatMap { EnrichmentValidation.wikipediaURL($0) ? $0 : nil }, language: response?.description?.language, identity: identity)
+    }
+
     func invalidate() {
         isActive = false
         requests.invalidate()
+        namesCache.removeAll()
         resolutions.removeAll()
         photoCache.removeAll()
         bindings.removeAll()

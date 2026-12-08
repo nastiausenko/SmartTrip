@@ -183,7 +183,7 @@ struct MyTripsView: View {
                     }
                     .scrollTargetLayout()
                 }
-                .frame(height: 330)
+                .frame(height: 290)
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition(id: $currentTripID)
 

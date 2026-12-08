@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct DestinationDetailsView: View {
+    @State private var geographicNames = GeographicNamesModel()
+    @Environment(\.placeEnrichmentRepository) private var enrichment
+    @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @State private var model: DestinationsViewModel
     @Environment(\.weatherService) private var weatherService
@@ -44,10 +47,30 @@ struct DestinationDetailsView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     summary(destination)
                     TripRouteMap(destinations: [destination], showsRoute: false, accommodation: accommodationModel.accommodation, places: savedPlaces)
-                    DestinationItineraryCard(destination: destination, tripID: model.trip.id, weatherModel: weatherModel, retryWeather: { weatherRetry = UUID() })
-                        .task(id: DestinationWeatherRequest(coordinate: destination.coordinate, arrival: destination.arrivalDate, departure: destination.departureDate, retry: weatherRetry)) {
-                            await weatherModel.load(destination: destination, service: weatherService)
+                    DestinationItineraryCard(
+                        destination: destination,
+                        tripID: model.trip.id,
+                        weatherModel: weatherModel,
+                        retryWeather: {
+                            weatherRetry = UUID()
+                        },
+                        onEditDates: {
+                            showEdit = true
                         }
+                    )
+                    .task(
+                        id: DestinationWeatherRequest(
+                            coordinate: destination.coordinate,
+                            arrival: destination.arrivalDate,
+                            departure: destination.departureDate,
+                            retry: weatherRetry
+                        )
+                    ) {
+                        await weatherModel.load(
+                            destination: destination,
+                            service: weatherService
+                        )
+                    }
                     placesCard(destination)
                     planningCard
                 }
@@ -64,6 +87,9 @@ struct DestinationDetailsView: View {
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .preference(key: TripTabBarHiddenKey.self, value: true)
+        .task(id: "\(destination.hashValue):\(locale.identifier)") {
+            await geographicNames.load(destination.map { [.destinationName($0)] } ?? [], language: locale.language.languageCode?.identifier ?? "en", repository: enrichment)
+        }
         .onAppear {
             model.reload(using: repository)
             if let accommodationRepository {
@@ -143,11 +169,11 @@ struct DestinationDetailsView: View {
         VStack(alignment: .leading, spacing: 8) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    cityName(destination.name).fixedSize()
+                    cityName(geographicNames.name(.destinationName(destination))).fixedSize()
                     country(destination.country).fixedSize()
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    cityName(destination.name)
+                    cityName(geographicNames.name(.destinationName(destination)))
                     country(destination.country)
                 }
             }

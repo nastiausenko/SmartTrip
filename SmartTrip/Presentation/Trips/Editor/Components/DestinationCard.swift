@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DestinationCard: View {
     let destination: DestinationPlan
+    var displayName: String? = nil
     let number: Int
     var onOpen: (() -> Void)?
     var onEdit: (() -> Void)?
@@ -62,14 +63,11 @@ struct DestinationCard: View {
                 .frame(width: 28, height: 28)
                 .background(TripStyle.blue, in: Circle())
 
-            coverPhoto
-                .frame(width: 68, height: 68)
-                .commonsPhoto(.destination(destination))
-                .clipShape(RoundedRectangle(cornerRadius: 13))
+            Image(systemName: "mappin.and.ellipse").font(.title3).foregroundStyle(TripStyle.blue)
 
 
             VStack(alignment: .leading, spacing: 5) {
-                Text(destination.name)
+                Text(displayName ?? destination.name)
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(TripStyle.ink)
                     .lineLimit(1)
@@ -80,33 +78,18 @@ struct DestinationCard: View {
                         .lineLimit(1)
                 }
 
+                if destination.arrivalDate != nil || destination.departureDate != nil {
                 Label(dateText, systemImage: "calendar")
                     .font(.system(size: 13))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                }
             }
             .foregroundStyle(TripStyle.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
 
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private var coverPhoto: some View {
-        Group {
-            if let name = destination.coverAssetName {
-                Image(name)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                ZStack {
-                    TripStyle.panel
-                    Image(systemName: "mappin.and.ellipse")
-                        .font(.system(size: 26, weight: .light))
-                        .foregroundStyle(TripStyle.blue)
-                }
-            }
-        }
     }
 
     private var dateText: String {

@@ -133,7 +133,7 @@ struct PlacePhotosResponseDTO: Decodable {
                   !license.isEmpty, !attribution.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   EnrichmentValidation.https(sourceUrl), sourceUrl.host == "commons.wikimedia.org",
                   EnrichmentValidation.https(licenseUrl), ["creativecommons.org", "commons.wikimedia.org"].contains(licenseUrl.host ?? ""),
-                  EnrichmentValidation.https(evidenceUrl), ["www.wikidata.org", "commons.wikimedia.org"].contains(evidenceUrl.host ?? ""),
+                  EnrichmentValidation.https(evidenceUrl), (["www.wikidata.org", "commons.wikimedia.org"].contains(evidenceUrl.host ?? "") || EnrichmentValidation.wikipediaURL(evidenceUrl)),
                   authorUrl.map(EnrichmentValidation.https) ?? true else { throw PlaceEnrichmentError.invalidResponse }
             return PlacePhoto(id: imageId, providerID: providerId, originalURL: originalUrl, thumbnailURL: thumbnailUrl,
                               width: width, height: height, author: author, authorURL: authorUrl, license: license,
@@ -180,6 +180,10 @@ struct PlacePhotosResponseDTO: Decodable {
 }
 
 enum EnrichmentValidation {
+    static func wikipediaURL(_ url: URL) -> Bool {
+        https(url) && url.host?.range(of: #"^[a-z]{2,3}\.wikipedia\.org$"#, options: .regularExpression) != nil && url.path.hasPrefix("/wiki/")
+    }
+
     static let emptyID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
     static func language(_ value: String) throws -> String {

@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using SmartTrip.Api.Data.PlaceEnrichment;
 using System.Net;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SmartTrip.Api.Integrations.WikimediaCommons;
@@ -27,7 +29,7 @@ public static class EnrichmentEndpoint
             {
                 return Problem(400, "invalid_request");
             }
-            if (id == Guid.Empty || include is not ("" or "photos") || request.Query["language"].Count > 1 || request.Query["include"].Count > 1)
+            if (id == Guid.Empty || include is not ("" or "photos" or "description") || request.Query["language"].Count > 1 || request.Query["include"].Count > 1)
             {
                 return Problem(400, "invalid_request");
             }
@@ -39,6 +41,47 @@ public static class EnrichmentEndpoint
 
         try
         {
+            if (request.Query["include"] == "description")
+            {
+                var catalog = request.HttpContext.RequestServices.GetService<PlaceCatalogDbContext>();
+                var row = catalog is null ? null : await catalog.Entities.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+                var metadata = row?.WikipediaMetadataJson is { } json ? System.Text.Json.JsonSerializer.Deserialize<WikipediaMetadata>(json) : null;
+                if (row is not null && catalog is not null)
+                {
+                    var clock = request.HttpContext.RequestServices.GetRequiredService<TimeProvider>();
+                    var fetch = request.HttpContext.RequestServices.GetRequiredService<CatalogFetchRepository>();
+                    var cached = await catalog.Descriptions.AsNoTracking().Where(x => x.EntityId == id && x.Language == language && x.ExpiresAt > clock.GetUtcNow()).SingleOrDefaultAsync(cancellationToken);
+                    if (cached is null && row.Kind == GeoEntityKind.Place && await fetch.FindFreshAsync(id, CatalogSection.Description, language, cancellationToken) is null)
+                    {
+                        try
+                        {
+                            var title = await catalog.Names.Where(x => x.EntityId == id && x.IsPreferred).OrderByDescending(x => x.Language == language).Select(x => x.Value).FirstOrDefaultAsync(cancellationToken);
+                            if (title is not null && row.Latitude is { } latitude && row.Longitude is { } longitude)
+                            {
+                                var source = request.HttpContext.RequestServices.GetRequiredService<IGeographicSource>();
+                                var lookup = await source.FindAsync(new ResolveRequest(null, title, "place", language, new(latitude, longitude), KnownIdentity: new("wikidata", row.Provenance.SourceId)), row.Provenance.SourceId, cancellationToken);
+                                if (lookup.Entities.SingleOrDefault() is { } entity)
+                                {
+                                    await request.HttpContext.RequestServices.GetRequiredService<IGeographicCatalog>().SaveConfirmedAsync(entity, GeoEntityKind.Place, cancellationToken);
+                                    metadata = entity.Metadata;
+                                }
+                            }
+                            cached = await catalog.Descriptions.AsNoTracking().Where(x => x.EntityId == id && x.Language == language && x.ExpiresAt > clock.GetUtcNow()).SingleOrDefaultAsync(cancellationToken);
+                            if (cached is null)
+                            {
+                                await fetch.RecordAsync(id, CatalogSection.Description, FetchOutcome.NotFound, language, cancellationToken);
+                            }
+                        }
+                        catch (Exception error) when (error is GeographicProviderUnavailableException or HttpRequestException or System.Text.Json.JsonException)
+                        {
+                            // Optional text never blocks the already available place or photograph.
+                        }
+                    }
+                    cached ??= await catalog.Descriptions.AsNoTracking().Where(x => x.EntityId == id && x.ExpiresAt > clock.GetUtcNow()).OrderByDescending(x => x.Language == "en").FirstOrDefaultAsync(cancellationToken);
+                    metadata = cached is null ? metadata is null ? null : metadata with { Description = null } : new WikipediaMetadata(metadata?.Image, cached.Text, cached.Language, cached.Provenance.SourceUrl);
+                }
+                return Results.Ok(new { description = metadata });
+            }
             var section = await photos.GetAsync(id, cancellationToken, primaryOnly);
             if (section is null)
             {
@@ -54,10 +97,7 @@ public static class EnrichmentEndpoint
             {
                 request.HttpContext.RequestServices.GetRequiredService<ILogger<PhotoCoordinator>>().LogInformation("Photos entity {EntityId} status {PhotoStatus} complete {Complete} count {Count} code={Code} RetryAfterSeconds={RetryAfterSeconds}", id, section.Status, section.IsComplete, section.Additional.Length + (section.Primary is null ? 0 : 1), section.ErrorCode, section.RetryAfterSeconds);
             }
-            if (primaryOnly)
-            {
-                section = section with { Additional = [] };
-            }
+            section = section with { Additional = [] };
             return Results.Ok(new EnrichmentResponse(1, id, language, section));
         }
         catch (CommonsUnavailableException error)
@@ -88,7 +128,7 @@ public static class CommonsRegistration
         services.AddOptions<CommonsOptions>().Configure<IConfiguration>((options, configuration) =>
         {
             configuration.GetSection("PlaceEnrichment:Commons").Bind(options);
-            options.UserAgent ??= configuration["PlaceEnrichment:Wikidata:UserAgent"];
+            options.UserAgent ??= configuration["PlaceEnrichment:Wikipedia:UserAgent"] ?? configuration["PlaceEnrichment:Wikidata:UserAgent"];
         }).Validate(options => options.IsValid(), "Invalid Commons limits or User-Agent.").ValidateOnStart();
         services.AddSingleton<CommonsRequestGate>();
         services.AddHttpClient<ICommonsClient, CommonsClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)

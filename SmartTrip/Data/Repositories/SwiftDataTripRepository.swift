@@ -5,9 +5,10 @@ import SwiftData
 final class SwiftDataTripRepository: TripRepository {
     private(set) var isActive = true
     let itineraryGenerationScopeID = UUID()
+    var destinationPhotos: DestinationPhotoPrefetcher?
     let container: ModelContainer
 
-    func invalidate() { isActive = false }
+    func invalidate() { isActive = false; destinationPhotos?.invalidate() }
 
     init(container: ModelContainer) {
         self.container = container
@@ -122,6 +123,7 @@ final class SwiftDataTripRepository: TripRepository {
             }
             try reconcileBudget(tripID: trip.id, destinationIDs: Set(trip.destinations.map(\.id)), context: context)
             try context.save()
+            destinationPhotos?.saved(trip)
         } catch {
             context.rollback()
             throw error
@@ -139,6 +141,7 @@ final class SwiftDataTripRepository: TripRepository {
             for budget in try context.fetch(FetchDescriptor<BudgetRecord>(predicate: #Predicate { $0.tripID == id })) { context.delete(budget) }
             context.delete(trip)
             try context.save()
+            destinationPhotos?.deleted(id)
         } catch {
             context.rollback()
             throw error

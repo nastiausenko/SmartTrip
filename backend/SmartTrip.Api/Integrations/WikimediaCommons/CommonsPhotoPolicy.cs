@@ -50,8 +50,11 @@ public static partial class CommonsPhotoPolicy
         }
 
         // JPEG is a useful fallback for files without EXIF/structured photo classification.
+        // Context categories such as "Towers with flags" do not make a photograph a flag.
+        var excludedCategory = categories.Split('|').Any(category =>
+            ExcludedContent().Match(category.Replace('_', ' ').Trim()) is { Success: true, Index: 0 });
         return (photographicEvidence || mime == "image/jpeg") &&
-            !ExcludedContent().IsMatch(title.Replace('_', ' ') + " " + categories.Replace('_', ' ') + " " + description);
+            !excludedCategory && !ExcludedContent().IsMatch(title.Replace('_', ' ') + " " + description);
     }
 
     public static string? LicenseUrl(string shortName, string suppliedUrl, string restrictions)

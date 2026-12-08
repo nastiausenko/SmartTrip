@@ -1,4 +1,5 @@
 import XCTest
+import SwiftData
 @testable import SmartTrip
 
 @MainActor
@@ -233,6 +234,54 @@ final class PlaceEnrichmentRepositoryTests: XCTestCase {
         repository.invalidate()
     }
 
+    func testDraftSavePrefetchIsIndependentAndDeletionCancelsWork() async throws {
+        var pending: EnrichmentTestProtocol?
+        var calls = 0
+        let started = expectation(description: "Prefetch starts after commit")
+        let stopped = expectation(description: "Deleted destination cancels prefetch")
+        EnrichmentTestProtocol.handler = { _, stub in calls += 1; pending = stub; started.fulfill() }
+        EnrichmentTestProtocol.onStop = { stopped.fulfill() }
+        let enrichment = repository()
+        let loader = ImageLoader()
+        let prefetch = DestinationPhotoPrefetcher(repository: enrichment, loader: loader)
+        let trips = SwiftDataTripRepository(container: try TripPersistence.makeContainer(inMemory: true))
+        trips.destinationPhotos = prefetch
+        var draft = TripPlan(name: "Experiment", destinations: [DestinationPlan(name: "Paris", coordinate: query.coordinate)])
+        let editor = TripEditorViewModel(trip: draft, onSave: trips.save)
+        await Task.yield()
+        XCTAssertEqual(calls, 0)
+        XCTAssertTrue(editor.save())
+        await fulfillment(of: [started], timeout: 3)
+        XCTAssertNotNil(pending)
+        XCTAssertEqual(try trips.fetchTrips().count, 1, "Navigation and reads remain available while prefetch waits")
+        try trips.save(draft)
+        await Task.yield()
+        XCTAssertEqual(calls, 1, "Repeated save does not duplicate the same destination job")
+        draft.destinations = []
+        try trips.save(draft)
+        await fulfillment(of: [stopped], timeout: 3)
+        XCTAssertEqual(calls, 1)
+        prefetch.invalidate()
+        enrichment.invalidate()
+        loader.invalidate()
+    }
+
+    func testListLocalizationUsesOneBatchAndNeverResolveOrPhotos() async throws {
+        var calls = 0
+        EnrichmentTestProtocol.handler = { request, stub in
+            calls += 1
+            XCTAssertEqual(request.url?.path, "/api/v1/place-enrichment/names")
+            stub.finish(data: Data(#"{"names":[{"index":0,"name":"Париж"}]}"#.utf8))
+        }
+        let repository = repository()
+        let first = try await repository.localizedNames([query, query], language: "uk")
+        let cached = try await repository.localizedNames([query, query], language: "uk")
+        XCTAssertEqual(first[0], "Париж")
+        XCTAssertEqual(cached, first)
+        XCTAssertEqual(calls, 1)
+        repository.invalidate()
+    }
+
     func testPrimaryPhotoDoesNotSatisfyFullGalleryRequest() async throws {
         let photos = try photosJSON()
         var queries: [String] = []
@@ -334,7 +383,7 @@ final class PlaceEnrichmentRepositoryTests: XCTestCase {
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         var section: [String: Any] = ["status": status, "isComplete": complete, "additional": [], "fetchedAt": formatter.string(from: start), "expiresAt": formatter.string(from: start.addingTimeInterval(3600))]
         if status == "available" {
-            section["primary"] = ["imageId": imageID.uuidString, "provider": "wikimediaCommons", "providerId": "M10", "originalUrl": "https://upload.wikimedia.org/original.jpg", "thumbnailUrl": "https://thumb.wikimedia.org/photo.jpg?width=960", "width": 1600, "height": 900, "author": "Example author", "license": license, "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/", "attribution": "Example author / CC BY-SA 4.0", "sourceUrl": "https://commons.wikimedia.org/wiki/File:Paris.jpg", "evidenceUrl": "https://www.wikidata.org/wiki/Q90"]
+            section["primary"] = ["imageId": imageID.uuidString, "provider": "wikimediaCommons", "providerId": "M10", "originalUrl": "https://upload.wikimedia.org/original.jpg", "thumbnailUrl": "https://thumb.wikimedia.org/photo.jpg?width=960", "width": 1600, "height": 900, "author": "Example author", "license": license, "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/", "attribution": "Example author / CC BY-SA 4.0", "sourceUrl": "https://commons.wikimedia.org/wiki/File:Paris.jpg", "evidenceUrl": "https://en.wikipedia.org/wiki/Paris"]
         }
         return try JSONSerialization.data(withJSONObject: ["schemaVersion": 1, "entityId": (responseEntity ?? entityID).uuidString, "photos": section])
     }

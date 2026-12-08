@@ -134,7 +134,7 @@ extension AppDependencies {
                         placeSearchService: placeSearchService.map { SessionPlaceSearchService(base: $0, lifetime: lifetime) },
                         itineraryGenerationService: itineraryGenerationService.map { SessionItineraryGenerationService(base: $0, lifetime: lifetime) },
                         itineraryDirectionsService: itineraryDirectionsService, itineraryRepository: itineraryRepository, budgetRepository: budgetRepository, exchangeRateService: exchangeRateService,
-                        placeEnrichmentRepository: placeEnrichmentRepository, imageLoader: imageLoader,
+                        placeEnrichmentRepository: placeEnrichmentRepository, imageLoader: imageLoader, destinationPhotos: destinationPhotos,
                         lifetime: lifetime)
     }
 }

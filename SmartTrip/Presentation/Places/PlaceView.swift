@@ -18,6 +18,9 @@ struct PlacesView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var model: PlacesViewModel
+    @State private var selectedDetail: PlaceDetailsSelection?
+    @Environment(\.placeEnrichmentRepository) private var enrichment
+    @Environment(\.locale) private var locale
     @State private var selectedTab: PlacesTab = .explore
     @State private var searchRetry = 0
 
@@ -119,6 +122,10 @@ struct PlacesView: View {
         )
         .onAppear {
             model.load(using: repository)
+        }
+        .sheet(item: $selectedDetail) { PlaceDetailsSheet(selection: $0) }
+        .task(id: "\(model.results.hashValue):\(model.savedPlaces.hashValue):\(locale.identifier)") {
+            await model.localize(using: enrichment, language: locale.language.languageCode?.identifier ?? "en")
         }
         .sheet(item: $estimatePlace) { place in
             if let budgetRepository, let state = try? budgetRepository.fetchBudget(tripID: tripID) {
@@ -346,13 +353,15 @@ struct PlacesView: View {
             LazyVStack(spacing: 10) {
                 ForEach(model.results) { candidate in
                     PlaceCard(
-                        name: candidate.name,
+                        name: model.localized(candidate.name, coordinate: candidate.coordinate),
                         address: candidate.address,
                         category: candidate.category,
-                        photoQuery: PlaceEnrichmentQuery(name: candidate.name, kind: .place, coordinate: candidate.coordinate, reference: candidate.providerPlaceID.map { .mapKitPlace($0) }),
                         distance: distance(to: candidate.coordinate),
                         distanceReference: distanceReference,
                         isSaved: model.isSaved(candidate),
+                        onOpen: {
+                            selectedDetail = PlaceDetailsSelection(query: PlaceEnrichmentQuery(name: candidate.name, kind: .place, coordinate: candidate.coordinate, reference: candidate.providerPlaceID.map { .mapKitPlace($0) }), address: candidate.address, category: candidate.category, save: { _ = model.save(candidate, using: repository); onChange() }, displayName: model.localized(candidate.name, coordinate: candidate.coordinate))
+                        },
                         onAdd: {
                             if model.save(candidate, using: repository) {
                                 onChange()
@@ -374,7 +383,10 @@ struct PlacesView: View {
     
     private var savedContent: some View {
         VStack(alignment: .leading, spacing: 16) {
-            TripRouteMap(destinations: [destination], showsRoute: false, accommodation: accommodation, places: model.filteredSavedPlaces)
+            TripRouteMap(destinations: [destination], showsRoute: false, accommodation: accommodation, places: model.filteredSavedPlaces.map { var copy = $0; copy.name = model.localized(copy.name, coordinate: copy.coordinate); return copy }, onPlaceOpen: { display in
+                guard let original = model.savedPlaces.first(where: { $0.id == display.id }) else { return }
+                selectedDetail = PlaceDetailsSelection(query: .savedPlace(original), address: original.address, category: original.category, displayName: display.name)
+            })
             SearchBar(placeholder:
                 "Search in saved",
                 text: $model.savedSearchText
@@ -473,14 +485,14 @@ struct PlacesView: View {
             LazyVStack(spacing: 10) {
                 ForEach(places) { place in
                     PlaceCard(
-                        name: place.name,
+                        name: model.localized(place.name, coordinate: place.coordinate),
                         address: place.address,
                         category: place.category,
-                        photoQuery: .savedPlace(place),
                         distance: distance(to: place.coordinate),
                         distanceReference: distanceReference,
                         priority: place.priority,
                         tags: place.tags,
+                        onOpen: { selectedDetail = PlaceDetailsSelection(query: .savedPlace(place), address: place.address, category: place.category, displayName: model.localized(place.name, coordinate: place.coordinate)) },
                         onPriorityChange: { priority in
                             if model.updatePriority(
                                 priority,

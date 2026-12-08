@@ -22,6 +22,7 @@ public sealed class GeoEntity
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public GeoEntityKind Kind { get; set; }
+    public string? WikipediaMetadataJson { get; set; }
     public string TypeHierarchyJson { get; set; } = "[]";
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }

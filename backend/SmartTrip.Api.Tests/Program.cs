@@ -17,14 +17,14 @@ if (args.Contains("--commons-only", StringComparer.Ordinal))
     return;
 }
 
-if (args.Contains("--place-resolver-only", StringComparer.Ordinal)) { await WikidataResolverChecks.RunAsync(); if (args.Contains("--postgres", StringComparer.Ordinal)) await PlaceCatalogChecks.RunAsync(true); return; }
+if (args.Contains("--place-resolver-only", StringComparer.Ordinal)) { await GeographicSourceChecks.RunAsync(); if (args.Contains("--postgres", StringComparer.Ordinal)) await PlaceCatalogChecks.RunAsync(true); return; }
 
 if (args.Contains("--place-catalog-only", StringComparer.Ordinal)) { await PlaceCatalogChecks.RunAsync(args.Contains("--postgres", StringComparer.Ordinal)); return; }
 
 if (args.Contains("--itinerary-only", StringComparer.Ordinal)) { await ItineraryChecks.RunAsync(); return; }
 
 await CommonsChecks.RunAsync();
-await WikidataResolverChecks.RunAsync();
+await GeographicSourceChecks.RunAsync();
 await PlaceCatalogChecks.RunAsync(false);
 
 await LlmChecks.RunAsync();

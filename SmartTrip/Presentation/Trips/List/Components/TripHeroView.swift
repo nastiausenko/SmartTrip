@@ -19,7 +19,7 @@ struct TripHeroView: View {
                 firstTrip
             }
         }
-        .frame(height: 330)
+        .frame(height: 290)
         .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .contentShape(RoundedRectangle(cornerRadius: 20))
@@ -106,44 +106,44 @@ struct TripHeroView: View {
 
             Spacer()
 
-            VStack(alignment: .leading, spacing: 5) {
-                Text(trip.name)
-                    .font(.system(size: 25, weight: .bold))
+            HStack(alignment: .bottom, spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(trip.name)
+                        .font(.system(size: 25, weight: .bold))
+                        .lineLimit(2)
 
-                Text(trip.tripDescription ?? "")
-                    .font(.system(size: 15))
+                    if let description = trip.tripDescription,
+                       !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text(description)
+                            .font(.system(size: 15))
+                            .lineLimit(2)
+                    }
 
-                Text(TripDateFormatting.range(start: TripSchedule().availableRange(for: trip).start, end: TripSchedule().availableRange(for: trip).end))
+                    Text(
+                        TripDateFormatting.range(
+                            start: TripSchedule().availableRange(for: trip).start,
+                            end: TripSchedule().availableRange(for: trip).end
+                        )
+                    )
                     .font(.system(size: 14))
-            }
-            .foregroundStyle(.white)
-
-            HStack(spacing: 6) {
-                ForEach(Array(trip.destinations.prefix(3))) { destination in
-                    Image(systemName: "mappin.and.ellipse")
-                        .font(.system(size: 19))
-                        .foregroundStyle(.white)
-                        .frame(width: 42, height: 42)
-                        .background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 10))
-                        .commonsPhoto(.destination(destination))
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .accessibilityLabel(destination.name)
+                    .foregroundStyle(.white.opacity(0.9))
                 }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                Spacer(minLength: 0)
+                HStack(spacing: 8) {
+                    Text(destinationNames.count == 1 ? "1 place" : "\(destinationNames.count) places")
 
-                HStack(spacing: 12) {
-                    Text("\(destinationNames.count) places")
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .semibold))
                 }
-                .font(.system(size: 14))
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 10)
                 .background(.white.opacity(0.2), in: Capsule())
+                .fixedSize()
             }
-            .padding(.top, 12)
         }
         .padding(18)
         .background { coverPhoto(named: coverAssetName, data: trip.coverPhotoData) }

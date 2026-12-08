@@ -18,15 +18,14 @@ public sealed class PhotoCatalogRepository(PlaceCatalogDbContext db, CatalogFetc
         }
 
         var now = clock.GetUtcNow();
-        var confirmed = entity.Provenance.Provider == CatalogProvider.Wikidata && ResolveContract.QidPattern().IsMatch(entity.Provenance.SourceId) &&
+        var confirmed = entity.Provenance.Provider is CatalogProvider.Wikidata or CatalogProvider.Wikipedia && ResolveContract.QidPattern().IsMatch(entity.Provenance.SourceId) &&
             await db.ExternalIdentities.AnyAsync(x => x.EntityId == entityId && x.Provider == CatalogProvider.Wikidata && x.ExternalId == entity.Provenance.SourceId, cancellationToken);
         var factsState = await fetch.FindFreshAsync(entityId, CatalogSection.Facts, cancellationToken: cancellationToken);
-        var facts = await db.Facts.AsNoTracking().Where(x => x.EntityId == entityId && x.ExpiresAt > now &&
-            (x.PropertyId == "P18" || x.PropertyId == "P373")).ToArrayAsync(cancellationToken);
+        var wiki = entity.WikipediaMetadataJson is null ? null : System.Text.Json.JsonSerializer.Deserialize<WikipediaMetadata>(entity.WikipediaMetadataJson);
         var context = new PhotoEntityContext(entityId, entity.Provenance.SourceId,
-            facts.Where(x => x.PropertyId == "P18").Select(x => x.Value).ToArray(),
-            facts.Where(x => x.PropertyId == "P373").Select(x => x.Value).ToArray(),
-            confirmed && entity.ExpiresAt > now && factsState?.Outcome == FetchOutcome.Available, primaryOnly);
+            wiki?.Image is { } filename ? [filename] : [],
+            [],
+            confirmed && entity.ExpiresAt > now && factsState?.Outcome == FetchOutcome.Available, primaryOnly, wiki?.Url);
         var state = await fetch.FindFreshAsync(entityId, CatalogSection.Photos, cancellationToken: cancellationToken);
         if (primaryOnly && state is null)
         {
