@@ -1,6 +1,10 @@
-using Microsoft.Extensions.Options;
+#region
+
 using System.Threading.RateLimiting;
+using Microsoft.Extensions.Options;
 using SmartTrip.Api.Features.PlaceEnrichment;
+
+#endregion
 
 namespace SmartTrip.Api.Integrations.WikimediaCommons;
 
@@ -18,8 +22,9 @@ public sealed class CommonsOptions
             MaxConcurrentRequests is >= 1 and <= 8 &&
             RequestsPerMinute is >= 1 and <= 120 &&
             ThumbnailWidth is >= 320 and <= 1280 &&
-            (UserAgent is null || UserAgent.Length is > 10 and <= 256 &&
-                !UserAgent.Any(char.IsControl) && (UserAgent.Contains("https://", StringComparison.Ordinal) || UserAgent.Contains('@')));
+            (UserAgent is null || (UserAgent.Length is > 10 and <= 256 &&
+                !UserAgent.Any(char.IsControl) &&
+                (UserAgent.Contains("https://", StringComparison.Ordinal) || UserAgent.Contains('@'))));
     }
 }
 
@@ -42,7 +47,8 @@ public sealed class CommonsRequestGate : IDisposable
             TokensPerPeriod = 1,
             ReplenishmentPeriod = TimeSpan.FromMinutes(1d / options.RequestsPerMinute),
             AutoReplenishment = true,
-            QueueLimit = 16, QueueProcessingOrder = QueueProcessingOrder.OldestFirst
+            QueueLimit = 16,
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
         });
     }
 
@@ -52,7 +58,8 @@ public sealed class CommonsRequestGate : IDisposable
         {
             if (blockedUntil > clock.GetUtcNow())
             {
-                throw new CommonsUnavailableException("commons_rate_limited", (int)Math.Ceiling((blockedUntil - clock.GetUtcNow()).TotalSeconds));
+                throw new CommonsUnavailableException("commons_rate_limited",
+                    (int)Math.Ceiling((blockedUntil - clock.GetUtcNow()).TotalSeconds));
             }
         }
 
@@ -64,11 +71,13 @@ public sealed class CommonsRequestGate : IDisposable
             {
                 throw new CommonsUnavailableException("commons_rate_limited", 2);
             }
+
             lock (sync)
             {
                 if (blockedUntil > clock.GetUtcNow())
                 {
-                    throw new CommonsUnavailableException("commons_rate_limited", (int)Math.Ceiling((blockedUntil - clock.GetUtcNow()).TotalSeconds));
+                    throw new CommonsUnavailableException("commons_rate_limited",
+                        (int)Math.Ceiling((blockedUntil - clock.GetUtcNow()).TotalSeconds));
                 }
             }
         }
@@ -77,6 +86,7 @@ public sealed class CommonsRequestGate : IDisposable
             concurrency.Release();
             throw;
         }
+
         return new Permit(concurrency);
     }
 

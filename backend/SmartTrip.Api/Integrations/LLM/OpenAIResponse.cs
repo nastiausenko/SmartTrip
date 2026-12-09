@@ -1,5 +1,9 @@
+#region
+
 using System.Text.Json;
 using System.Text.Json.Serialization;
+
+#endregion
 
 namespace SmartTrip.Api.Integrations.LLM;
 
@@ -7,8 +11,10 @@ internal sealed class OpenAIResponse
 {
     public string? Status { get; init; }
     public JsonElement Error { get; init; }
+
     [JsonPropertyName("incomplete_details")]
     public OpenAIIncompleteDetails? IncompleteDetails { get; init; }
+
     public OpenAIOutput?[]? Output { get; init; }
 }
 

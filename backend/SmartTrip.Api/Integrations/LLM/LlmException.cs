@@ -9,7 +9,7 @@ public enum LlmFailure
     Refused,
     InvalidResponse,
     IncompleteResponse,
-    Timeout
+    Timeout,
 }
 
 // Keep provider bodies and original exceptions out of logs and HTTP responses.

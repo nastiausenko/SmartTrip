@@ -30,12 +30,15 @@ public sealed class SharedEnrichmentWork<T>
                 {
                     throw new EnrichmentQueueFullException();
                 }
+
                 entry = new Entry();
                 entries[key] = entry;
                 entry.Task = ExecuteAsync(key, entry, operation);
             }
+
             entry.Waiters++;
         }
+
         try
         {
             return await entry.Task.WaitAsync(caller);
@@ -56,7 +59,7 @@ public sealed class SharedEnrichmentWork<T>
     private async Task<T> ExecuteAsync(string key, Entry entry, Func<CancellationToken, Task<T>> operation)
     {
         await Task.Yield();
-        var acquired = false;
+        bool acquired = false;
         try
         {
             await slots.WaitAsync(entry.Cancellation.Token);
@@ -69,6 +72,7 @@ public sealed class SharedEnrichmentWork<T>
             {
                 slots.Release();
             }
+
             lock (sync)
             {
                 entry.Finished = true;
@@ -77,6 +81,7 @@ public sealed class SharedEnrichmentWork<T>
                     entries.Remove(key);
                 }
             }
+
             entry.Cancellation.Dispose();
         }
     }

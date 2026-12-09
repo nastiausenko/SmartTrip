@@ -1,5 +1,9 @@
+#region
+
 using Microsoft.Extensions.Options;
 using SmartTrip.Api.Integrations.WikimediaCommons;
+
+#endregion
 
 namespace SmartTrip.Api.Features.PlaceEnrichment;
 
@@ -7,11 +11,16 @@ public sealed class PhotoCoordinator(IServiceScopeFactory scopes, IOptions<Commo
 {
     private readonly SharedEnrichmentWork<PhotoSection?> work = new();
 
-    public async Task<PhotoSection?> GetAsync(Guid entityId, CancellationToken cancellationToken, bool primaryOnly = false)
+    public async Task<PhotoSection?> GetAsync(
+        Guid entityId,
+        CancellationToken cancellationToken,
+        bool primaryOnly = false)
     {
         try
         {
-            return await work.RunAsync(primaryOnly ? CatalogCacheKey.PrimaryPhoto(entityId) : CatalogCacheKey.Photos(entityId), token => RunAsync(entityId, token, primaryOnly), cancellationToken);
+            return await work.RunAsync(
+                primaryOnly ? CatalogCacheKey.PrimaryPhoto(entityId) : CatalogCacheKey.Photos(entityId),
+                token => RunAsync(entityId, token, primaryOnly), cancellationToken);
         }
         catch (EnrichmentQueueFullException)
         {
@@ -26,9 +35,11 @@ public sealed class PhotoCoordinator(IServiceScopeFactory scopes, IOptions<Commo
         await using var scope = scopes.CreateAsyncScope();
         try
         {
-            return await scope.ServiceProvider.GetRequiredService<PhotoEnrichmentService>().GetAsync(entityId, deadline.Token, primaryOnly);
+            return await scope.ServiceProvider.GetRequiredService<PhotoEnrichmentService>()
+                .GetAsync(entityId, deadline.Token, primaryOnly);
         }
-        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested &&
+            !cancellationToken.IsCancellationRequested)
         {
             return new PhotoSection("temporarilyUnavailable", null, [], false, null, null, "photos_timeout");
         }

@@ -1,8 +1,10 @@
-using Microsoft.EntityFrameworkCore;
-using SmartTrip.Api.Data.PlaceEnrichment;
+#region
+
 using System.Net;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SmartTrip.Api.Integrations.WikimediaCommons;
+
+#endregion
 
 namespace SmartTrip.Api.Features.PlaceEnrichment;
 
@@ -14,11 +16,15 @@ public static class CommonsRegistration
         services.AddOptions<CommonsOptions>().Configure<IConfiguration>((options, configuration) =>
         {
             configuration.GetSection("PlaceEnrichment:Commons").Bind(options);
-            options.UserAgent ??= configuration["PlaceEnrichment:Wikipedia:UserAgent"] ?? configuration["PlaceEnrichment:Wikidata:UserAgent"];
+            options.UserAgent ??= configuration["PlaceEnrichment:Wikipedia:UserAgent"] ??
+                configuration["PlaceEnrichment:Wikidata:UserAgent"];
         }).Validate(options => options.IsValid(), "Invalid Commons limits or User-Agent.").ValidateOnStart();
         services.AddSingleton<CommonsRequestGate>();
         services.AddHttpClient<ICommonsClient, CommonsClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.All })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.All,
+            })
             .RemoveAllLoggers();
         services.TryAddSingleton<IPhotoCatalog>(new UnconfiguredPhotoCatalog());
         services.AddScoped<PhotoEnrichmentService>();
