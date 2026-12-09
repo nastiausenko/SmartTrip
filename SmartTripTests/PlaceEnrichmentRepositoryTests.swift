@@ -217,6 +217,24 @@ final class PlaceEnrichmentRepositoryTests: XCTestCase {
         repository.invalidate()
     }
 
+    func testLegacyPlaceAmbiguousIsNotCachedButNotFoundIsCached() async throws {
+        var calls = 0
+        let ambiguous = try resolutionJSON(status: "ambiguous")
+        EnrichmentTestProtocol.handler = { _, stub in calls += 1; stub.finish(data: ambiguous) }
+        let repository = repository()
+        var request = query
+        request.kind = .place
+        _ = try await repository.details(for: request)
+        _ = try await repository.details(for: request)
+        XCTAssertEqual(calls, 2)
+        let missing = try resolutionJSON(status: "notFound")
+        EnrichmentTestProtocol.handler = { _, stub in calls += 1; stub.finish(data: missing) }
+        _ = try await repository.details(for: request)
+        _ = try await repository.details(for: request)
+        XCTAssertEqual(calls, 3)
+        repository.invalidate()
+    }
+
     private func resolutionJSON(status: String = "resolved") throws -> Data {
         let candidate: [String: Any] = ["entityId": entityID.uuidString, "qid": "Q90", "name": "Paris", "kind": "city", "countryCode": "FR", "adminQids": [], "adminNames": []]
         var resolution: [String: Any] = ["status": status, "candidates": status == "notFound" ? [] : [candidate]]

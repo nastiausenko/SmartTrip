@@ -13,24 +13,35 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
     {
         var now = clock.GetUtcNow();
         var normalized = CatalogCacheKey.NormalizeName(request.Name);
+        var baseName = request.Kind == "place" ? GeographicMatcher.NameWithoutQualifier(normalized) : normalized;
         var qid = request.KnownIdentity?.ExternalId;
         var rows = await db.Entities.AsNoTracking().Where(x =>
             request.EntityId != null ? x.Id == request.EntityId : qid != null ? x.Provenance.SourceId == qid :
-            x.ExpiresAt > now && db.Names.Any(n => n.EntityId == x.Id && n.ExpiresAt > now && n.NormalizedValue == normalized))
+            x.ExpiresAt > now && db.Names.Any(n => n.EntityId == x.Id && n.ExpiresAt > now && (n.NormalizedValue == normalized || request.Kind == "place" && (n.NormalizedValue == baseName || n.NormalizedValue.StartsWith(baseName + " (") && n.NormalizedValue.EndsWith(")")))))
             .OrderBy(x => x.Id).Take(33).ToArrayAsync(ct);
         var ids = rows.Select(x => x.Id).ToArray();
         var names = await db.Names.AsNoTracking().Where(x => ids.Contains(x.EntityId) && x.ExpiresAt > now).ToArrayAsync(ct);
+        var links = await db.Sitelinks.AsNoTracking().Where(x => ids.Contains(x.EntityId) && x.ExpiresAt > now).ToArrayAsync(ct);
+        var descriptions = await db.Descriptions.AsNoTracking().Where(x => ids.Contains(x.EntityId) && x.Language == request.Language && x.ExpiresAt > now).ToArrayAsync(ct);
         var result = new List<GeographicEntitySnapshot>();
         foreach (var row in rows)
         {
             var state = await fetch.FindFreshAsync(row.Id, CatalogSection.Profile, cancellationToken: ct);
+            var metadata = row.WikipediaMetadataJson is null ? null : JsonSerializer.Deserialize<WikipediaMetadata>(row.WikipediaMetadataJson);
+            if (row.Provenance.Provider == CatalogProvider.Wikidata && row.Kind == GeoEntityKind.Place)
+            {
+                var descriptionState = await fetch.FindFreshAsync(row.Id, CatalogSection.Description, request.Language, ct);
+                var text = descriptions.FirstOrDefault(x => x.EntityId == row.Id);
+                metadata = descriptionState is null ? null : new WikipediaMetadata(null, text?.Text, request.Language,
+                    text?.Provenance.SourceUrl ?? links.FirstOrDefault(x => x.EntityId == row.Id && x.Wiki == request.Language.Split('-')[0] + "wiki")?.Url ?? "https://www.wikidata.org/wiki/" + row.Provenance.SourceId);
+            }
             result.Add(new(row.Provenance.SourceId, row.Provenance.Revision ?? "", names.Where(x => x.EntityId == row.Id).Select(x => new GeographicName(x.Language, x.Value, x.IsPreferred)).ToArray(),
                 [], [], row.CountryCode, [], [],
                 row.Latitude is { } latitude && row.Longitude is { } longitude ? new(latitude, longitude) : null,
-                [], [],
+                [], links.Where(x => x.EntityId == row.Id).Select(x => new GeographicSitelink(x.Wiki, x.Title, x.Url)).ToArray(),
                 row.Id, row.Kind, RetrievedAt: row.Provenance.RetrievedAt,
                 ExpiresAt: state?.Outcome == FetchOutcome.Available ? (row.ExpiresAt < state.ExpiresAt ? row.ExpiresAt : state.ExpiresAt) : DateTimeOffset.MinValue,
-                Provider: row.Provenance.Provider, Metadata: row.WikipediaMetadataJson is null ? null : JsonSerializer.Deserialize<WikipediaMetadata>(row.WikipediaMetadataJson)));
+                Provider: row.Provenance.Provider, Metadata: metadata));
         }
         return result.ToArray();
     }
@@ -47,6 +58,7 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
                 foreach (var item in (entity.ContextEntities ?? []).Append(entity).DistinctBy(x => x.Qid).OrderBy(x => x.Qid, StringComparer.Ordinal))
                 {
                     var row = await db.Entities.FromSqlInterpolated($"SELECT * FROM place_catalog.\"Entities\" WHERE \"SourceId\" = {item.Qid} FOR UPDATE").SingleOrDefaultAsync(ct);
+                    var storedKind = row?.Kind;
                     var retrieved = item.RetrievedAt == default ? clock.GetUtcNow() : item.RetrievedAt;
                     if (row is null)
                     {
@@ -58,13 +70,16 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
                         var expires = (item.TypeHierarchy ?? []).Select(x => x.RetrievedAt + cache.Value.FactsTtl)
                             .Append(retrieved + cache.Value.FactsTtl).Min();
                         Provenance Source() => new() { Provider = item.Provider, SourceId = item.Qid,
-                            SourceUrl = item.Metadata?.Url ?? "https://www.wikidata.org/wiki/" + item.Qid, Revision = string.IsNullOrEmpty(item.Revision) ? null : item.Revision,
+                            SourceUrl = item.Provider == CatalogProvider.Wikipedia ? item.Metadata?.Url ?? "https://www.wikipedia.org" : "https://www.wikidata.org/wiki/" + item.Qid, Revision = string.IsNullOrEmpty(item.Revision) ? null : item.Revision,
                             License = item.Provider == CatalogProvider.Wikipedia ? "CC BY-SA 4.0" : "CC0-1.0", LicenseUrl = item.Provider == CatalogProvider.Wikipedia ? "https://creativecommons.org/licenses/by-sa/4.0/" : "https://creativecommons.org/publicdomain/zero/1.0/", RetrievedAt = retrieved };
                         row.WikipediaMetadataJson = item.Metadata is null ? row.WikipediaMetadataJson : JsonSerializer.Serialize(item.Metadata);
                         row.TypeHierarchyJson = JsonSerializer.Serialize(item.TypeHierarchy ?? []);
-                        row.Kind = item.Qid == entity.Qid ? kind : GeographicMatcher.Kind(item) ?? GeoEntityKind.Region;
+                        var newKind = item.Qid == entity.Qid ? kind : GeographicMatcher.Kind(item) ?? GeoEntityKind.Region;
+                        // A generic geographic Place result is not evidence that a
+                        // previously confirmed city stopped being a Destination.
+                        row.Kind = storedKind == GeoEntityKind.City && newKind == GeoEntityKind.Place ? GeoEntityKind.City : newKind;
                         row.Latitude = item.Coordinate?.Latitude; row.Longitude = item.Coordinate?.Longitude;
-                        row.CountryCode = item.CountryCode; row.Provenance = Source(); row.ExpiresAt = expires;
+                        row.CountryCode = item.CountryCode ?? row.CountryCode; row.Provenance = Source(); row.ExpiresAt = expires;
                         await db.SaveChangesAsync(ct);
                         // Compact context responses must preserve earlier fresh localized names.
                         var languages = item.Names.Select(x => x.Language).Distinct().ToArray();
@@ -86,7 +101,7 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
                             if (!string.IsNullOrWhiteSpace(metadata.Description))
                             {
                                 db.Descriptions.Add(new LocalizedDescription { EntityId = row.Id, Language = metadata.Language,
-                                    Text = metadata.Description, Provenance = Source(), ExpiresAt = retrieved + cache.Value.DescriptionTtl });
+                                    Text = metadata.Description, Provenance = new Provenance { Provider = CatalogProvider.Wikipedia, SourceId = item.Qid, SourceUrl = metadata.Url, License = "CC BY-SA 4.0", LicenseUrl = "https://creativecommons.org/licenses/by-sa/4.0/", RetrievedAt = clock.GetUtcNow() }, ExpiresAt = clock.GetUtcNow() + cache.Value.DescriptionTtl });
                             }
                             await fetch.RecordAsync(row.Id, CatalogSection.Description, string.IsNullOrWhiteSpace(metadata.Description) ? FetchOutcome.NotFound : FetchOutcome.Available, metadata.Language, ct);
                         }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using SmartTrip.Api.Integrations.Wikipedia;
 using SmartTrip.Api.Integrations.WikimediaCommons;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -13,6 +14,7 @@ public static class ResolveEndpoint
     {
         app.MapPost("/api/v1/place-enrichment/enrich", async (ResolveRequest input, ResolveCoordinator resolver, PhotoCoordinator photos, [Microsoft.AspNetCore.Mvc.FromServices] SmartTrip.Api.Data.PlaceEnrichment.PlaceCatalogDbContext db, HttpResponse response, CancellationToken ct) =>
         {
+            GeographicMatchDiagnostics.Input(app.Logger, input, "endpoint.received");
             ResolveRequest request;
             try
             {
@@ -37,6 +39,12 @@ public static class ResolveEndpoint
                     db.Names.Where(x => x.EntityId == id && x.Language == request.Language && x.IsPreferred).Select(x => x.Value), ct);
                 var row = await db.Entities.FindAsync([id], ct);
                 var metadata = row?.WikipediaMetadataJson is { } json ? JsonSerializer.Deserialize<WikipediaMetadata>(json) : null;
+                if (row?.Kind == GeoEntityKind.Place && row.Provenance.Provider == CatalogProvider.Wikidata)
+                {
+                    var now = app.Services.GetRequiredService<TimeProvider>().GetUtcNow();
+                    var text = await db.Descriptions.AsNoTracking().SingleOrDefaultAsync(x => x.EntityId == id && x.Language == request.Language && x.ExpiresAt > now, ct);
+                    metadata = text is null ? null : new WikipediaMetadata(null, text.Text, text.Language, text.Provenance.SourceUrl);
+                }
                 PhotoSection? section;
                 try
                 {

@@ -52,6 +52,7 @@ public sealed record GeographicEntitySnapshot(string Qid, string Revision, Geogr
 public sealed record GeographicLookup(GeographicEntitySnapshot[] Entities, bool Truncated);
 public interface IGeographicSource
 {
+    Task<GeographicEntitySnapshot> LocalizeAsync(GeographicEntitySnapshot entity, string language, CancellationToken ct) => Task.FromResult(entity);
     Task<GeographicLookup> FindAsync(string name, string language, string? qid, CancellationToken cancellationToken);
     Task<GeographicLookup> FindAsync(ResolveRequest request, string? qid, CancellationToken cancellationToken) =>
         FindAsync(request.Name, request.Language, qid, cancellationToken);

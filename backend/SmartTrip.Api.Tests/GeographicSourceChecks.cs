@@ -39,6 +39,43 @@ internal static class GeographicSourceChecks
         {
             throw new Exception("Identification language must be independent of display language");
         }
+        var placeRequest = request with { Name = "museum", Kind = "place", CountryCode = "FR" };
+        var near = result.Entities[0] with { CatalogKind = GeoEntityKind.Place, Names = [new("en", "Museum (Paris)", true), new("uk", "Музей", false)] };
+        var far = near with { Qid = "Q91", Coordinate = new(0, 0) };
+        if (GeographicMatcher.Match(placeRequest, [far, near]).Candidates.SingleOrDefault()?.Qid != near.Qid ||
+            GeographicMatcher.Match(placeRequest with { Name = "Музей", Language = "en" }, [near]).Status != "resolved" ||
+            GeographicMatcher.Match(placeRequest with { CountryCode = "DE" }, [near]).Status != "notFound" ||
+            GeographicMatcher.Match(placeRequest, [near, near with { Qid = "Q92" }]).Status != "resolved")
+        {
+            throw new Exception("Place matching must consider aliases, case, qualifiers, country and distance independently of ranking");
+        }
+        if (GeographicMatcher.Match(placeRequest, [near, near, far]).Status != "resolved" ||
+            GeographicMatcher.Match(placeRequest, [near, near]).Candidates.Length != 1 ||
+            GeographicMatcher.Match(placeRequest, [near], truncated: true).Status != "resolved")
+        {
+            throw new Exception("QID duplicates and truncation must not block the best valid Place");
+        }
+        var exactAlias = near with { Qid = "Q501", Names = [new("en", "Official museum", true), new("uk", "Museum", false)], Coordinate = new(48.857, 2.3522) };
+        var exactLabel = exactAlias with { Qid = "Q502", Names = [new("en", "Museum", true)], Coordinate = new(48.8575, 2.3522) };
+        if (GeographicMatcher.Match(placeRequest, [near, exactAlias]).Candidates.Single().Qid != exactAlias.Qid ||
+            GeographicMatcher.Match(placeRequest, [near, exactAlias, exactLabel]).Candidates.Single().Qid != exactAlias.Qid)
+        {
+            throw new Exception("Exact labels and aliases must rank above qualifier removal, then use proximity without penalizing aliases");
+        }
+        var closest = exactLabel with { Qid = "Q999", Coordinate = near.Coordinate };
+        if (GeographicMatcher.Match(placeRequest, [exactLabel, closest]).Candidates.Single().Qid != closest.Qid ||
+            GeographicMatcher.Match(placeRequest, [closest, exactLabel]).Candidates.Single().Qid != closest.Qid ||
+            GeographicMatcher.Match(placeRequest, [far, near with { Coordinate = null }], truncated: true).Status != "notFound" ||
+            GeographicMatcher.Match(placeRequest, [far, near with { Qid = far.Qid }]).Status != "resolved")
+        {
+            throw new Exception("Distance, input-order independence, invalid duplicates and empty best-match sets must be handled");
+        }
+        var cityRequest = placeRequest with { Kind = "city" };
+        if (GeographicMatcher.Match(cityRequest, [near with { CatalogKind = GeoEntityKind.City }], truncated: true).Status != "ambiguous")
+        {
+            throw new Exception("Destination matching must stay unchanged");
+        }
+        await WikidataPlaceChecks.RunAsync();
         Console.WriteLine("Wikipedia geographic source checks passed: single query, QID, independent coordinate check, photo metadata; no Wikidata claims or taxonomy.");
     }
 
@@ -64,6 +101,30 @@ internal static class GeographicSourceChecks
                     throw new Exception("Partial profile update erased or refreshed an unrequested P18 fact");
                 }
             }
+        }
+        var existingCity = await db.Entities.AsNoTracking().FirstAsync(x => x.Kind == GeoEntityKind.City);
+        var genericPlace = new GeographicEntitySnapshot(existingCity.Provenance.SourceId, "", [new("en", "City alias", true)], [], [], null, [], [], new(existingCity.Latitude!.Value, existingCity.Longitude!.Value), [], [],
+            CatalogKind: GeoEntityKind.Place, RetrievedAt: DateTimeOffset.UtcNow.AddSeconds(2), Provider: CatalogProvider.Wikidata);
+        await repository.SaveConfirmedAsync(genericPlace, GeoEntityKind.Place, default);
+        if ((await db.Entities.AsNoTracking().SingleAsync(x => x.Id == existingCity.Id)).Kind != GeoEntityKind.City)
+        {
+            throw new Exception("A partial Place refresh must not downgrade the shared Destination classification");
+        }
+        var place = new GeographicEntitySnapshot("Q100", "100", [new("en", "Museum (London)", true), new("uk", "Тауер", false)], [], [], "GB", [], [], new(51.5081, -0.0759),
+            new() { ["P18"] = ["Tower.jpg"] }, [new("ukwiki", "Тауер", "https://uk.wikipedia.org/wiki/Тауер")],
+            CatalogKind: GeoEntityKind.Place, RetrievedAt: DateTimeOffset.UtcNow.AddDays(-2), Provider: CatalogProvider.Wikidata,
+            Metadata: new(null, "Localized description", "uk", "https://uk.wikipedia.org/wiki/Тауер"));
+        var placeId = await repository.SaveConfirmedAsync(place, GeoEntityKind.Place, default);
+        var request = new ResolveRequest(null, "museum", "place", "uk", place.Coordinate, "GB");
+        var saved = (await repository.FindAsync(request, default)).Single(x => x.CatalogId == placeId);
+        if (saved.Metadata?.Description != "Localized description" || saved.Sitelinks.Single().Wiki != "ukwiki" || saved.Provider != CatalogProvider.Wikidata || GeographicMatcher.Match(request, [saved]).Status != "resolved")
+        {
+            throw new Exception("Catalog must reuse aliases/qualified titles, Wikidata identity and localized Wikipedia content");
+        }
+        var text = await db.Descriptions.AsNoTracking().SingleAsync(x => x.EntityId == placeId);
+        if (text.Provenance.Provider != CatalogProvider.Wikipedia || text.ExpiresAt < DateTimeOffset.UtcNow.AddDays(6))
+        {
+            throw new Exception("Localized content must have independent Wikipedia provenance and freshness");
         }
         Console.WriteLine("Wikipedia PostgreSQL provenance persistence checks passed.");
     }

@@ -9,24 +9,46 @@ public sealed class GeographicResolver(IGeographicCatalog catalog, IGeographicSo
 {
     public async Task<ResolveResult> ResolveAsync(ResolveRequest request, CancellationToken ct)
     {
+        GeographicMatchDiagnostics.Input(logger, request, "resolver");
         var total = Stopwatch.StartNew();
         var stage = Stopwatch.StartNew();
         var local = await catalog.FindAsync(request, ct);
         logger?.LogDebug("Enrichment stage={Stage} elapsedMs={ElapsedMs} count={Count}", "catalog.lookup", stage.Elapsed.TotalMilliseconds, local.Length);
         if (request.EntityId is { } knownId && request.KnownIdentity is { } identity && local.Any(x => x.CatalogId == knownId && x.Qid != identity.ExternalId))
             throw new ResolveIdentityConflictException();
-        var localMatch = GeographicMatcher.Match(request, local.Where(x => x.ExpiresAt > clock.GetUtcNow() && x.Provider == CatalogProvider.Wikipedia && x.Metadata is not null && (request.Kind == "city" || x.RetrievedAt.AddDays(7) > clock.GetUtcNow())), local.Length >= 33);
-        if (localMatch.Status == "resolved") return Result(request, localMatch.Status, localMatch.Candidates);
-        var qid = request.KnownIdentity?.ExternalId ?? local.FirstOrDefault(x => x.CatalogId == request.EntityId)?.Qid;
+        var eligibleLocal = local.Where(x => x.ExpiresAt > clock.GetUtcNow() &&
+            (x.Provider == CatalogProvider.Wikidata && x.CatalogKind == GeoEntityKind.Place ||
+             x.Provider == CatalogProvider.Wikipedia && x.Metadata is not null && (request.Kind == "city" || x.RetrievedAt.AddDays(7) > clock.GetUtcNow() && x.Metadata.Language == request.Language))).ToArray();
+        var localMatch = GeographicMatcher.Match(request, eligibleLocal, local.Length >= 33);
+        GeographicMatchDiagnostics.Match(logger, request, eligibleLocal, localMatch, local.Length >= 33, "catalog.fresh", "catalog_candidate_limit");
+        if (localMatch.Status == "resolved")
+        {
+            var known = localMatch.Candidates[0];
+            if (request.Kind == "place" && known.Provider == CatalogProvider.Wikidata && (known.Metadata is null || known.Metadata.Language != request.Language))
+            {
+                var localized = await source.LocalizeAsync(known, request.Language, ct);
+                if (localized.Metadata is not null || localized.Sitelinks.Length != known.Sitelinks.Length)
+                {
+                    await catalog.SaveConfirmedAsync(localized, GeoEntityKind.Place, ct);
+                }
+            }
+            return Result(request, localMatch.Status, localMatch.Candidates);
+        }
+        var knownLocal = local.Where(x => x.ExpiresAt > clock.GetUtcNow()).ToArray();
+        var knownMatch = GeographicMatcher.Match(request, knownLocal, local.Length >= 33);
+        GeographicMatchDiagnostics.Match(logger, request, knownLocal, knownMatch, local.Length >= 33, "catalog.identity", "catalog_candidate_limit");
+        var qid = request.KnownIdentity?.ExternalId ?? local.FirstOrDefault(x => x.CatalogId == request.EntityId)?.Qid ??
+            (request.Kind == "place" && knownMatch.Status == "resolved" ? knownMatch.Candidates[0].Qid : null);
         stage.Restart();
         var canonical = qid is null ? null : local.FirstOrDefault(x => x.Qid == qid)?.Names.FirstOrDefault(x => x.Preferred)?.Value;
         var remote = await source.FindAsync(canonical is null ? request : request with { Name = canonical }, qid, ct);
         logger?.LogDebug("Enrichment stage={Stage} elapsedMs={ElapsedMs} count={Count}", "provider.resolve", stage.Elapsed.TotalMilliseconds, remote.Entities.Length);
         stage.Restart();
-        var candidates = remote.Entities.Select(x => x with { CatalogId = local.FirstOrDefault(l => l.Qid == x.Qid)?.CatalogId }).ToArray();
+        var candidates = remote.Entities.Select(x => x with { CatalogId = local.FirstOrDefault(l => l.Qid == x.Qid)?.CatalogId, CountryCode = x.CountryCode ?? local.FirstOrDefault(l => l.Qid == x.Qid)?.CountryCode }).ToArray();
         var remoteIds = candidates.Select(x => x.Qid).ToHashSet();
         var combined = candidates.Concat(local.Where(x => x.ExpiresAt > clock.GetUtcNow() && !remoteIds.Contains(x.Qid))).ToArray();
         var match = GeographicMatcher.Match(request, combined, remote.Truncated || local.Length >= 33);
+        GeographicMatchDiagnostics.Match(logger, request, combined, match, remote.Truncated || local.Length >= 33, "resolver.combined", remote.Truncated && local.Length >= 33 ? "provider_incomplete|catalog_candidate_limit" : remote.Truncated ? "provider_incomplete_see_wikidata_decision" : "catalog_candidate_limit");
         logger?.LogDebug("Enrichment stage={Stage} elapsedMs={ElapsedMs} status={Status}", "candidate.match", stage.Elapsed.TotalMilliseconds, match.Status);
         if (match.Status == "resolved")
         {
@@ -49,7 +71,7 @@ public sealed class GeographicResolver(IGeographicCatalog catalog, IGeographicSo
 // Process-wide coordination. Each shared operation owns a scope and deadline;
 // cancellation of one HTTP waiter cannot dispose another waiter's DbContext.
 public sealed class ResolveCoordinator(IServiceScopeFactory scopes, IOptions<WikimediaOptions> options,
-    IOptions<CatalogCacheOptions> cache, TimeProvider clock)
+    IOptions<CatalogCacheOptions> cache, TimeProvider clock, ILogger<ResolveCoordinator>? logger = null)
 {
     private readonly object sync = new();
     private readonly SharedEnrichmentWork<ResolveResult> work = new();
@@ -58,12 +80,18 @@ public sealed class ResolveCoordinator(IServiceScopeFactory scopes, IOptions<Wik
     {
         ct.ThrowIfCancellationRequested();
         var normalized = ResolveContract.Normalize(request);
+        GeographicMatchDiagnostics.Input(logger, normalized, "coordinator");
         var key = CatalogCacheKey.Resolve(normalized);
         lock (sync)
         {
             if (negatives.TryGetValue(key, out var hit))
             {
-                if (hit.Expires > clock.GetUtcNow()) return Task.FromResult(hit.Result);
+                if (hit.Expires > clock.GetUtcNow() && (normalized.Kind != "place" || hit.Result.Status == "notFound"))
+                {
+                    logger?.LogInformation("Geo decision stage=coordinator source=memory_negative status={Status} cachedQids={Qids} expiresAt={ExpiresAt} ambiguousReason={Reason}", hit.Result.Status,
+                        string.Join(',', hit.Result.Candidates.Select(x => x.Qid)), hit.Expires, hit.Result.Status == "ambiguous" ? "cached_previous_ambiguous_not_recomputed" : "none");
+                    return Task.FromResult(hit.Result);
+                }
                 negatives.Remove(key);
             }
         }
@@ -95,7 +123,7 @@ public sealed class ResolveCoordinator(IServiceScopeFactory scopes, IOptions<Wik
         {
             throw new GeographicProviderUnavailableException("place_resolver_timeout");
         }
-        if (result.Status != "resolved")
+        if (result.Status == "notFound" || request.Kind != "place" && result.Status == "ambiguous")
         {
             lock (sync)
             {

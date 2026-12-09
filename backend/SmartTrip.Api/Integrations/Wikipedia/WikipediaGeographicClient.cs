@@ -5,8 +5,8 @@ using SmartTrip.Api.Features.PlaceEnrichment;
 
 namespace SmartTrip.Api.Integrations.Wikipedia;
 
-// Wikipedia is the sole geographic source in this experiment; no claims/taxonomy fetches.
-public sealed class WikipediaGeographicClient(HttpClient http, IOptions<WikimediaOptions> configuration,
+// Destination lookup is unchanged; Place identity uses Wikidata independently of display language.
+public sealed partial class WikipediaGeographicClient(HttpClient http, IOptions<WikimediaOptions> configuration,
     WikimediaRequestGate gate, TimeProvider clock, ILogger<WikipediaGeographicClient> logger) : IGeographicSource
 {
     public Task<GeographicLookup> FindAsync(string name, string language, string? qid, CancellationToken ct) =>
@@ -22,15 +22,17 @@ public sealed class WikipediaGeographicClient(HttpClient http, IOptions<Wikimedi
         deadline.CancelAfter(TimeSpan.FromSeconds(configuration.Value.TimeoutSeconds));
         try
         {
-            return await FindPageAsync(request, qid, deadline.Token, cancellationToken);
+            return request.Kind == "place"
+                ? await FindPlaceAsync(request, qid, deadline.Token, cancellationToken)
+                : await FindPageAsync(request, qid, deadline.Token, cancellationToken);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new GeographicProviderUnavailableException("wikipedia_timeout", 5);
+            throw new GeographicProviderUnavailableException(request.Kind == "place" ? "wikidata_timeout" : "wikipedia_timeout", 5);
         }
         catch (Exception error) when (error is HttpRequestException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            throw new GeographicProviderUnavailableException("wikipedia_unavailable", 5);
+            throw new GeographicProviderUnavailableException(request.Kind == "place" ? "wikidata_unavailable" : "wikipedia_unavailable", 5);
         }
     }
 

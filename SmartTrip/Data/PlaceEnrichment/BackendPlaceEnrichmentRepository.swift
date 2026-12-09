@@ -106,10 +106,13 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
                 try checkActive()
                 let resolution = try PlaceResolveResponseDTO(resolution: dto.resolution).domain()
                 EnrichmentDiagnostics.event("repository", "enrichment_response", detail: "resolution=\(dto.resolution.status) entity_id=\(dto.resolution.entityId?.uuidString ?? "none") localized_name=\(dto.localizedName != nil) photos=\((dto.enrichment?.photos.additional.count ?? 0) + (dto.enrichment?.photos.primary == nil ? 0 : 1))")
-                resolutions[body] = Cached(value: resolution, expiresAt: now().addingTimeInterval(900))
+                let cacheResolution: Bool
+                if body.kind == "place", case .ambiguous = resolution { cacheResolution = false }
+                else { cacheResolution = true }
+                if cacheResolution { resolutions[body] = Cached(value: resolution, expiresAt: now().addingTimeInterval(900)) }
                 associate(query, body: body, resolution: resolution)
                 guard case let .resolved(identity) = resolution, let enrichment = dto.enrichment else {
-                    detailsCache[body] = Cached(value: nil, expiresAt: now().addingTimeInterval(60))
+                    if cacheResolution { detailsCache[body] = Cached(value: nil, expiresAt: now().addingTimeInterval(60)) }
                     return .details(nil)
                 }
                 let photos = try enrichment.domain(expectedID: identity.entityID)
