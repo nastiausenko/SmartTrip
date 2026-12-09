@@ -44,7 +44,7 @@ struct DestinationCard: View {
             if let onMoveUp { Button("Move up", systemImage: "arrow.up", action: onMoveUp) }
             if let onMoveDown { Button("Move down", systemImage: "arrow.down", action: onMoveDown) }
             if let onRemove {
-                Button("Remove", systemImage: "trash", role: .destructive, action: onRemove)
+                Button("Remove", systemImage: "trash", role: .destructive, action: onRemove).foregroundStyle(.red).tint(.red)
             }
         } label: {
             Image(systemName: "line.3.horizontal")

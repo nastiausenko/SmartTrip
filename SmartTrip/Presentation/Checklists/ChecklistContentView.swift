@@ -36,9 +36,6 @@ struct ChecklistContentView: View {
                         .font(.subheadline).foregroundStyle(.green).frame(maxWidth: .infinity, alignment: .leading)
                         .padding(14).background(.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
                 }
-                if checklist?.type == .packing, let makePackingListModel {
-                    PackingListGenerationCard { presentedGeneration = makePackingListModel() }
-                }
                 if !items.isEmpty { progressCard }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
@@ -60,9 +57,14 @@ struct ChecklistContentView: View {
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
             ChecklistHeader(title: checklist?.name ?? "Checklist", onBack: { dismiss() }) {
+                if checklist?.type == .packing, let makePackingListModel {
+                    AIButton(accessibilityTitle: "Generate packing list with AI") {
+                        presentedGeneration = makePackingListModel()
+                    }
+                }
                 Menu {
                     Button("Edit checklist", systemImage: "pencil") { editChecklist = true }
-                    Button("Delete checklist", systemImage: "trash", role: .destructive) { deleteChecklist = true }
+                    Button("Delete checklist", systemImage: "trash", role: .destructive) { deleteChecklist = true }.foregroundStyle(.red).tint(.red)
                 } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
             }
         }
@@ -90,11 +92,11 @@ struct ChecklistContentView: View {
             if let checklist { ChecklistForm(draft: checklist, onSave: model.save) }
         }
         .confirmationDialog("Delete item?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-            if let deleting { Button("Delete \(deleting.name)", role: .destructive) { model.removeItem(id: deleting.id, checklistID: checklistID); self.deleting = nil } }
+            if let deleting { Button("Delete \(deleting.name)", role: .destructive) { model.removeItem(id: deleting.id, checklistID: checklistID); self.deleting = nil }.foregroundStyle(.red).tint(.red) }
             Button("Cancel", role: .cancel) { deleting = nil }
         }
         .confirmationDialog("Delete checklist and all its items?", isPresented: $deleteChecklist, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { if let checklist { if model.delete(checklist) { dismiss() } } }
+            Button("Delete", role: .destructive) { if let checklist { if model.delete(checklist) { dismiss() } } }.foregroundStyle(.red).tint(.red)
             Button("Cancel", role: .cancel) { }
         }
         .alert("Couldn't update checklist", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
@@ -143,7 +145,7 @@ struct ChecklistContentView: View {
                             Button("Edit", systemImage: "pencil") { editing = item }
                             Button("Move up", systemImage: "arrow.up") { model.moveItem(id: item.id, by: -1, checklistID: checklistID, filter: filter) }.disabled(item.id == group.first?.id)
                             Button("Move down", systemImage: "arrow.down") { model.moveItem(id: item.id, by: 1, checklistID: checklistID, filter: filter) }.disabled(item.id == group.last?.id)
-                            Button("Delete", systemImage: "trash", role: .destructive) { deleting = item }
+                            Button("Delete", systemImage: "trash", role: .destructive) { deleting = item }.foregroundStyle(.red).tint(.red)
                         }
                     if item.id != group.last?.id { Divider().padding(.leading, 40).padding(.vertical, 8) }
                 }

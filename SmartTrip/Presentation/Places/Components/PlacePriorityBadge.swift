@@ -8,12 +8,12 @@ struct PlacePriorityBadge: View {
             priority.title,
             systemImage: priority.systemImage
         )
-        .font(.system(size: 11, weight: .medium))
+        .font(.system(size: 11, weight: .semibold))
         .foregroundStyle(priority.color)
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
         .background(
-            priority.color.opacity(0.10),
+            priority.color.opacity(0.08),
             in: Capsule()
         )
     }

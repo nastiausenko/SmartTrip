@@ -86,7 +86,7 @@ struct TripDestinationsStepView: View {
             Button("Remove", role: .destructive) {
                 editor.removeDestination(id: destination.id)
                 destinationToRemove = nil
-            }
+            }.foregroundStyle(.red).tint(.red)
             Button("Cancel", role: .cancel) { destinationToRemove = nil }
         } message: { destination in
             Text("Remove \(destination.name) from the route? Its saved places will also be removed when you save the trip.")

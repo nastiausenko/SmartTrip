@@ -21,7 +21,7 @@ struct HomeView: View {
         VStack(spacing: 0) {
             ZStack {
                 if selectedTab == .home {
-                    MyTripsView(repository: repository, locationSearchService: locationSearchService) {
+                    MyTripsView(repository: repository, locationSearchService: locationSearchService, profilePhotoURL: profilePhotoURL) {
                         selectedTab = .profile
                     }
                 } else if selectedTab == .explore {
@@ -53,6 +53,14 @@ struct HomeView: View {
         .tint(TripStyle.blue)
         .preferredColorScheme(.light)
         .onPreferenceChange(TripTabBarHiddenKey.self) { hideTabBar = $0 }
+    }
+
+    private var profilePhotoURL: URL? {
+        guard let sessionCoordinator,
+              case let .active(.authenticated(user)) = sessionCoordinator.state else {
+            return nil
+        }
+        return user.photoURL
     }
 
     private func tabButton(_ title: String, icon: String, tab: Tabs) -> some View {

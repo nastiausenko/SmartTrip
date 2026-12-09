@@ -133,7 +133,7 @@ struct DestinationsView: View {
             Button("Delete \(destination.name)", role: .destructive) {
                 model.deleteDestination(id: destination.id)
                 destinationToDelete = nil
-            }
+            }.foregroundStyle(.red).tint(.red)
             Button("Cancel", role: .cancel) { destinationToDelete = nil }
         } message: { destination in
             Text("Delete \(destination.name) from this trip? Its saved places will also be deleted.")

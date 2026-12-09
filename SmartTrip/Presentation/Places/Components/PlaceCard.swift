@@ -18,6 +18,8 @@ struct PlaceCard: View {
     var onAdd: (() -> Void)? = nil
     var onPriorityChange: ((PlacePriority) -> Void)? = nil
 
+    @State private var showsPriorityOptions = false
+
     var body: some View {
         Group {
             if let onOpen {
@@ -113,21 +115,30 @@ struct PlaceCard: View {
         _ priority: PlacePriority
     ) -> some View {
         if let onPriorityChange {
-            Menu {
-                ForEach(PlacePriority.allCases) { option in
-                    Button {
-                        onPriorityChange(option)
-                    } label: {
-                        Label(
-                            option.title,
-                            systemImage: option == priority
-                                ? "checkmark"
-                                : option.systemImage
-                        )
-                    }
-                }
+            Button {
+                showsPriorityOptions = true
             } label: {
                 PlacePriorityBadge(priority: priority)
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $showsPriorityOptions) {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(PlacePriority.allCases) { option in
+                        Button {
+                            onPriorityChange(option)
+                            showsPriorityOptions = false
+                        } label: {
+                            Label(option.title, systemImage: option == priority ? "checkmark" : option.systemImage)
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(option.color)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(12)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(8)
+                .presentationCompactAdaptation(.popover)
             }
         } else {
             PlacePriorityBadge(priority: priority)

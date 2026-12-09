@@ -23,7 +23,6 @@ struct ChecklistsView: View {
                 Text("Organize everything for your trip")
                     .font(.system(size: 16)).foregroundStyle(TripStyle.secondary)
                 if let trip = model.trip {
-                    PackingListGenerationCard { presentedGeneration = packingListModel() }
                     if trip.checklists.isEmpty {
                         ContentUnavailableView("No checklists yet", systemImage: "checklist")
                     }
@@ -38,7 +37,7 @@ struct ChecklistsView: View {
                         .buttonStyle(.plain)
                         .contextMenu {
                             Button("Edit", systemImage: "pencil") { editing = checklist }
-                            Button("Delete", systemImage: "trash", role: .destructive) { deleting = checklist }
+                            Button("Delete", systemImage: "trash", role: .destructive) { deleting = checklist }.foregroundStyle(.red).tint(.red)
                         }
                     }
                     Button { editing = Checklist(name: "") } label: {
@@ -61,6 +60,10 @@ struct ChecklistsView: View {
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
             ChecklistHeader(title: "Checklists", onBack: { dismiss() }) {
+                AIButton(accessibilityTitle: "Generate packing list with AI") {
+                    presentedGeneration = packingListModel()
+                }
+                .disabled(model.trip == nil)
                 Menu {
                     Button("New checklist", systemImage: "plus") { editing = Checklist(name: "") }
                 } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
@@ -86,7 +89,7 @@ struct ChecklistsView: View {
         }
         .sheet(item: $editing) { checklist in ChecklistForm(draft: checklist, onSave: model.save) }
         .confirmationDialog("Delete checklist?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-            if let deleting { Button("Delete \(deleting.name)", role: .destructive) { model.delete(deleting); self.deleting = nil } }
+            if let deleting { Button("Delete \(deleting.name)", role: .destructive) { model.delete(deleting); self.deleting = nil }.foregroundStyle(.red).tint(.red) }
             Button("Cancel", role: .cancel) { deleting = nil }
         } message: { Text("All items in this checklist will also be deleted.") }
         .alert("Couldn't update checklists", isPresented: Binding(get: { !showingContents && model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {

@@ -96,10 +96,11 @@ struct TripHeroView: View {
             HStack {
                 Text(status(for: trip))
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(isCurrent(trip) ? Color.teal : TripStyle.blue)
+                    .foregroundStyle(TripSchedule().status(for: trip, now: Date()).color)
                     .padding(.horizontal, 13)
                     .padding(.vertical, 7)
-                    .background(.white, in: Capsule())
+                    .background(TripSchedule().status(for: trip, now: Date()).color.opacity(0.18), in: Capsule())
+                    .background(.regularMaterial, in: Capsule())
 
                 Spacer()
             }

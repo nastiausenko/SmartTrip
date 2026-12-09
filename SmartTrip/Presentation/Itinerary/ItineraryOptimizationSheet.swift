@@ -24,7 +24,11 @@ struct ItineraryOptimizationSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Label(model.proposal == nil ? "Plan itinerary" : "Preview plan", systemImage: "sparkles").font(.title2.bold())
+                    Label(model.proposal == nil ? "Plan itinerary" : "Preview plan", systemImage: "sparkles")
+                        .font(.title2.bold())
+                        .foregroundStyle(
+                            LinearGradient(colors: [TripStyle.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        )
                     Text(destination.name).foregroundStyle(TripStyle.secondary)
                     if let proposal = model.proposal { preview(proposal) }
                     else {

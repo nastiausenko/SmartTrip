@@ -19,9 +19,9 @@ extension PlacePriority {
 
     var color: Color {
         switch self {
-        case .mustVisit: .orange
-        case .wantToVisit: TripStyle.blue
-        case .optional: TripStyle.secondary
+        case .mustVisit: .yellow
+        case .wantToVisit: .pink
+        case .optional: .gray
         }
     }
 }

@@ -70,7 +70,7 @@ struct ViewTripView: View {
             DestinationDetailsView(trip: trip, destinationID: id, repository: repository, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip, onChange: onChecklistChange)
         }
         .alert("Are you sure?", isPresented: $showDeleteConfirmation) {
-            Button("Delete", role: .destructive, action: removeTrip)
+            Button("Delete", role: .destructive, action: removeTrip).foregroundStyle(.red).tint(.red)
             Button("Cancel", role: .cancel) { }
         } message: {
             Text("Delete \"\(tripNameToDelete)\"? This action cannot be undone.")
@@ -162,10 +162,10 @@ struct ViewTripView: View {
         .overlay(alignment: .topLeading) {
             Label(status, systemImage: statusIcon)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(TripStyle.blue)
+                .foregroundStyle(TripSchedule().status(for: trip, now: Date()).color)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(.white.opacity(0.96), in: Capsule())
+                .background(TripSchedule().status(for: trip, now: Date()).color.opacity(0.18), in: Capsule())
                 .padding(16)
         }
         .clipShape(RoundedRectangle(cornerRadius: 22))

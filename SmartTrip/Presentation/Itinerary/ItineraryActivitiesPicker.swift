@@ -46,10 +46,10 @@ struct ItineraryActivitiesPicker: View {
                     if tab == .saved {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
-                                PlaceFilterChip(title: "All", isSelected: places.savedPriorities.isEmpty) { places.savedPriorities = [] }
+                                PlaceFilterChip(title: "All", usesSoftSelection: true, isSelected: places.savedPriorities.isEmpty) { places.savedPriorities = [] }
                                 ForEach(PlacePriority.allCases) { priority in
-                                    PlaceFilterChip(title: priority.title, systemImage: priority.systemImage, accentColor: priority.color, isSelected: places.savedPriorities.contains(priority)) {
-                                        if places.savedPriorities.contains(priority) { places.savedPriorities.remove(priority) } else { places.savedPriorities.insert(priority) }
+                                    PlaceFilterChip(title: priority.title, systemImage: priority.systemImage, accentColor: priority.color, usesSoftSelection: true, isSelected: places.savedPriorities.contains(priority)) {
+                                        places.savedPriorities = [priority]
                                     }
                                 }
                             }

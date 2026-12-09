@@ -182,41 +182,9 @@ struct DestinationItineraryCard: View {
     }
 
     private var aiButton: some View {
-        Button(action: openOptimization) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [
-                            TripStyle.blue,
-                            Color.purple
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(width: 44, height: 44)
-                .background {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    TripStyle.blue.opacity(0.08),
-                                    Color.purple.opacity(0.08)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                }
-                .contentShape(
-                    RoundedRectangle(cornerRadius: 12)
-                )
-        }
-        .buttonStyle(.plain)
-        .disabled(!canOptimize)
-        .opacity(canOptimize ? 1 : 0.45)
-        .accessibilityLabel("Plan with AI")
+        AIButton(accessibilityTitle: "Plan with AI", action: openOptimization)
+            .disabled(!canOptimize)
+            .opacity(canOptimize ? 1 : 0.45)
     }
 
     // MARK: - Empty state
@@ -432,7 +400,7 @@ struct ItineraryView: View {
                                     }
                                 }
                             }
-                            Button("Delete", systemImage: "trash", role: .destructive) { perform { try repository.deleteItineraryItem(id: item.id, day: day, tripID: tripID) } }
+                            Button("Delete", systemImage: "trash", role: .destructive) { perform { try repository.deleteItineraryItem(id: item.id, day: day, tripID: tripID) } }.foregroundStyle(.red).tint(.red)
                         }
                     } label: { Image(systemName: "ellipsis").frame(width: 32, height: 44) }.accessibilityLabel("Activity actions")
                 }.padding(.vertical, 8)

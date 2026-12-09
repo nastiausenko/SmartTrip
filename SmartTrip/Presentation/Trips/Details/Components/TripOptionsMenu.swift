@@ -20,11 +20,11 @@ struct TripOptionsMenu: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: showsBackground ? 16 : 18, weight: showsBackground ? .bold : .semibold))
-                .foregroundStyle(TripStyle.ink)
+                .foregroundStyle(showsBackground ? Color.white : TripStyle.ink)
                 .frame(width: showsBackground ? 30 : 44, height: showsBackground ? 30 : 44)
                 .background {
                     if showsBackground {
-                        Circle().fill(.white)
+                        Circle().fill(.white.opacity(0.2))
                     }
                 }
                 .frame(width: 44, height: 44)

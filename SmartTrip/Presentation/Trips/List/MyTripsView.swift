@@ -10,6 +10,7 @@ import SwiftUI
 struct MyTripsView: View {
     let repository: any TripRepository
     let locationSearchService: any LocationSearchService
+    let profilePhotoURL: URL?
     @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel: MyTripsViewModel
     @State private var tripToViewID: UUID?
@@ -27,10 +28,12 @@ struct MyTripsView: View {
     init(
         repository: any TripRepository,
         locationSearchService: any LocationSearchService,
+        profilePhotoURL: URL? = nil,
         onOpenProfile: @escaping () -> Void = {}
     ) {
         self.repository = repository
         self.locationSearchService = locationSearchService
+        self.profilePhotoURL = profilePhotoURL
         _viewModel = State(initialValue: MyTripsViewModel(repository: repository))
         self.onOpenProfile = onOpenProfile
     }
@@ -115,7 +118,7 @@ struct MyTripsView: View {
             .alert("Are you sure?", isPresented: $showDeleteConfirmation, presenting: tripToDelete) { trip in
                 Button("Delete", role: .destructive) {
                     removeTrip(trip)
-                }
+                }.foregroundStyle(.red).tint(.red)
                 Button("Cancel", role: .cancel) {
                     tripToDelete = nil
                 }
@@ -255,10 +258,20 @@ struct MyTripsView: View {
             .accessibilityLabel("Notifications")
 
             Button(action: onOpenProfile) {
-                Image(systemName: "person.crop.circle.fill")
-                    .font(.system(size: 39))
-                    .foregroundStyle(TripStyle.secondary.opacity(0.65))
-                    .background(.white, in: Circle())
+                AsyncImage(url: profilePhotoURL) { phase in
+                    if let image = phase.image {
+                        image
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        Image(systemName: "person.crop.circle.fill")
+                            .font(.system(size: 39))
+                            .foregroundStyle(TripStyle.secondary.opacity(0.65))
+                            .background(.white, in: Circle())
+                    }
+                }
+                .frame(width: 39, height: 39)
+                .clipShape(Circle())
             }
             .accessibilityLabel("Open profile")
         }

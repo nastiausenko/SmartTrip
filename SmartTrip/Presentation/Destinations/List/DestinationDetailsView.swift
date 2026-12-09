@@ -107,7 +107,7 @@ struct DestinationDetailsView: View {
         .confirmationDialog("Delete accommodation?", isPresented: $showDeleteAccommodation, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 if let accommodationRepository, accommodationModel.delete(using: accommodationRepository) { onChange() }
-            }
+            }.foregroundStyle(.red).tint(.red)
             Button("Cancel", role: .cancel) { }
         }
         .alert("Couldn't update accommodation", isPresented: Binding(
@@ -131,7 +131,7 @@ struct DestinationDetailsView: View {
                     onChange()
                     dismiss()
                 }
-            }
+            }.foregroundStyle(.red).tint(.red)
             Button("Cancel", role: .cancel) { }
         } message: {
             Text("Delete \(destination?.name ?? "this destination") from this trip? Its saved places will also be deleted.")
@@ -153,7 +153,7 @@ struct DestinationDetailsView: View {
             if destination != nil {
                 Menu {
                     Button("Edit", systemImage: "pencil") { showEdit = true }
-                    Button("Delete", systemImage: "trash", role: .destructive) { showDelete = true }
+                    Button("Delete", systemImage: "trash", role: .destructive) { showDelete = true }.foregroundStyle(.red).tint(.red)
                 } label: {
                     Image(systemName: "ellipsis").frame(width: 44, height: 44)
                 }.accessibilityLabel("Destination actions")
@@ -233,7 +233,7 @@ struct DestinationDetailsView: View {
                 if accommodationModel.accommodation != nil {
                     Menu {
                         Button("Edit", systemImage: "pencil", action: editAccommodation)
-                        Button("Delete", systemImage: "trash", role: .destructive) { showDeleteAccommodation = true }
+                        Button("Delete", systemImage: "trash", role: .destructive) { showDeleteAccommodation = true }.foregroundStyle(.red).tint(.red)
                     } label: {
                         Image(systemName: "ellipsis").frame(width: 44, height: 44)
                     }.accessibilityLabel("Accommodation actions")

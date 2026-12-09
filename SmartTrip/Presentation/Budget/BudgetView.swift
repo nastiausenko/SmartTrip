@@ -213,7 +213,7 @@ struct BudgetView: View {
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button("Delete", role: .destructive) {
                         guard let repository else { return }; var next = model.state; next.expenses.removeAll { $0.id == expense.id }; _ = model.save(next, repository: repository, tripID: trip.id)
-                    }
+                    }.foregroundStyle(.red).tint(.red)
                 }
             }
         }

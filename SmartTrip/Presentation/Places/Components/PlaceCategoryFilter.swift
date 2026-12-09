@@ -18,7 +18,7 @@ struct PlaceCategoryFilter: View {
                         title: category.title,
                         isSelected: selection.contains(category)
                     ) {
-                        toggle(category)
+                        selection = [category]
                     }
                 }
             }
@@ -26,11 +26,4 @@ struct PlaceCategoryFilter: View {
         .scrollIndicators(.hidden)
     }
 
-    private func toggle(_ category: PlaceCategory) {
-        if selection.contains(category) {
-            selection.remove(category)
-        } else {
-            selection.insert(category)
-        }
-    }
 }

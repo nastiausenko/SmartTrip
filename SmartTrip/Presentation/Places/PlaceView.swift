@@ -23,6 +23,7 @@ struct PlacesView: View {
     @Environment(\.locale) private var locale
     @State private var selectedTab: PlacesTab = .explore
     @State private var searchRetry = 0
+    @State private var showsInterests = false
 
     let tripID: UUID
     @Environment(\.budgetRepository) private var budgetRepository
@@ -201,11 +202,50 @@ struct PlacesView: View {
 
     private var exploreContent: some View {
         VStack(alignment: .leading, spacing: 18) {
-            SearchBar(placeholder: "Search places", text: $model.searchText)
+            HStack(spacing: 10) {
+                SearchBar(placeholder: "Search places", text: $model.searchText)
+
+                Button {
+                    showsInterests = true
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 22))
+                        .frame(width: 54, height: 54)
+                        .background(model.searchTags.isEmpty ? Color(uiColor: .secondarySystemGroupedBackground) : TripStyle.blue.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+                }
+                .accessibilityLabel("Filter interests")
+                .accessibilityValue("\(model.searchTags.count) selected")
+            }
+            .sheet(isPresented: $showsInterests) {
+                NavigationStack {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(interests, id: \.self) { interest in
+                                interestChip(interest)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                    }
+                    .navigationTitle("Interests")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Clear") { model.searchTags.removeAll() }
+                                .disabled(model.searchTags.isEmpty)
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showsInterests = false }
+                        }
+                    }
+                }
+                .tint(TripStyle.blue)
+                .presentationDetents([.medium, .large])
+            }
 
             PlaceCategoryFilter(selection: $model.searchCategories)
 
-            interestsCard
+            selectedInterests
 
             HStack {
                 Text(
@@ -233,43 +273,26 @@ struct PlacesView: View {
         }
     }
     
-    private var interestsCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                Image(systemName: "scope")
-                    .font(.system(size: 20))
-                    .foregroundStyle(TripStyle.blue)
-
-                Text("Interests")
-                    .font(.system(size: 16, weight: .semibold))
-
-                Spacer()
-
-                if !model.searchTags.isEmpty {
-                    Button("Clear") {
-                        model.searchTags.removeAll()
-                    }
-                    .font(.system(size: 13))
-                }
-            }
-
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(interests, id: \.self) { interest in
-                        interestChip(interest)
+    @ViewBuilder
+    private var selectedInterests: some View {
+        if !model.searchTags.isEmpty {
+            HStack(spacing: 8) {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(interests.filter { model.searchTags.contains($0) }, id: \.self) { interest in
+                            interestChip(interest, removable: true)
+                        }
                     }
                 }
+                .scrollIndicators(.hidden)
+
+                Button("Clear") { model.searchTags.removeAll() }
+                    .font(.system(size: 13, weight: .medium))
             }
-            .scrollIndicators(.hidden)
         }
-        .padding(16)
-        .background(
-            Color.white,
-            in: RoundedRectangle(cornerRadius: 20)
-        )
     }
 
-    private func interestChip(_ interest: String) -> some View {
+    private func interestChip(_ interest: String, removable: Bool = false) -> some View {
         let selected = model.searchTags.contains(interest)
 
         return Button {
@@ -284,6 +307,10 @@ struct PlacesView: View {
                 .foregroundStyle(selected ? TripStyle.blue : TripStyle.secondary)
 
                 Text(interest).fixedSize()
+                if removable {
+                    Image(systemName: "xmark")
+                        .foregroundStyle(TripStyle.blue)
+                }
             }
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(TripStyle.ink)
@@ -406,7 +433,7 @@ struct PlacesView: View {
     private var priorityFilters: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                PlaceFilterChip(title: "All", isSelected: model.savedPriorities.isEmpty) {
+                PlaceFilterChip(title: "All", usesSoftSelection: true, isSelected: model.savedPriorities.isEmpty) {
                     model.savedPriorities.removeAll()
                 }
 
@@ -415,13 +442,10 @@ struct PlacesView: View {
                         title: "\(priority.title) (\(model.count(for: priority)))",
                         systemImage: priority.systemImage,
                         accentColor: priority.color,
+                        usesSoftSelection: true,
                         isSelected: model.savedPriorities.contains(priority)
                     ) {
-                        if model.savedPriorities.contains(priority) {
-                            model.savedPriorities.remove(priority)
-                        } else {
-                            model.savedPriorities.insert(priority)
-                        }
+                        model.savedPriorities = [priority]
                     }
                 }
             }
@@ -507,7 +531,7 @@ struct PlacesView: View {
                         if budgetRepository != nil { Button("Estimate visit cost", systemImage: "wallet.bifold") { estimatePlace = place } }
                         Button("Delete place", systemImage: "trash", role: .destructive) {
                             if model.delete(place, using: repository) { onChange() }
-                        }
+                        }.foregroundStyle(.red).tint(.red)
                     }
                 }
             }
