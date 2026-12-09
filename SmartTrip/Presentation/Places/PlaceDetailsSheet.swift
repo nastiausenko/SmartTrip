@@ -21,7 +21,7 @@ struct PlaceDetailsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(selection.displayName ?? selection.query.name).font(.title2.bold())
+                    Text(details?.localizedName ?? selection.displayName ?? selection.query.name).font(.title2.bold())
                     if let address = selection.address { Text(address).foregroundStyle(.secondary) }
                     Label(selection.category.title, systemImage: selection.category.systemImage)
                     if let coordinate = selection.query.coordinate, let url = URL(string: "https://maps.apple.com/?daddr=\(coordinate.latitude),\(coordinate.longitude)") {
@@ -35,6 +35,9 @@ struct PlaceDetailsSheet: View {
                         }.frame(height: 210).clipShape(RoundedRectangle(cornerRadius: 16))
                         Text(photo.attribution).font(.caption).foregroundStyle(.secondary)
                         HStack { Link("Wikimedia Commons", destination: photo.sourceURL); Link(photo.license, destination: photo.licenseURL) }.font(.caption)
+                    }
+                    if details?.photos.primary == nil {
+                        Image(systemName: "camera").frame(maxWidth: .infinity).frame(height: 120).foregroundStyle(.secondary)
                     }
                     if let text = details?.description { Text(text) }
                     if let url = details?.wikipediaURL {
@@ -52,9 +55,7 @@ struct PlaceDetailsSheet: View {
             let result = try? await repository.details(for: query)
             guard !Task.isCancelled else { return }
             details = result
-            if let identity = result?.identity, let photos = try? await repository.primaryPhoto(for: identity, language: query.language), !Task.isCancelled {
-                details = PlaceDetailsEnrichment(photos: photos, description: result?.description, wikipediaURL: result?.wikipediaURL, language: result?.language, identity: identity)
-            }
+
         }
     }
 }

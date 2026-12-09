@@ -250,7 +250,7 @@ struct ViewTripView: View {
                 } else {
                     ZStack {
                         TripStyle.panel
-                        Image(systemName: "mappin.and.ellipse")
+                        Image(systemName: "camera")
                             .font(.system(size: 27, weight: .light))
                             .foregroundStyle(TripStyle.blue)
                     }

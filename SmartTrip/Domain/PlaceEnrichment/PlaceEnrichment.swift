@@ -84,10 +84,8 @@ struct PlacePhotoEnrichment {
 
 @MainActor
 protocol PlaceEnrichmentRepository {
+    func cachedName(for query: PlaceEnrichmentQuery, language: String) -> String?
     func cachedPhotos(for query: PlaceEnrichmentQuery) -> PlacePhotoEnrichment?
-    func resolve(_ query: PlaceEnrichmentQuery) async throws -> PlaceResolution
-    func primaryPhoto(for identity: PlaceEntityIdentity, language: String) async throws -> PlacePhotoEnrichment
-    func photos(for identity: PlaceEntityIdentity, language: String) async throws -> PlacePhotoEnrichment
     func details(for query: PlaceEnrichmentQuery) async throws -> PlaceDetailsEnrichment?
     func localizedNames(_ queries: [PlaceEnrichmentQuery], language: String) async throws -> [Int: String]
     func invalidate()
@@ -101,15 +99,9 @@ enum PlaceEnrichmentError: Error {
 
 
 extension PlaceEnrichmentRepository {
+    func cachedName(for query: PlaceEnrichmentQuery, language: String) -> String? { nil }
     func localizedNames(_ queries: [PlaceEnrichmentQuery], language: String) async throws -> [Int: String] { [:] }
-    func details(for query: PlaceEnrichmentQuery) async throws -> PlaceDetailsEnrichment? {
-        guard case let .resolved(identity) = try await resolve(query) else { return nil }
-        return PlaceDetailsEnrichment(photos: try await primaryPhoto(for: identity, language: query.language), description: nil, wikipediaURL: nil, language: nil)
-    }
-
-    func primaryPhoto(for identity: PlaceEntityIdentity, language: String) async throws -> PlacePhotoEnrichment {
-        try await photos(for: identity, language: language)
-    }
+    func details(for query: PlaceEnrichmentQuery) async throws -> PlaceDetailsEnrichment? { nil }
     func cachedPhotos(for query: PlaceEnrichmentQuery) -> PlacePhotoEnrichment? { nil }
 }
 
@@ -119,4 +111,5 @@ struct PlaceDetailsEnrichment {
     let wikipediaURL: URL?
     let language: String?
     var identity: PlaceEntityIdentity? = nil
+    var localizedName: String? = nil
 }

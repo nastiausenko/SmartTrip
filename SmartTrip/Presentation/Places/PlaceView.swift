@@ -123,7 +123,7 @@ struct PlacesView: View {
         .onAppear {
             model.load(using: repository)
         }
-        .sheet(item: $selectedDetail) { PlaceDetailsSheet(selection: $0) }
+        .sheet(item: $selectedDetail, onDismiss: { Task { await model.localize(using: enrichment, language: locale.language.languageCode?.identifier ?? "en") } }) { PlaceDetailsSheet(selection: $0) }
         .task(id: "\(model.results.hashValue):\(model.savedPlaces.hashValue):\(locale.identifier)") {
             await model.localize(using: enrichment, language: locale.language.languageCode?.identifier ?? "en")
         }

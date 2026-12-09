@@ -8,7 +8,7 @@ public sealed record ResolveCoordinate([property: JsonRequired] double Latitude,
 public sealed record ResolveIdentity(string Provider, string ExternalId);
 public sealed record ResolveRequest(string? ClientRef, string Name, string Kind, string Language,
     ResolveCoordinate? Coordinate = null, string? CountryCode = null, string? AdminQid = null,
-    string? AdminName = null, string? TypeHint = null, Guid? EntityId = null, ResolveIdentity? KnownIdentity = null);
+    string? AdminName = null, string? TypeHint = null, Guid? EntityId = null, ResolveIdentity? KnownIdentity = null, string? IdentificationLanguage = null);
 public sealed record ResolveCandidate(Guid? EntityId, string Qid, string Name, string Kind,
     ResolveCoordinate? Coordinate, string? CountryCode, string[] AdminQids, string[] AdminNames);
 public sealed record ResolveResult(string Status, Guid? EntityId, ResolveCandidate[] Candidates);
@@ -28,6 +28,10 @@ public static partial class ResolveContract
             throw new ArgumentException("Invalid resolution input.");
         if (request.Coordinate is { } point && (!double.IsFinite(point.Latitude) || !double.IsFinite(point.Longitude) ||
             point.Latitude is < -90 or > 90 || point.Longitude is < -180 or > 180)) throw new ArgumentException("Invalid coordinates.");
+        if (request.IdentificationLanguage is not null && !System.Text.RegularExpressions.Regex.IsMatch(request.IdentificationLanguage, "^[a-z]{2,3}$"))
+        {
+            throw new ArgumentException("Invalid identification language.");
+        }
         var country = request.CountryCode?.ToUpperInvariant();
         if (country is not null && (country.Length != 2 || country.Any(c => c is < 'A' or > 'Z'))) throw new ArgumentException("Invalid country code.");
         if (request.AdminQid is not null && !QidPattern().IsMatch(request.AdminQid) ||

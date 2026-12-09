@@ -36,7 +36,9 @@ public sealed class WikipediaGeographicClient(HttpClient http, IOptions<Wikimedi
 
     private async Task<GeographicLookup> FindPageAsync(ResolveRequest request, string? qid, CancellationToken ct, CancellationToken caller)
     {
-        var language = request.Name.Any(c => c > 127) ? request.Language.Split('-')[0] : "en";
+        var requestedLanguage = request.Language.Split('-')[0];
+        var cyrillic = request.Name.Any(c => c is >= '\u0400' and <= '\u04ff');
+        var language = request.IdentificationLanguage ?? (cyrillic ? requestedLanguage is "uk" or "ru" or "bg" or "be" ? requestedLanguage : "uk" : "en");
         var entity = await Page(request, language, request.Name, ct);
         if (entity is not null && request.Kind == "place" && language != request.Language.Split('-')[0] &&
             entity.Sitelinks.FirstOrDefault(x => x.Wiki == request.Language.Split('-')[0] + "wiki") is { } localized)
@@ -122,8 +124,8 @@ public sealed class WikipediaGeographicClient(HttpClient http, IOptions<Wikimedi
         // GeoData often omits type. English article short descriptions supply
         // independent city evidence without fetching Wikidata entities or taxonomy.
         var shortDescription = props.TryGetProperty("wikibase-shortdesc", out var summary) ? summary.GetString() : null;
-        var cityDescription = language == "en" && shortDescription is not null &&
-            new[] { "City ", "City-", "Town ", "Municipality ", "Capital city ", "Capital of " }
+        var cityDescription = shortDescription is not null &&
+            new[] { "City ", "City-", "Town ", "Municipality ", "Capital city ", "Capital of ", "Місто ", "Город ", "Столиця ", "Столица " }
                 .Any(prefix => shortDescription.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
         var kind = type == "city" || type is null && cityDescription ? GeoEntityKind.City : GeoEntityKind.Place;
         if (request.Kind == "city" && kind != GeoEntityKind.City)

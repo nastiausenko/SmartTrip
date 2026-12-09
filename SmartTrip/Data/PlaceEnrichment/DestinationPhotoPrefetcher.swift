@@ -29,8 +29,8 @@ final class DestinationPhotoPrefetcher {
                     for attempt in 0..<2 {
                         do {
                         try Task.checkCancellation()
-                        guard case let .resolved(identity) = try await repository.resolve(request) else { return false }
-                        let photos = try await repository.primaryPhoto(for: identity, language: request.language)
+                        guard let result = try await repository.details(for: request) else { return false }
+                        let photos = result.photos
                         if let photo = photos.primary {
                             _ = try await loader.image(for: photo, size: CGSize(width: 300, height: 220), scale: 2)
                             return true

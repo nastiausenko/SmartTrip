@@ -31,13 +31,15 @@ final class PlacesViewModel {
     var savedPriorities: Set<PlacePriority> = []
     var savedTags: Set<String> = []
     
+    private var enrichment: (any PlaceEnrichmentRepository)?
     private var nameLanguage: String?
     private var localizedNames: [String: String] = [:]
     func localized(_ name: String, coordinate: GeographicCoordinate) -> String {
-        localizedNames["\(name)|\(coordinate)"] ?? name
+        enrichment?.cachedName(for: PlaceEnrichmentQuery(name: name, kind: .place, coordinate: coordinate), language: nameLanguage ?? "en") ?? localizedNames["\(name)|\(coordinate)"] ?? name
     }
     func localize(using repository: (any PlaceEnrichmentRepository)?, language: String) async {
         guard let repository else { return }
+        enrichment = repository
         if nameLanguage != language { localizedNames.removeAll(); nameLanguage = language }
         let queries = results.map { PlaceEnrichmentQuery(name: $0.name, kind: .place, coordinate: $0.coordinate) } + savedPlaces.map { .savedPlace($0) }
         for start in stride(from: 0, to: queries.count, by: 20) {

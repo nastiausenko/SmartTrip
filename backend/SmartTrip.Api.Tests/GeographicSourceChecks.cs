@@ -34,6 +34,11 @@ internal static class GeographicSourceChecks
         {
             throw new Exception("Wikipedia city short description or country conflict validation failed");
         }
+        var multilingual = await client.FindAsync(new ResolveRequest(null, "Лондон", "city", "en", new(51.5072, -0.1275)), null, default);
+        if (multilingual.Entities.SingleOrDefault()?.Qid != "Q84")
+        {
+            throw new Exception("Identification language must be independent of display language");
+        }
         Console.WriteLine("Wikipedia geographic source checks passed: single query, QID, independent coordinate check, photo metadata; no Wikidata claims or taxonomy.");
     }
 
@@ -58,6 +63,12 @@ internal static class GeographicSourceChecks
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             Calls++;
+            if (request.RequestUri!.Host == "uk.wikipedia.org")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""
+                    {"query":{"pages":[{"ns":0,"title":"Лондон","lastrevid":100,"pageprops":{"wikibase_item":"Q84"},"coordinates":[{"lat":51.5072,"lon":-0.1275,"globe":"earth","type":"city"}],"langlinks":[{"lang":"en","title":"London"}]}]}}
+                    """, Encoding.UTF8, "application/json") });
+            }
             if (request.RequestUri!.Host != "en.wikipedia.org" || request.RequestUri.Query.Contains("extracts"))
             {
                 throw new Exception("Destination must not fetch descriptions or Wikidata");

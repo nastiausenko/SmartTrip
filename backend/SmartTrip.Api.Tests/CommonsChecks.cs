@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -87,8 +88,8 @@ internal static class CommonsChecks
         });
         await app.StartAsync();
         using var http = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
-        var path = $"/api/v1/geo-entities/{EntityId}/enrichment?language=uk&include=photos";
-        using var unauthorized = await http.GetAsync(path);
+        var path = "/api/v1/place-enrichment/enrich";
+        using var unauthorized = await http.PostAsJsonAsync(path, new { name = "Paris", kind = "city", language = "en" });
         Require(unauthorized.StatusCode == HttpStatusCode.Unauthorized && provider.Calls == 0, "Authorization unchanged");
         var coordinator = app.Services.GetRequiredService<PhotoCoordinator>();
         using var cancelled = new CancellationTokenSource();
@@ -108,29 +109,7 @@ internal static class CommonsChecks
 
         await Task.WhenAll(waiters);
         Require(provider.Calls == 1 && store.Saves == 1, "Single-flight owns its scope; cancellation does not cancel other waiters");
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "commons-test");
-        using var response = await http.GetAsync(path);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Require(response.StatusCode == HttpStatusCode.OK && body.RootElement.GetProperty("photos").GetProperty("primary").GetProperty("providerId").GetString() == "M10", "Extensible photos section contract");
-        using var thumbnailResponse = await http.GetAsync(path + "&photoLimit=1");
-        using var thumbnailBody = JsonDocument.Parse(await thumbnailResponse.Content.ReadAsStringAsync());
-        Require(thumbnailResponse.StatusCode == HttpStatusCode.OK && thumbnailBody.RootElement.GetProperty("photos").GetProperty("additional").GetArrayLength() == 0, "Explicit thumbnail scope preserves the extensible response contract");
-        using var invalidLimit = await http.GetAsync(path + "&photoLimit=0");
-        Require(invalidLimit.StatusCode == HttpStatusCode.BadRequest, "Unsupported photo scope rejected");
-        using var otherLanguage = await http.GetAsync(path.Replace("language=uk", "language=en"));
-        Require(otherLanguage.StatusCode == HttpStatusCode.OK && provider.Calls == 1, "Photo cache reused across languages");
-        clock.Current = Now.AddDays(7);
-        provider.Result = new CommonsLookup([], true);
-        using var noPhotos = await http.GetAsync(path);
-        Require(noPhotos.StatusCode == HttpStatusCode.OK && (await noPhotos.Content.ReadAsStringAsync()).Contains("missing"), "No photos does not fail the whole request");
-        clock.Current = clock.Current.AddHours(6);
-        provider.Fail = true;
-        using var outage = await http.GetAsync(path);
-        Require(outage.StatusCode == HttpStatusCode.OK && (await outage.Content.ReadAsStringAsync()).Contains("temporarilyUnavailable"), "Outage reported inside photos section");
-        using var invalid = await http.GetAsync(path + ",unknown");
-        Require(invalid.StatusCode == HttpStatusCode.BadRequest, "Unknown includes rejected");
-        using var missing = await http.GetAsync($"/api/v1/geo-entities/{Guid.NewGuid()}/enrichment?include=photos");
-        Require(missing.StatusCode == HttpStatusCode.NotFound, "Unknown entity distinguished from missing photos");
+
     }
 
     public static async Task PersistenceChecks(string connection)

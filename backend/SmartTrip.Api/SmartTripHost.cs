@@ -180,7 +180,6 @@ public static class SmartTripHost
         app.MapPackingList();
         app.MapItinerary();
         app.MapPlaceResolve();
-        app.MapPhotoEnrichment();
         return app;
     }
 
