@@ -38,9 +38,10 @@ enum WeatherPlanning {
         return days
     }
 
-    static func source(day: String, today: String, forecastEnd: String) -> WeatherSource {
+    static func source(day: String, today: String, forecastEnd: String, archiveEnd: String? = nil) -> WeatherSource {
         if day < today {
-            return .historical
+            // Recent model data bridges the archive publication delay.
+            return archiveEnd.map { day > $0 } == true ? .forecast : .historical
         }
         return day <= forecastEnd ? .forecast : .historicalEstimate
     }

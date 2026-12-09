@@ -77,7 +77,7 @@ final class OpenMeteoWeatherService: WeatherService {
         }
         let predictions = Dictionary(uniqueKeysWithValues: forecast.rows(source: .forecast).map { ($0.date, $0) })
         let days = requested.map { date -> DailyWeather in
-            let source = WeatherPlanning.source(day: date, today: today, forecastEnd: forecastEnd)
+            let source = WeatherPlanning.source(day: date, today: today, forecastEnd: forecastEnd, archiveEnd: archiveEnd)
             switch source {
             case .forecast: return predictions[date] ?? DailyWeather(date: date, source: source, values: [:])
             case .historical: return historical[date] ?? DailyWeather(date: date, source: source, values: [:])
@@ -122,7 +122,7 @@ final class OpenMeteoWeatherService: WeatherService {
             "daily": fields,
             "temperature_unit": "celsius",
             "wind_speed_unit": "kmh",
-            "precipitation_unit": L10n.text("mm"),
+            "precipitation_unit": "mm",
         ]
         if let start,
            let end
@@ -130,6 +130,7 @@ final class OpenMeteoWeatherService: WeatherService {
             parameters["start_date"] = start; parameters["end_date"] = end; parameters["models"] = "era5"
         } else {
             parameters["forecast_days"] = "16"
+            parameters["past_days"] = "5"
         }
         components?.queryItems = parameters.sorted { $0.key < $1.key }
             .map { URLQueryItem(name: $0.key, value: $0.value) }
