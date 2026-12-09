@@ -42,6 +42,8 @@ struct ItineraryActivitiesPicker: View {
     let day: ItineraryDay
     let repository: any ItineraryRepository
     let onSave: () -> Void
+    let fallbackImage: UIImage?
+    @Environment(\.placeEnrichmentRepository) private var enrichment
     @Environment(\.placesRepository) private var placesRepository
     @Environment(\.placeSearchService) private var searchService
     @Environment(\.dismiss) private var dismiss
@@ -55,11 +57,18 @@ struct ItineraryActivitiesPicker: View {
         destination: DestinationPlan,
         day: ItineraryDay,
         repository: any ItineraryRepository,
+        fallbackImage: UIImage? = nil,
         onSave: @escaping () -> Void,
     ) {
+        self.fallbackImage = fallbackImage
         self.tripID = tripID; self.destination = destination; self.day = day; self.repository = repository; self
             .onSave = onSave
         _places = State(initialValue: PlacesViewModel(tripID: tripID, destinationID: destination.id))
+    }
+
+    private var destinationPhoto: PlacePhoto? {
+        guard let photos = enrichment?.cachedPhotos(for: .destinationName(destination)) else { return nil }
+        return photos.primary ?? photos.additional.first
     }
 
     var body: some View {
@@ -71,11 +80,12 @@ struct ItineraryActivitiesPicker: View {
                         day.date,
                         weekday: false,
                     )).foregroundStyle(TripStyle.secondary)
-                    TripSegmentedControl(options: ActivitiesTab.allCases, selection: $tab) { L10n.text($0.rawValue) }
+                    TripSegmentedControl(options: ActivitiesTab.allCases, selection: $tab, shadow: .raised) { L10n.text($0.rawValue) }
+                    .overlay { Capsule().strokeBorder(.white.opacity(0.95), lineWidth: 1) }
                     SearchBar(
                         placeholder: L10n.text("Search places"),
                         text: tab == .saved ? $places.savedSearchText : $places.searchText,
-                        background: TripStyle.panel,
+                        background: .white,
                     )
                     if tab == .saved {
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -158,7 +168,8 @@ struct ItineraryActivitiesPicker: View {
                         Text(message).foregroundStyle(.orange).font(.caption)
                     }
                 }.padding(24)
-            }.background(TripStyle.background.ignoresSafeArea()).foregroundStyle(TripStyle.ink).tint(TripStyle.blue)
+            }.background(CornerPhotoBackground(photo: destinationPhoto, fallbackImage: fallbackImage))
+            .foregroundStyle(TripStyle.ink).tint(TripStyle.blue)
                 .toolbar { Button(L10n.text("Cancel")) { dismiss() } }
                 .safeAreaInset(edge: .bottom) {
                     Button(L10n.format("Add activities (%@)", String(describing: selection.selected.count))) {

@@ -8,7 +8,7 @@ struct CornerPhotoBackground: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            TripStyle.background
+            TripStyle.background.ignoresSafeArea()
 
             if (photo != nil && imageLoader != nil) || fallbackImage != nil {
                 GeometryReader { geometry in

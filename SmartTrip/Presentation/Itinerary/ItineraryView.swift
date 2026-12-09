@@ -6,6 +6,10 @@ extension EnvironmentValues {
     @Entry var itineraryRepository: any ItineraryRepository? = nil
 }
 
+private struct ItineraryCardRoute: Hashable {
+    let date: String?
+}
+
 struct DestinationItineraryCard: View {
     let destination: DestinationPlan
     let tripID: UUID
@@ -22,7 +26,7 @@ struct DestinationItineraryCard: View {
     private var generationService
 
     @State private var model = ItineraryViewModel()
-    @State private var route: String?
+    @State private var route: ItineraryCardRoute?
     @State private var optimization: ItineraryOptimizationViewModel?
     @State private var showWeather = false
 
@@ -46,7 +50,7 @@ struct DestinationItineraryCard: View {
                     weather: weatherModel.weather,
                 ) { date in
                     model.selectedDate = date
-                    route = date
+                    route = ItineraryCardRoute(date: date)
                 }
             }
         }
@@ -57,15 +61,17 @@ struct DestinationItineraryCard: View {
             in: RoundedRectangle(cornerRadius: 20),
         ).tripShadow(.weather)
         .tint(TripStyle.blue)
+        .contentShape(RoundedRectangle(cornerRadius: 20))
+        .onTapGesture { route = ItineraryCardRoute(date: nil) }
         .onAppear(perform: load)
         .onChange(of: destination) {
             load()
         }
-        .navigationDestination(item: $route) { date in
+        .navigationDestination(item: $route) { route in
             ItineraryView(
                 destination: destination,
                 tripID: tripID,
-                initialDate: date,
+                initialDate: route.date,
                 weatherModel: weatherModel,
                 fallbackImage: fallbackImage,
             )
@@ -267,7 +273,7 @@ private struct ItineraryActivityDraft: Identifiable {
 struct ItineraryView: View {
     let destination: DestinationPlan
     let tripID: UUID
-    let initialDate: String
+    let initialDate: String?
     let weatherModel: DestinationWeatherModel
     var fallbackImage: UIImage? = nil
     @Environment(\.placeEnrichmentRepository) private var enrichment
@@ -379,6 +385,7 @@ struct ItineraryView: View {
                         destination: destination,
                         day: day,
                         repository: repository,
+                        fallbackImage: fallbackImage,
                         onSave: load,
                     )
                 } else {
@@ -484,7 +491,13 @@ struct ItineraryView: View {
                 Label(planning.route.map { model.duration(Int($0.travelSeconds / 60)) } ?? "—", systemImage: "clock")
                 Spacer()
                 Label(planning.route == nil ? "—" : "\(model.selectedDay?.items.count ?? 0)", systemImage: "mappin")
-            }.font(.caption).foregroundStyle(TripStyle.secondary).padding(12).background(TripStyle.panel, in: Capsule())
+            }
+            .font(.caption)
+            .foregroundStyle(TripStyle.secondary)
+            .padding(12)
+            .background(TripStyle.panel, in: Capsule())
+            .overlay { Capsule().strokeBorder(.white.opacity(0.95), lineWidth: 1) }
+            .tripShadow(.raised)
             if planning.stops(for: model.selectedDay)
                 .count <
                 (model.selectedDay?.items.count ?? 0)
@@ -579,8 +592,10 @@ struct ItineraryView: View {
             Button { activityDraft = ItineraryActivityDraft(item: nil) } label: { Label(
                 L10n.text("Add activities"),
                 systemImage: "plus",
-            ).font(.headline).frame(maxWidth: .infinity).padding(14).background(TripStyle.panel, in: Capsule()) }
+            ).font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity).padding(14)
+                .background(TripStyle.blue, in: Capsule()).tripShadow() }
                 .buttonStyle(.plain).disabled(repository == nil || currentDay == nil)
+                .opacity(repository == nil || currentDay == nil ? 0.45 : 1)
         }.padding(16).frame(maxWidth: .infinity).background(.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
     }
 }
