@@ -90,25 +90,12 @@ struct DestinationsView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            HStack(spacing: 8) {
-                Button { dismiss() } label: {
-                    Image(systemName: "arrow.left")
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel(L10n.text("Back"))
-                Text(L10n.text("Destinations"))
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundStyle(TripStyle.ink)
-                Spacer()
+            TripPageHeader(title: L10n.text("Destinations")) {
                 Button { showAddDestination = true } label: {
-                    Image(systemName: "plus")
-                        .frame(width: 44, height: 44)
+                    TripHeaderIcon(systemName: "plus")
                 }
                 .accessibilityLabel(L10n.text("Add destination"))
             }
-            .font(.system(size: 20))
-            .buttonStyle(.plain)
-            .padding(.horizontal, 12)
             .background(TripStyle.background)
         }
         .navigationDestination(item: $destinationToView) { destination in
@@ -161,7 +148,7 @@ struct DestinationsView: View {
             Button(L10n.text("Cancel"), role: .cancel) { destinationToDelete = nil }
         } message: { destination in
             Text(L10n.format(
-                "Delete %@ from this trip? Its saved places will also be deleted.",
+                "Delete %@ from this trip? Its saved places and itinerary will also be deleted.",
                 String(describing: destination.name),
             ))
         }

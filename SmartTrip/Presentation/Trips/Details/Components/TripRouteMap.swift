@@ -50,7 +50,7 @@ struct TripRouteMap: View {
             }
         }
         .padding(4)
-        .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 22))
+        .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 22)).tripShadow()
         .task(id: "\(destinations.hashValue):\(places.hashValue):\(locale.identifier)") {
             await geographicNames.load(
                 destinations.map { .destinationName($0) } + places.map { .savedPlace($0) },
@@ -131,31 +131,24 @@ struct TripRouteMap: View {
                     .tint(.orange)
                 }
                 ForEach(places) { place in
-                    if let onPlaceOpen {
-                        Annotation(
-                            geographicNames.name(.savedPlace(place)),
-                            coordinate: CLLocationCoordinate2D(
-                                latitude: place.coordinate.latitude,
-                                longitude: place.coordinate.longitude,
-                            ),
-                        ) {
+                    Annotation(
+                        geographicNames.name(.savedPlace(place)),
+                        coordinate: CLLocationCoordinate2D(
+                            latitude: place.coordinate.latitude,
+                            longitude: place.coordinate.longitude,
+                        ),
+                    ) {
+                        if let onPlaceOpen {
                             Button { onPlaceOpen(place) } label: {
-                                Image(systemName: place.category.systemImage).padding(8).foregroundStyle(.white)
-                                    .background(
-                                        TripStyle.blue,
-                                        in: Circle(),
-                                    )
-                            }.buttonStyle(.plain).accessibilityLabel(geographicNames.name(.savedPlace(place)))
+                                placeMapIcon(place.category)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(geographicNames.name(.savedPlace(place)))
+                        } else {
+                            placeMapIcon(place.category)
                         }
-                    } else {
-                        Marker(
-                            geographicNames.name(.savedPlace(place)),
-                            systemImage: place.category.systemImage,
-                            coordinate: CLLocationCoordinate2D(
-                                latitude: place.coordinate.latitude,
-                                longitude: place.coordinate.longitude,
-                            ),
-                        ).tint(TripStyle.blue)
                     }
                 }
                 if accommodation == nil {
@@ -171,6 +164,16 @@ struct TripRouteMap: View {
             }
             .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         }
+    }
+
+    private func placeMapIcon(_ category: PlaceCategory) -> some View {
+        Image(systemName: category.systemImage)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 28, height: 28)
+            .background(TripStyle.blue.gradient, in: Circle())
+            .overlay { Circle().strokeBorder(.white, lineWidth: 2) }
+            .tripShadow(.mapMarker)
     }
 
     private func updateCamera() {

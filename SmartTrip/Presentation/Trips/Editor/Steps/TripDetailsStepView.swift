@@ -32,7 +32,7 @@ struct TripDetailsStepView: View {
                 }
                 .font(.system(size: 15))
                 .padding(14)
-                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14)).tripShadow()
             }
 
             VStack(alignment: .leading, spacing: 8) {
@@ -48,7 +48,7 @@ struct TripDetailsStepView: View {
                 .lineLimit(3 ... 4)
                 .frame(minHeight: 60, alignment: .topLeading)
                 .padding(14)
-                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14)).tripShadow()
                 .accessibilityLabel(L10n.text("Description (optional)"))
             }
 
@@ -162,7 +162,7 @@ struct TripDetailsStepView: View {
                 .padding(.leading, 14)
                 .padding(.trailing, 4)
                 .padding(.vertical, 4)
-                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14)).tripShadow()
                 .buttonStyle(.plain)
             }
         }

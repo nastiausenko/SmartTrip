@@ -43,7 +43,7 @@ struct TripDestinationsStepView: View {
                     addLabel(L10n.text("Add destination"))
                         .frame(maxWidth: .infinity)
                         .frame(height: 54)
-                        .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 18))
+                        .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 18)).tripShadow()
                 }
                 .buttonStyle(.plain)
 
@@ -69,7 +69,7 @@ struct TripDestinationsStepView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(18)
-                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 18))
+                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 18)).tripShadow()
                 .padding(.top, 6)
             }
         }
@@ -106,7 +106,7 @@ struct TripDestinationsStepView: View {
             Button(L10n.text("Cancel"), role: .cancel) { destinationToRemove = nil }
         } message: { destination in
             Text(L10n.format(
-                "Remove %@ from the route? Its saved places will also be removed when you save the trip.",
+                "Remove %@ from the route? Its saved places and itinerary will also be removed when you save the trip.",
                 String(describing: destination.name),
             ))
         }
@@ -133,7 +133,7 @@ struct TripDestinationsStepView: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity)
-        .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 22))
+        .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 22)).tripShadow()
     }
 
     private func addLabel(_ title: String) -> some View {

@@ -136,7 +136,7 @@ struct ItineraryOptimizationSheet: View {
                         }.padding(14).background(
                             model.placeSelection == mode ? TripStyle.panel : .white,
                             in: RoundedRectangle(cornerRadius: 16),
-                        )
+                        ).tripShadow()
                         .overlay { RoundedRectangle(cornerRadius: 16).stroke(
                             model.placeSelection == mode ? TripStyle.blue : .clear,
                             lineWidth: 1,
@@ -165,7 +165,7 @@ struct ItineraryOptimizationSheet: View {
                     L10n.text("Keep existing activities"),
                     systemImage: "checklist",
                 ) }
-            }.padding(18).background(.white, in: RoundedRectangle(cornerRadius: 20))
+            }.padding(18).background(.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
             Text(
                 L10n
                     .text(
@@ -189,7 +189,7 @@ struct ItineraryOptimizationSheet: View {
                         ))
                     }
                 } else {
-                    primary(L10n.text("Apply plan")) {
+                    primary(L10n.text("Apply plan"), isAI: false) {
                         model.checkFreshness(); if model.canApply {
                             confirmingApply = true
                         }
@@ -207,12 +207,12 @@ struct ItineraryOptimizationSheet: View {
         }.padding(.horizontal, 24).padding(.vertical, 12).background(TripStyle.background)
     }
 
-    private func primary(_ title: String, action: @escaping () -> Void) -> some View {
+    private func primary(_ title: String, isAI: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 54).background(
-                TripStyle.blue,
+                isAI ? AnyShapeStyle(TripStyle.aiGradient) : AnyShapeStyle(TripStyle.blue),
                 in: Capsule(),
-            )
+            ).tripShadow()
         }.buttonStyle(.plain)
     }
 
@@ -324,7 +324,7 @@ struct ItineraryOptimizationSheet: View {
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(
                     .white,
                     in: RoundedRectangle(cornerRadius: 20),
-                )
+                ).tripShadow()
             }
         }
     }

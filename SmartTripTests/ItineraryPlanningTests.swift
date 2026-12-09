@@ -2,6 +2,27 @@
 import XCTest
 
 @MainActor final class ItineraryPlanningTests: XCTestCase {
+    func testInitialSelectionUsesTodayAndLeavesFutureStayUnselected() async throws {
+        let calendar = Calendar.current
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 12)))
+        let tomorrow = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: now))
+        let afterTomorrow = try XCTUnwrap(calendar.date(byAdding: .day, value: 2, to: now))
+        let current = DestinationPlan(name: "Current", arrivalDate: now, departureDate: afterTomorrow)
+        let future = DestinationPlan(name: "Future", arrivalDate: tomorrow, departureDate: afterTomorrow)
+        let model = ItineraryViewModel()
+        let tripID = UUID()
+        let days = ItineraryCalendar(timeZoneID: TimeZone.current.identifier)
+        model.load(destination: current, tripID: tripID, repository: nil, now: now)
+        XCTAssertEqual(model.selectedDate, days.day(now))
+        model.selectedDate = days.day(tomorrow)
+        model.load(destination: current, tripID: tripID, repository: nil, now: now)
+        XCTAssertEqual(model.selectedDate, days.day(tomorrow), "Explicit user selection survives reload")
+        model.load(destination: current, tripID: tripID, repository: nil, now: now, resetSelection: true)
+        XCTAssertEqual(model.selectedDate, days.day(now))
+        model.load(destination: future, tripID: tripID, repository: nil, now: now, resetSelection: true)
+        XCTAssertNil(model.selectedDate)
+    }
+
     func testRouteUsesAccommodationAndVisitOrderWithoutDuplicatingPlace() {
         let model = ItineraryPlanningModel()
         let destination = DestinationPlan(name: "City", coordinate: GeographicCoordinate(latitude: 48, longitude: 2))

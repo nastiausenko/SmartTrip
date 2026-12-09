@@ -102,7 +102,7 @@ struct PackingListGenerationSheet: View {
         .background(
             colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : .white,
             in: RoundedRectangle(cornerRadius: 20),
-        )
+        ).tripShadow()
     }
 
     private var activities: some View {
@@ -125,7 +125,7 @@ struct PackingListGenerationSheet: View {
                             .background(
                                 selected ? TripStyle.blue : Color(uiColor: .secondarySystemGroupedBackground),
                                 in: Capsule(),
-                            )
+                            ).tripShadow()
                     }
                     .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
                     .disabled(model.isLoading)

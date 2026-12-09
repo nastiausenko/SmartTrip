@@ -11,7 +11,7 @@ final class ItineraryViewModel {
     var plannedDays: Int { dates.filter { date in savedDays.contains { $0.date == date && !$0.items.isEmpty } }.count }
     var selectedDay: ItineraryDay? { savedDays.first { $0.date == selectedDate } }
     func hasActivities(_ date: String) -> Bool { savedDays.contains { $0.date == date && !$0.items.isEmpty } }
-    func load(destination: DestinationPlan, tripID: UUID, repository: any ItineraryRepository?) {
+    func load(destination: DestinationPlan, tripID: UUID, repository: any ItineraryRepository?, now: Date = Date(), resetSelection: Bool = false) {
         error = nil
         do {
             if let repository {
@@ -23,11 +23,13 @@ final class ItineraryViewModel {
         do {
             // Weather availability must never change the itinerary's calendar or selection.
             let zone = savedDays.first?.timeZoneID ?? TimeZone.current.identifier
-            dates = try ItineraryCalendar(timeZoneID: zone).dates(for: destination)
-            if selectedDate == nil || !allDates.contains(selectedDate ?? "") {
-                selectedDate = allDates.first
+            let calendar = ItineraryCalendar(timeZoneID: zone)
+            dates = try calendar.dates(for: destination)
+            if resetSelection || selectedDate == nil || !allDates.contains(selectedDate ?? "") {
+                let today = calendar.day(now)
+                selectedDate = dates.contains(today) ? today : nil
             }
-        } catch { dates = []; self.error = L10n.error(error) }
+        } catch { dates = []; selectedDate = nil; self.error = L10n.error(error) }
     }
 
     func startTime(_ minute: Int?) -> String {

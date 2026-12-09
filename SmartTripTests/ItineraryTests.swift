@@ -111,12 +111,10 @@ import XCTest
                 tripID: trip.id,
             ))
             trip.destinations = []
-            XCTAssertThrowsError(try repository.save(trip))
+            try repository.save(trip)
         }
         let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(url: url))
-        XCTAssertEqual(
-            try repository.itineraryDays(tripID: trip.id, destinationID: destination.id).first?.date,
-            "2026-12-01",
-        )
+        XCTAssertEqual(try repository.fetchTrip(id: trip.id)?.destinations.count, 0)
+        XCTAssertEqual(try ModelContext(repository.container).fetchCount(FetchDescriptor<ItineraryDayRecord>()), 0)
     }
 }

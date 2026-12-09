@@ -21,6 +21,7 @@ struct DestinationDetailsView: View {
 
     @State private var savedPlacesCount: Int?
     @State private var savedPlaces: [SavedPlace] = []
+    private let tripCoverImage: UIImage?
     let destinationID: UUID
     let repository: any TripRepository
     let locationSearchService: any LocationSearchService
@@ -36,6 +37,8 @@ struct DestinationDetailsView: View {
     ) {
         _model = State(initialValue: DestinationsViewModel(trip: trip, onSave: onSaveTrip))
         _accommodationModel = State(initialValue: AccommodationViewModel(tripID: trip.id, destinationID: destinationID))
+        tripCoverImage = trip.coverPhotoData.flatMap { UIImage(data: $0) }
+            ?? trip.coverAssetName.flatMap { UIImage(named: $0) }
         self.destinationID = destinationID
         self.repository = repository
         self.locationSearchService = locationSearchService
@@ -44,6 +47,12 @@ struct DestinationDetailsView: View {
 
     private var destination: DestinationPlan? {
         model.trip.destinations.first { $0.id == destinationID }
+    }
+
+    private var destinationPhoto: PlacePhoto? {
+        guard let destination,
+              let photos = enrichment?.cachedPhotos(for: .destinationName(destination)) else { return nil }
+        return photos.primary ?? photos.additional.first
     }
 
     var body: some View {
@@ -67,6 +76,7 @@ struct DestinationDetailsView: View {
                         onEditDates: {
                             showEdit = true
                         },
+                        fallbackImage: tripCoverImage,
                     )
                     .task(
                         id: DestinationWeatherRequest(
@@ -91,7 +101,9 @@ struct DestinationDetailsView: View {
                 ContentUnavailableView(L10n.text("Destination unavailable"), systemImage: "mappin.slash")
             }
         }
-        .background(TripStyle.background.ignoresSafeArea())
+        .background(alignment: .top) {
+            CornerPhotoBackground(photo: destinationPhoto, fallbackImage: tripCoverImage)
+        }
         .foregroundStyle(TripStyle.ink)
         .tint(TripStyle.blue)
         .toolbar(.hidden, for: .navigationBar)
@@ -163,7 +175,7 @@ struct DestinationDetailsView: View {
             Button(L10n.text("Cancel"), role: .cancel) {}
         } message: {
             Text(L10n.format(
-                "Delete %@ from this trip? Its saved places will also be deleted.",
+                "Delete %@ from this trip? Its saved places and itinerary will also be deleted.",
                 String(describing: destination?.name ?? L10n.text("this destination")),
             ))
         }
@@ -180,25 +192,18 @@ struct DestinationDetailsView: View {
     }
 
     private var header: some View {
-        HStack {
-            Button { dismiss() } label: {
-                Image(systemName: "arrow.left").frame(width: 44, height: 44)
-            }.accessibilityLabel(L10n.text("Back"))
-            Spacer()
+        TripPageHeader {
             if destination != nil {
                 Menu {
                     Button(L10n.text("Edit"), systemImage: "pencil") { showEdit = true }
                     Button(L10n.text("Delete"), systemImage: "trash", role: .destructive) { showDelete = true }
                         .foregroundStyle(.red).tint(.red)
                 } label: {
-                    Image(systemName: "ellipsis").frame(width: 44, height: 44)
-                }.accessibilityLabel(L10n.text("Destination actions"))
+                    TripHeaderIcon(systemName: "ellipsis")
+                }
+                .accessibilityLabel(L10n.text("Destination actions"))
             }
         }
-        .font(.system(size: 21))
-        .buttonStyle(.plain)
-        .padding(.horizontal, 12)
-        .background(TripStyle.background)
     }
 
     private func summary(_ destination: DestinationPlan) -> some View {
@@ -303,7 +308,7 @@ struct DestinationDetailsView: View {
                 .padding(.vertical, 16)
         }
         .padding(.horizontal, 16)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
     }
 
     private func editAccommodation() {
@@ -351,6 +356,8 @@ struct DestinationDetailsView: View {
                     accommodation: accommodationModel.accommodation,
                     repository: placesRepository,
                     searchService: placeSearchService,
+                    tripCoverAssetName: model.trip.coverAssetName,
+                    tripCoverPhotoData: model.trip.coverPhotoData,
                 ) {
                     reloadPlaces()
                     onChange()
@@ -385,7 +392,7 @@ struct DestinationDetailsView: View {
                 .foregroundStyle(TripStyle.secondary)
         }
         .padding(16)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
     }
 
     private var placesSubtitle: String {

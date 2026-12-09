@@ -32,6 +32,7 @@ struct PlaceFilterChip: View {
                 in: Capsule(),
             )
         }
+        .tripShadow()
         .buttonStyle(.plain)
         .accessibilityAddTraits(
             isSelected ? .isSelected : [],

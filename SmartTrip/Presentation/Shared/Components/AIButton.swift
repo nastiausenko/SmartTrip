@@ -8,13 +8,7 @@ struct AIButton: View {
         Button(action: action) {
             Image(systemName: "sparkles")
                 .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [TripStyle.blue, .purple],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing,
-                    ),
-                )
+                .foregroundStyle(TripStyle.aiGradient)
                 .frame(width: 44, height: 44)
                 .background {
                     RoundedRectangle(cornerRadius: 12)
@@ -25,6 +19,7 @@ struct AIButton: View {
                         ))
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 12))
+                .tripShadow()
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(accessibilityTitle))

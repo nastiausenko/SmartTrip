@@ -50,7 +50,7 @@ struct DestinationWeatherCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
     }
 }
 

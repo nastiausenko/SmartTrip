@@ -57,7 +57,7 @@ struct AccommodationEditorView: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(14)
-                            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+                            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16)).tripShadow()
                         }.buttonStyle(.plain)
                     }
                     field(L10n.text("Name"), text: $model.name, icon: "bed.double")
@@ -86,7 +86,7 @@ struct AccommodationEditorView: View {
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity).frame(height: 54)
-                        .background(TripStyle.blue, in: Capsule())
+                        .background(TripStyle.blue, in: Capsule()).tripShadow()
                 }
                 .buttonStyle(.plain)
                 .disabled(!model.canSave)
@@ -116,7 +116,7 @@ struct AccommodationEditorView: View {
                     .autocorrectionDisabled()
             }
             .padding(16)
-            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16)).tripShadow()
         }
     }
 }

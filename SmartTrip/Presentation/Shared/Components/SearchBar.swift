@@ -27,5 +27,6 @@ struct SearchBar: View {
         }
         .padding(.horizontal, 16).frame(minHeight: 54)
         .background(background, in: RoundedRectangle(cornerRadius: 16))
+        .tripShadow()
     }
 }

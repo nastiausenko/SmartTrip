@@ -11,6 +11,7 @@ struct TripCard: View {
                 .scaledToFill()
                 .frame(width: 82, height: 82)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
+                .tripShadow()
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(trip.name)

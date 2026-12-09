@@ -117,7 +117,7 @@ struct CreateTripView: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: 54)
-                .background(TripStyle.blue, in: Capsule())
+                .background(TripStyle.blue, in: Capsule()).tripShadow()
         }
         .buttonStyle(.plain)
         .disabled(!editor.canSave)

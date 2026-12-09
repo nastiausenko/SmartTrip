@@ -37,12 +37,7 @@ struct ProfileHeaderView: View {
                 style: .continuous,
             )
             .fill(.white.opacity(0.92))
-            .shadow(
-                color: TripStyle.ink.opacity(0.06),
-                radius: 14,
-                x: 0,
-                y: 5,
-            )
+            .tripShadow()
         }
     }
 

@@ -185,7 +185,7 @@ struct ChecklistsView: View {
             }
             Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(TripStyle.secondary)
-        }.padding(16).background(Color.white, in: RoundedRectangle(cornerRadius: 22))
+        }.padding(16).background(Color.white, in: RoundedRectangle(cornerRadius: 22)).tripShadow()
     }
 }
 

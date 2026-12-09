@@ -305,12 +305,7 @@ private extension PlaceDetailsSheet {
             prominent ? TripStyle.blue : Color.white,
             in: Capsule(),
         )
-        .shadow(
-            color: TripStyle.blue.opacity(prominent ? 0.18 : 0.06),
-            radius: 7,
-            x: 0,
-            y: 3,
-        )
+        .tripShadow()
     }
 
     func openDirections() {
@@ -377,7 +372,7 @@ private extension PlaceDetailsSheet {
         .background(
             .white.opacity(0.9),
             in: RoundedRectangle(cornerRadius: 22),
-        )
+        ).tripShadow()
     }
 
     var aboutLoadingPlaceholder: some View {

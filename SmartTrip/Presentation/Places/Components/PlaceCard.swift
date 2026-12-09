@@ -80,6 +80,7 @@ struct PlaceCard: View {
             in: RoundedRectangle(cornerRadius: 20),
         )
         .overlay { RoundedRectangle(cornerRadius: 20).stroke(isSelected ? TripStyle.blue : .clear, lineWidth: 2) }
+        .tripShadow()
     }
 
     private var categoryImage: some View {

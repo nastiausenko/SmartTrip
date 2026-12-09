@@ -30,7 +30,7 @@ struct ItineraryActivityEditor: View {
                         .padding(16).background(
                             TripStyle.panel,
                             in: RoundedRectangle(cornerRadius: 16),
-                        )
+                        ).tripShadow()
                     if let error {
                         Text(error).font(.caption).foregroundStyle(.orange)
                     }
@@ -42,7 +42,7 @@ struct ItineraryActivityEditor: View {
                         .frame(maxWidth: .infinity).frame(height: 54).background(
                             TripStyle.blue,
                             in: Capsule(),
-                        ).padding(.horizontal, 24).padding(.vertical, 12).background(TripStyle.background)
+                        ).tripShadow().padding(.horizontal, 24).padding(.vertical, 12).background(TripStyle.background)
                 }
         }.onAppear {
             duration = item?.durationMinutes.map(String.init) ?? ""
@@ -83,7 +83,7 @@ struct ItineraryNotesEditor: View {
                 TextEditor(text: $notes).padding(12).scrollContentBackground(.hidden).background(
                     TripStyle.panel,
                     in: RoundedRectangle(cornerRadius: 16),
-                )
+                ).tripShadow()
                 if let error {
                     Text(error).foregroundStyle(.orange)
                 }
@@ -93,7 +93,7 @@ struct ItineraryNotesEditor: View {
                 .font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 54).background(
                     TripStyle.blue,
                     in: Capsule(),
-                )
+                ).tripShadow()
             }.padding(24).background(TripStyle.background).navigationTitle(L10n.text("Day notes"))
                 .toolbar { Button(L10n.text("Cancel")) { dismiss() } }
         }

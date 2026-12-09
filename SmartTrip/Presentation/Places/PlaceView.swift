@@ -19,6 +19,7 @@ struct PlacesView: View {
 
     @State private var model: PlacesViewModel
     @State private var selectedDetail: PlaceDetailsSelection?
+    @Environment(\.placeImageLoader) private var imageLoader
     @Environment(\.placeEnrichmentRepository) private var enrichment
     @Environment(\.locale) private var locale
     @State private var selectedTab: PlacesTab = .explore
@@ -32,6 +33,7 @@ struct PlacesView: View {
 
     let destination: DestinationPlan
     let accommodation: Accommodation?
+    private let tripCoverImage: UIImage?
     let repository: any PlacesRepository
     let searchService: any PlaceSearchService
     let onChange: () -> Void
@@ -54,6 +56,8 @@ struct PlacesView: View {
         accommodation: Accommodation?,
         repository: any PlacesRepository,
         searchService: any PlaceSearchService,
+        tripCoverAssetName: String? = nil,
+        tripCoverPhotoData: Data? = nil,
         onChange: @escaping () -> Void,
     ) {
         self.tripID = tripID
@@ -61,6 +65,8 @@ struct PlacesView: View {
         self.accommodation = accommodation
         self.repository = repository
         self.searchService = searchService
+        tripCoverImage = tripCoverPhotoData.flatMap { UIImage(data: $0) }
+            ?? tripCoverAssetName.flatMap { UIImage(named: $0) }
         self.onChange = onChange
 
         _model = State(
@@ -94,6 +100,7 @@ struct PlacesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 summary
+                    .padding(.bottom, hasCoverPhoto ? 12 : 0)
                 tabSelector
 
                 switch selectedTab {
@@ -105,12 +112,14 @@ struct PlacesView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.top, 8)
+            .padding(.top, hasCoverPhoto ? 24 : 8)
             .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .background(TripStyle.background.ignoresSafeArea())
+        .background(alignment: .top) {
+            CornerPhotoBackground(photo: destinationPhoto, fallbackImage: tripCoverImage)
+        }
         .foregroundStyle(TripStyle.ink)
         .tint(TripStyle.blue)
         .toolbar(.hidden, for: .navigationBar)
@@ -173,26 +182,24 @@ struct PlacesView: View {
         }
     }
 
-    private var header: some View {
-        HStack {
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "arrow.left").frame(width: 44, height: 44)
-            }
-            .accessibilityLabel(L10n.text("Back"))
+    private var destinationPhoto: PlacePhoto? {
+        guard let photos = enrichment?.cachedPhotos(for: .destinationName(destination)) else { return nil }
+        return photos.primary ?? photos.additional.first
+    }
 
-            Spacer()
-        }
-        .font(.system(size: 21))
-        .buttonStyle(.plain)
-        .padding(.horizontal, 12)
-        .background(TripStyle.background)
+    private var hasCoverPhoto: Bool {
+        (destinationPhoto != nil && imageLoader != nil) || tripCoverImage != nil
+    }
+
+    private var header: some View {
+        TripPageHeader { EmptyView() }
     }
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.text("Places")).font(.system(size: 27, weight: .bold))
+            Text(L10n.text("Places"))
+                .font(.system(size: 27, weight: .bold))
+                .foregroundStyle(TripStyle.ink)
 
             Label {
                 HStack(spacing: 4) {
@@ -205,14 +212,17 @@ struct PlacesView: View {
                 Image(systemName: "mappin.circle")
             }
             .font(.system(size: 14))
-            .foregroundStyle(TripStyle.secondary)
+            .foregroundStyle(hasCoverPhoto ? TripStyle.ink.opacity(0.75) : TripStyle.secondary)
         }
     }
 
     private var tabSelector: some View {
-        TripSegmentedControl(options: PlacesTab.allCases, selection: $selectedTab) { tab in
+        TripSegmentedControl(options: PlacesTab.allCases, selection: $selectedTab, shadow: .raised) { tab in
             tab == .saved ? L10n.format("Saved (%@)", String(describing: model.savedPlaces.count)) : L10n
                 .text(tab.rawValue)
+        }
+        .overlay {
+            Capsule().strokeBorder(.white.opacity(0.95), lineWidth: 1)
         }
     }
 
@@ -231,7 +241,7 @@ struct PlacesView: View {
                             model.searchTags.isEmpty ? Color(uiColor: .secondarySystemGroupedBackground) : TripStyle
                                 .blue.opacity(0.12),
                             in: RoundedRectangle(cornerRadius: 16),
-                        )
+                        ).tripShadow()
                 }
                 .accessibilityLabel(L10n.text("Filter interests"))
                 .accessibilityValue(L10n.format("%@ selected", String(describing: model.searchTags.count)))
@@ -371,6 +381,7 @@ struct PlacesView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .background(Color.white, in: Capsule())
+            .tripShadow()
         }
     }
 
@@ -537,6 +548,7 @@ struct PlacesView: View {
             .padding(.horizontal, 16)
             .frame(height: 46)
             .background(Color.white, in: RoundedRectangle(cornerRadius: 14))
+            .tripShadow()
         }
     }
 

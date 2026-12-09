@@ -84,18 +84,7 @@ struct SignInView: View {
                 )
                 .strokeBorder(.white.opacity(0.35), lineWidth: 1)
             }
-            .shadow(
-                color: TripStyle.blue.opacity(0.28),
-                radius: 16,
-                x: 0,
-                y: 8,
-            )
-            .shadow(
-                color: .black.opacity(0.08),
-                radius: 4,
-                x: 0,
-                y: 2,
-            )
+            .tripShadow()
     }
 
     // MARK: - Introduction
@@ -179,7 +168,7 @@ struct SignInView: View {
                 .background(
                     TripStyle.blue.opacity(0.12),
                     in: Capsule(),
-                )
+                ).tripShadow()
         }
         .buttonStyle(.plain)
     }

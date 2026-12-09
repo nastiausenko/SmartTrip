@@ -22,6 +22,6 @@ struct TripEmptyState: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 12)
         .padding(.vertical, 24)
-        .background(TripStyle.panel.opacity(0.7), in: RoundedRectangle(cornerRadius: 18))
+        .background(TripStyle.panel.opacity(0.7), in: RoundedRectangle(cornerRadius: 18)).tripShadow()
     }
 }

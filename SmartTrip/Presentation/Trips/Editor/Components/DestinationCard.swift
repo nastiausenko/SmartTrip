@@ -38,7 +38,7 @@ struct DestinationCard: View {
             }
         }
         .padding(12)
-        .background(.white.opacity(0.95), in: RoundedRectangle(cornerRadius: 22))
+        .background(.white.opacity(0.95), in: RoundedRectangle(cornerRadius: 22)).tripShadow()
     }
 
     private func actionsMenu(onEdit: @escaping () -> Void) -> some View {

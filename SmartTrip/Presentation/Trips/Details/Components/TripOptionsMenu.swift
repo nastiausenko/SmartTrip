@@ -10,6 +10,7 @@ struct TripOptionsMenu: View {
     let onEdit: () -> Void
     let onDelete: () -> Void
     var showsBackground = false
+    var usesHeaderStyle = false
 
     @State private var isPresented = false
     @State private var showShareSheet = false
@@ -18,6 +19,9 @@ struct TripOptionsMenu: View {
         Button {
             isPresented = true
         } label: {
+            if usesHeaderStyle {
+                TripHeaderIcon(systemName: "ellipsis")
+            } else {
             Image(systemName: "ellipsis")
                 .font(.system(size: showsBackground ? 16 : 18, weight: showsBackground ? .bold : .semibold))
                 .foregroundStyle(showsBackground ? Color.white : TripStyle.ink)
@@ -29,6 +33,7 @@ struct TripOptionsMenu: View {
                 }
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L10n.text("Trip options"))

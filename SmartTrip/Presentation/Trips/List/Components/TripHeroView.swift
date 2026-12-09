@@ -23,6 +23,7 @@ struct TripHeroView: View {
         .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .contentShape(RoundedRectangle(cornerRadius: 20))
+        .tripShadow()
     }
 
     private var firstTrip: some View {
@@ -224,8 +225,8 @@ struct TripHeroView: View {
             }
             return L10n.text("In progress")
         case .upcoming:
-            let days = schedule.daysUntilStart(of: trip, now: now) ?? 0
-            return L10n.count("In %lld days", days)
+            guard let start = schedule.availableRange(for: trip).start else { return L10n.text("Planning") }
+            return TripDateFormatting.countdown(to: start, now: now, calendar: schedule.calendar)
         }
     }
 }

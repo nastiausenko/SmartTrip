@@ -47,7 +47,7 @@ struct MyTripsView: View {
     }
 
     private var carouselTrips: [TripPlan] {
-        currentTrips.isEmpty ? upcomingTrips : currentTrips
+        viewModel.carouselTrips(now: Date())
     }
 
     private var pastTrips: [TripPlan] {
@@ -86,7 +86,7 @@ struct MyTripsView: View {
                         .foregroundStyle(.white)
                         .frame(width: 58, height: 58)
                         .background(TripStyle.blue, in: Circle())
-                        .shadow(color: TripStyle.blue.opacity(0.25), radius: 10, y: 4)
+                        .tripShadow()
                 }
                 .accessibilityLabel(L10n.text("Create a new trip"))
                 .padding(.trailing, 20)

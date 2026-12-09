@@ -13,6 +13,7 @@ struct DestinationItineraryCard: View {
     let retryWeather: () -> Void
 
     var onEditDates: (() -> Void)?
+    var fallbackImage: UIImage? = nil
 
     @Environment(\.itineraryRepository)
     private var repository
@@ -54,7 +55,7 @@ struct DestinationItineraryCard: View {
         .background(
             .white,
             in: RoundedRectangle(cornerRadius: 20),
-        )
+        ).tripShadow(.weather)
         .tint(TripStyle.blue)
         .onAppear(perform: load)
         .onChange(of: destination) {
@@ -66,6 +67,7 @@ struct DestinationItineraryCard: View {
                 tripID: tripID,
                 initialDate: date,
                 weatherModel: weatherModel,
+                fallbackImage: fallbackImage,
             )
         }
         .sheet(item: $optimization) { optimization in
@@ -151,7 +153,7 @@ struct DestinationItineraryCard: View {
             }
             .frame(width: 44, height: 44)
             .background(
-                TripStyle.panel,
+                TripStyle.weatherGradient,
                 in: RoundedRectangle(cornerRadius: 12),
             )
             .contentShape(
@@ -252,6 +254,7 @@ struct DestinationItineraryCard: View {
             destination: destination,
             tripID: tripID,
             repository: repository,
+            resetSelection: true,
         )
     }
 }
@@ -266,6 +269,8 @@ struct ItineraryView: View {
     let tripID: UUID
     let initialDate: String
     let weatherModel: DestinationWeatherModel
+    var fallbackImage: UIImage? = nil
+    @Environment(\.placeEnrichmentRepository) private var enrichment
     @Environment(\.itineraryRepository) private var repository
     @Environment(\.weatherService) private var weatherService
     @Environment(\.dismiss) private var dismiss
@@ -279,7 +284,15 @@ struct ItineraryView: View {
     @State private var model = ItineraryViewModel()
     @Environment(\.itineraryGenerationService) private var generationService
     @State private var optimization: ItineraryOptimizationViewModel?
-    @State private var showWeather = false
+    private var canOptimize: Bool {
+        generationService != nil && repository != nil && !model.dates.isEmpty
+    }
+
+    private var destinationPhoto: PlacePhoto? {
+        guard let photos = enrichment?.cachedPhotos(for: .destinationName(destination)) else { return nil }
+        return photos.primary ?? photos.additional.first
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -305,7 +318,7 @@ struct ItineraryView: View {
                     )
                 } else {
                     PlanningDayStrip(model: model, weather: weatherModel.weather) { model.selectedDate = $0 }
-                        .padding(8).background(.white, in: RoundedRectangle(cornerRadius: 20))
+                        .padding(8).background(.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow(.weather)
                     itineraryMap
                     PlanningWeatherStatus(model: weatherModel) { Task { await weatherModel.load(
                         destination: destination,
@@ -329,24 +342,17 @@ struct ItineraryView: View {
                         .background(
                             .white,
                             in: RoundedRectangle(cornerRadius: 20),
-                        )
-                    PlanningAction(title: L10n.text("Optimize with AI"), symbol: "sparkles", action: openOptimization)
+                        ).tripShadow()
                 }
             }.padding(16).padding(.bottom, 20)
         }
-        .background(TripStyle.background.ignoresSafeArea()).foregroundStyle(TripStyle.ink).tint(TripStyle.blue)
+        .background(alignment: .top) {
+            CornerPhotoBackground(photo: destinationPhoto, fallbackImage: fallbackImage)
+        }
+        .foregroundStyle(TripStyle.ink).tint(TripStyle.blue)
         .toolbar(.hidden, for: .navigationBar)
-        .safeAreaInset(edge: .top) {
-            HStack {
-                Button { dismiss() } label: { Image(systemName: "arrow.left").frame(width: 44, height: 44) }
-                    .accessibilityLabel(L10n.text("Back")); Spacer(); Button { showWeather = true } label: {
-                        Image(systemName: "cloud.sun").frame(
-                            width: 44,
-                            height: 44,
-                        )
-                    }.disabled(weatherModel.weather == nil).accessibilityLabel(L10n.text("Detailed weather"))
-            }
-            .padding(.horizontal, 12).background(TripStyle.background)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            TripPageHeader { EmptyView() }
         }
         .preference(key: TripTabBarHiddenKey.self, value: true)
         .onAppear {
@@ -415,7 +421,6 @@ struct ItineraryView: View {
                 model: optimization,
             )
         }
-        .sheet(isPresented: $showWeather) { PlanningWeatherSheet(model: weatherModel, name: destination.name) }
     }
 
     private func openOptimization() {
@@ -495,6 +500,14 @@ struct ItineraryView: View {
 
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(L10n.text("Activities")).font(.headline)
+                Spacer()
+                AIButton(accessibilityTitle: L10n.text("Optimize with AI"), action: openOptimization)
+                    .disabled(!canOptimize)
+                    .opacity(canOptimize ? 1 : 0.45)
+            }
+            .padding(.bottom, 12)
             let items = model.selectedDay?.items.sorted { $0.sortIndex < $1.sortIndex } ?? []
             if items.isEmpty {
                 Text(L10n.text("No activities planned for this day")).font(.callout)
@@ -568,20 +581,7 @@ struct ItineraryView: View {
                 systemImage: "plus",
             ).font(.headline).frame(maxWidth: .infinity).padding(14).background(TripStyle.panel, in: Capsule()) }
                 .buttonStyle(.plain).disabled(repository == nil || currentDay == nil)
-        }.padding(16).frame(maxWidth: .infinity).background(.white, in: RoundedRectangle(cornerRadius: 20))
-    }
-}
-
-struct PlanningAction: View {
-    let title: String
-    let symbol: String
-    var action: (() -> Void)?
-    var body: some View {
-        Button { action?() } label: {
-            Label(title, systemImage: symbol).font(.system(size: 15, weight: .semibold))
-                .frame(maxWidth: .infinity).padding(.vertical, 14)
-                .background(TripStyle.panel, in: Capsule())
-        }.buttonStyle(.plain).foregroundStyle(TripStyle.blue).disabled(action == nil)
+        }.padding(16).frame(maxWidth: .infinity).background(.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
     }
 }
 

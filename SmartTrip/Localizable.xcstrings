@@ -3470,6 +3470,23 @@
         }
       }
     },
+    "Delete %@ from this trip? Its saved places and itinerary will also be deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %@ from this trip? Its saved places and itinerary will also be deleted."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видалити %@ з цієї подорожі? Його збережені місця та план також буде видалено."
+          }
+        }
+      }
+    },
     "Delete %@ from this trip? Its saved places will also be deleted." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4979,6 +4996,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Через %@ днів"
+          }
+        }
+      }
+    },
+    "In %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Через %@"
           }
         }
       }
@@ -7148,6 +7182,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вилучити"
+          }
+        }
+      }
+    },
+    "Remove %@ from the route? Its saved places and itinerary will also be removed when you save the trip." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %@ from the route? Its saved places and itinerary will also be removed when you save the trip."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вилучити %@ з маршруту? Збережені місця та план цієї зупинки також буде видалено після збереження подорожі."
           }
         }
       }

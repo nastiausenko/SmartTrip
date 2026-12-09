@@ -169,7 +169,7 @@ struct ItineraryActivitiesPicker: View {
                     }.font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 54).background(
                         TripStyle.blue,
                         in: Capsule(),
-                    ).disabled(selection.selected.isEmpty).opacity(selection.selected.isEmpty ? 0.5 : 1).padding(
+                    ).tripShadow().disabled(selection.selected.isEmpty).opacity(selection.selected.isEmpty ? 0.5 : 1).padding(
                         .horizontal,
                         24,
                     ).padding(.vertical, 12).background(TripStyle.background)

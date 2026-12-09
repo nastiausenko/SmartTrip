@@ -41,12 +41,12 @@ struct OptionalDateField: View {
                 .disabled(!hasValidRange).font(.system(size: 13))
                 .accessibilityLabel(L10n.format("Change %@", String(describing: title.lowercased())))
                 if date != nil {
-                    Button { date = nil } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)) }
+                    Button { date = nil } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(TripStyle.blue) }
                         .accessibilityLabel(L10n.format("Clear %@", String(describing: title.lowercased())))
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14)).tripShadow()
             if !hasValidRange || isOutsideRange {
                 Text(hasValidRange ? L10n.text("Outside allowed dates") : L10n.text("Resolve conflicting dates first"))
                     .font(.caption).foregroundStyle(.orange)

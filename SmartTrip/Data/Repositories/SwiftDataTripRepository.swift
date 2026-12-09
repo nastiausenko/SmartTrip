@@ -43,9 +43,14 @@ final class SwiftDataTripRepository: TripRepository {
             let oldDestinations = record.destinations
             let previousDestinations = try oldDestinations.map { try TripRecordMapping.destination(from: $0) }
             let incomingIDs = Set(trip.destinations.map(\.id))
-            for oldDestination in oldDestinations {
-                if let id = oldDestination.stableID, !incomingIDs.contains(id) {
-                    try validateItineraryDeletion(tripID: trip.id, destinationID: id, context: context)
+            let removedIDs = Set(previousDestinations.map(\.id)).subtracting(incomingIDs)
+            if !removedIDs.isEmpty {
+                let tripID = trip.id
+                let days = try context.fetch(FetchDescriptor<ItineraryDayRecord>(predicate: #Predicate {
+                    $0.tripID == tripID
+                }))
+                for day in days where removedIDs.contains(day.destinationID) {
+                    context.delete(day)
                 }
             }
             var destinations: [DestinationRecord] = []

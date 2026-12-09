@@ -87,7 +87,7 @@ struct AddDestinationView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(18)
-                        .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 20))
+                        .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 24)
@@ -114,7 +114,7 @@ struct AddDestinationView: View {
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 54)
-                        .background(TripStyle.blue, in: Capsule())
+                        .background(TripStyle.blue, in: Capsule()).tripShadow()
                 }
                 .buttonStyle(.plain)
                 .disabled(!editor.canSave)
@@ -225,7 +225,7 @@ struct AddDestinationView: View {
             RoundedRectangle(cornerRadius: 14)
                 .stroke(TripStyle.secondary.opacity(0.2), lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.14), radius: 8, y: 4)
+        .tripShadow()
     }
 
     private var stayDates: some View {
@@ -293,7 +293,7 @@ struct AddDestinationView: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
-            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16)).tripShadow()
         }
     }
 

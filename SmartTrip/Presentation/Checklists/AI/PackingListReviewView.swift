@@ -49,7 +49,7 @@ struct PackingListReviewView: View {
                     .background(
                         colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : .white,
                         in: RoundedRectangle(cornerRadius: 20),
-                    )
+                    ).tripShadow()
                 }
             }.padding(20)
         }

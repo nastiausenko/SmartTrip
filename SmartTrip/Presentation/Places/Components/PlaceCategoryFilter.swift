@@ -24,5 +24,6 @@ struct PlaceCategoryFilter: View {
             }
         }
         .scrollIndicators(.hidden)
+        .scrollClipDisabled()
     }
 }

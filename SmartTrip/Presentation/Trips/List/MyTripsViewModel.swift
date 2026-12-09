@@ -39,14 +39,24 @@ final class MyTripsViewModel {
     }
 
     func currentTrips(now: Date) -> [TripPlan] {
-        trips.filter { schedule.status(for: $0, now: now) == .inProgress }
+        trips.filter { schedule.status(for: $0, now: now) == .inProgress }.sorted(by: startsBefore)
     }
 
     func upcomingTrips(now: Date) -> [TripPlan] {
         trips.filter {
             let status = schedule.status(for: $0, now: now)
             return status == .upcoming || status == .planning
-        }
+        }.sorted(by: startsBefore)
+    }
+
+    func carouselTrips(now: Date) -> [TripPlan] {
+        currentTrips(now: now) + upcomingTrips(now: now)
+    }
+
+    private func startsBefore(_ lhs: TripPlan, _ rhs: TripPlan) -> Bool {
+        let left = schedule.availableRange(for: lhs).start ?? .distantFuture
+        let right = schedule.availableRange(for: rhs).start ?? .distantFuture
+        return left == right ? lhs.id.uuidString < rhs.id.uuidString : left < right
     }
 
     func pastTrips(now: Date) -> [TripPlan] {

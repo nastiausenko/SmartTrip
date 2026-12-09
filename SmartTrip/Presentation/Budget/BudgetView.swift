@@ -113,7 +113,7 @@ struct BudgetView: View {
                                         systemImage: "chart.bar",
                                     ); Spacer(); Text("\(expenses.count)"); Image(systemName: "chevron.right")
                                 }
-                                .padding(18).background(.white, in: RoundedRectangle(cornerRadius: 20))
+                                .padding(18).background(.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
                             }.buttonStyle(.plain)
                         }
                     }.padding(16).padding(.bottom, 80)
@@ -130,7 +130,7 @@ struct BudgetView: View {
                 Image(systemName: "plus").font(.title).foregroundStyle(.white).frame(width: 60, height: 60).background(
                     TripStyle.blue,
                     in: Circle(),
-                ).shadow(radius: 4)
+                ).tripShadow()
             }.padding(22).accessibilityLabel(L10n.text("Add expense"))
         }
         .onAppear {
@@ -208,7 +208,7 @@ struct BudgetView: View {
             {
                 Text(L10n.text("Budget exceeded")).foregroundStyle(.red)
             }
-        }.padding(18).background(.white, in: RoundedRectangle(cornerRadius: 20))
+        }.padding(18).background(.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
     }
 
     private func row(_ title: String, _ value: Decimal?) -> some View {
@@ -272,7 +272,7 @@ struct BudgetView: View {
                 let allocated = model.state.destinationLimits.values.reduce(0,+)
                 row(L10n.text("Unallocated before general expenses"), limit - allocated)
             }
-        }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 20))
+        }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
     }
 
     private var categories: some View {
@@ -319,7 +319,7 @@ struct BudgetView: View {
         }.frame(maxWidth: .infinity, alignment: .leading).padding(16).background(
             .white,
             in: RoundedRectangle(cornerRadius: 20),
-        )
+        ).tripShadow()
     }
 
     private var expensesSection: some View {
@@ -472,11 +472,11 @@ struct ExpenseForm: View {
             TextField(L10n.text("Name"), text: $name).padding(16).background(
                 TripStyle.panel,
                 in: RoundedRectangle(cornerRadius: 16),
-            )
+            ).tripShadow()
             TextField(L10n.text("Amount"), text: $amount).keyboardType(.decimalPad).padding(16).background(
                 TripStyle.panel,
                 in: RoundedRectangle(cornerRadius: 16),
-            )
+            ).tripShadow()
             Picker(L10n.text("Currency"), selection: $currency) {
                 ForEach(Locale.commonISOCurrencyCodes, id: \.self) { Text($0).tag($0) }
             }
@@ -507,7 +507,7 @@ struct ExpenseForm: View {
                             }
                     }
                 }
-            }.pickerStyle(.menu).padding(12).background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+            }.pickerStyle(.menu).padding(12).background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16)).tripShadow()
             if let error {
                 Text(error).foregroundStyle(.orange)
             }
@@ -522,7 +522,7 @@ struct ExpenseForm: View {
                         weight: .semibold,
                     ))
                     .foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 54)
-                    .background(TripStyle.blue, in: Capsule())
+                    .background(TripStyle.blue, in: Capsule()).tripShadow()
                 }.buttonStyle(.plain)
                     .disabled(saving || name.isEmpty || Decimal(string: amount, locale: L10n.locale) == nil)
                     .padding(.horizontal, 24).padding(.vertical, 12).background(TripStyle.background)

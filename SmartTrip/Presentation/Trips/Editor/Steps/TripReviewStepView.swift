@@ -47,7 +47,7 @@ struct TripReviewStepView: View {
             .font(.system(size: 15))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 20))
+            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
 
             Text(L10n.text("Destinations"))
                 .font(.system(size: 18, weight: .semibold))

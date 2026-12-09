@@ -54,7 +54,7 @@ struct ChecklistContentView: View {
                         systemImage: "checkmark.circle.fill",
                     )
                     .font(.subheadline).foregroundStyle(.green).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14).background(.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+                    .padding(14).background(.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 16)).tripShadow()
                 }
                 if !items.isEmpty {
                     progressCard
@@ -198,7 +198,7 @@ struct ChecklistContentView: View {
                     ).font(.system(size: 14))
                 }
             }
-        }.foregroundStyle(TripStyle.ink).padding(18).background(Color.white, in: RoundedRectangle(cornerRadius: 22))
+        }.foregroundStyle(TripStyle.ink).padding(18).background(Color.white, in: RoundedRectangle(cornerRadius: 22)).tripShadow()
     }
 
     private func filterButton(_ title: String, value: ChecklistFilter) -> some View {
@@ -253,7 +253,7 @@ struct ChecklistContentView: View {
                     }
                 }
             }
-        }.padding(16).background(Color.white, in: RoundedRectangle(cornerRadius: 22))
+        }.padding(16).background(Color.white, in: RoundedRectangle(cornerRadius: 22)).tripShadow()
     }
 
     private func itemRow(_ item: ChecklistItem) -> some View {

@@ -13,12 +13,7 @@ struct ProfileSettingsSection<Content: View>: View {
                 style: .continuous,
             )
             .fill(.white)
-            .shadow(
-                color: TripStyle.ink.opacity(0.04),
-                radius: 12,
-                x: 0,
-                y: 4,
-            )
+            .tripShadow()
         }
     }
 }

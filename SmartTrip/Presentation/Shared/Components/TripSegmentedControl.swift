@@ -3,6 +3,7 @@ import SwiftUI
 struct TripSegmentedControl<Value: Hashable>: View {
     let options: [Value]
     @Binding var selection: Value
+    var shadow: TripStyle.Shadow = .surface
     let title: (Value) -> String
     var body: some View {
         HStack(spacing: 4) {
@@ -15,5 +16,6 @@ struct TripSegmentedControl<Value: Hashable>: View {
                 }.buttonStyle(.plain).accessibilityAddTraits(selection == option ? .isSelected : [])
             }
         }.padding(4).background(TripStyle.panel, in: Capsule())
+        .tripShadow(shadow)
     }
 }

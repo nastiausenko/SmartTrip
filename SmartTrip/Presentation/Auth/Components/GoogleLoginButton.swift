@@ -21,12 +21,7 @@ struct GoogleLoginButton: View {
             .frame(maxWidth: .infinity)
             .frame(height: 54)
             .background(.white, in: Capsule())
-            .shadow(
-                color: TripStyle.ink.opacity(0.06),
-                radius: 8,
-                x: 0,
-                y: 3,
-            )
+            .tripShadow()
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)

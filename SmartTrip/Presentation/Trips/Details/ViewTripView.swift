@@ -28,31 +28,24 @@ struct ViewTripView: View {
     let onDeleteTrip: (UUID) throws -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            Group {
-                header
-
-                ScrollView {
-                    VStack(spacing: 14) {
-                        tripCover
-                        tripSummary
-                        destinationsSection
-
-                        TripRouteMap(
-                            destinations: trip.destinations
-                                .map {
-                                    var copy = $0; copy.name = geographicNames.name(.destinationName($0)); return copy
-                                },
-                        )
-
-                        additionalDetails
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 24)
-                }
-                .scrollIndicators(.hidden)
+        ScrollView {
+            VStack(spacing: 14) {
+                tripCover
+                tripSummary
+                destinationsSection
+                TripRouteMap(
+                    destinations: trip.destinations
+                        .map {
+                            var copy = $0; copy.name = geographicNames.name(.destinationName($0)); return copy
+                        },
+                )
+                additionalDetails
             }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
         }
+        .scrollIndicators(.hidden)
+        .safeAreaInset(edge: .top, spacing: 0) { header }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TripStyle.background.ignoresSafeArea())
         .foregroundStyle(TripStyle.ink)
@@ -105,16 +98,7 @@ struct ViewTripView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            Button { dismiss() } label: {
-                Image(systemName: "arrow.left")
-                    .frame(width: 44, height: 44)
-                    .foregroundStyle(TripStyle.ink)
-            }
-            .accessibilityLabel(L10n.text("Back"))
-
-            Spacer()
-
+        TripPageHeader {
             TripOptionsMenu(
                 tripName: trip.name,
                 startDate: trip.startDate,
@@ -124,13 +108,9 @@ struct ViewTripView: View {
                     tripNameToDelete = trip.name
                     showDeleteConfirmation = true
                 },
+                usesHeaderStyle: true,
             )
         }
-        .font(.system(size: 21))
-        .foregroundStyle(TripStyle.secondary)
-        .buttonStyle(.plain)
-        .padding(.horizontal, 12)
-        .padding(.bottom, 8)
     }
 
     private func removeTrip() {
@@ -216,7 +196,7 @@ struct ViewTripView: View {
         }
         .padding(.vertical, 14)
         .padding(.horizontal, 6)
-        .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 20))
+        .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 20)).tripShadow()
     }
 
     private func summaryItem(_ icon: String, value: String, title: String) -> some View {
@@ -270,7 +250,7 @@ struct ViewTripView: View {
             }
         }
         .padding(14)
-        .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 20))
+        .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 20)).tripShadow()
     }
 
     private func destinationCard(_ destination: DestinationDetails) -> some View {
@@ -343,7 +323,7 @@ struct ViewTripView: View {
         .background(
             .white.opacity(0.85),
             in: RoundedRectangle(cornerRadius: 20),
-        )
+        ).tripShadow()
     }
 
     private var tripNights: Int? {

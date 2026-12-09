@@ -51,19 +51,12 @@ struct PlanningDayView: View {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .strokeBorder(
                     isSelected
-                        ? TripStyle.blue.opacity(0.30)
+                        ? Color.white.opacity(0.95)
                         : TripStyle.secondary.opacity(0.12),
                     lineWidth: 1,
                 )
         }
-        .shadow(
-            color: isSelected
-                ? TripStyle.blue.opacity(0.10)
-                : Color.black.opacity(0.05),
-            radius: isSelected ? 5 : 3,
-            x: 0,
-            y: 2,
-        )
+        .tripShadow(isSelected ? .selectedWeather : .weather)
         .overlay(alignment: .topTrailing) {
             if outsideStay {
                 Image(systemName: "exclamationmark.circle.fill")
@@ -158,7 +151,7 @@ struct PlanningDayStrip: View {
                     }
                 }
                 .padding(.horizontal, 2)
-                .padding(.vertical, 4)
+                .padding(.vertical, 10)
             }
             .onAppear {
                 if let selected = model.selectedDate {
