@@ -1,6 +1,7 @@
 import XCTest
 import Observation
 import SwiftData
+import UIKit
 @testable import SmartTrip
 
 @MainActor
@@ -233,6 +234,167 @@ final class PlaceEnrichmentRepositoryTests: XCTestCase {
         _ = try await repository.details(for: request)
         XCTAssertEqual(calls, 3)
         repository.invalidate()
+    }
+
+    func testCreateAndEditSharePostCommitPrefetchAndOnlyReloadChangedLocations() async throws {
+        let londonID = UUID()
+        let rotterdamID = UUID()
+        let paris = try combinedJSON(entity: entityID, name: "Париж")
+        let london = try combinedJSON(entity: londonID, name: "Лондон")
+        let rotterdam = try combinedJSON(entity: rotterdamID, name: "Роттердам")
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 16, height: 16)).image { context in
+            UIColor.blue.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 16, height: 16))
+        }
+        let imageData = try XCTUnwrap(image.pngData())
+        var requests: [String] = []
+        var pendingLondon: EnrichmentTestProtocol?
+        let parisStarted = expectation(description: "Create commit starts enrichment")
+        let londonStarted = expectation(description: "Destination edit starts enrichment")
+        let rotterdamStarted = expectation(description: "Trip edit adds only the new destination")
+        EnrichmentTestProtocol.handler = { request, stub in
+            guard request.url?.host == "backend.example" else {
+                stub.finish(headers: ["Content-Type": "image/png", "Cache-Control": "max-age=3600"], data: imageData)
+                return
+            }
+            let body = try? JSONSerialization.jsonObject(with: EnrichmentTestProtocol.body(request)) as? [String: Any]
+            let name = body?["name"] as? String ?? ""
+            requests.append(name)
+            switch name {
+            case "paris": stub.finish(data: paris); parisStarted.fulfill()
+            case "london": pendingLondon = stub; londonStarted.fulfill()
+            case "rotterdam": stub.finish(data: rotterdam); rotterdamStarted.fulfill()
+            default: XCTFail("Unexpected enrichment")
+            }
+        }
+        let enrichment = repository()
+        let imageConfiguration = URLSessionConfiguration.ephemeral
+        imageConfiguration.protocolClasses = [EnrichmentTestProtocol.self]
+        let loader = ImageLoader(sessionConfiguration: imageConfiguration)
+        let prefetch = DestinationPhotoPrefetcher(repository: enrichment, loader: loader, language: { "uk" })
+        let trips = SwiftDataTripRepository(container: try TripPersistence.makeContainer(inMemory: true))
+        trips.destinationPhotos = prefetch
+        let destination = DestinationPlan(name: "Paris", coordinate: query.coordinate)
+        let trip = TripPlan(name: "Edit flow", destinations: [destination])
+        let create = TripEditorViewModel(trip: trip, onSave: trips.save)
+        XCTAssertTrue(create.save())
+        await fulfillment(of: [parisStarted], timeout: 3)
+        let originalQuery = PlaceEnrichmentQuery.destinationName(destination)
+        let metadata = try await enrichment.details(for: originalQuery)
+        let photo = try XCTUnwrap(metadata?.photos.primary)
+        _ = try await loader.image(for: photo, size: CGSize(width: 300, height: 220), scale: 2)
+        XCTAssertEqual(enrichment.cachedName(for: originalQuery, language: "uk"), "Париж")
+        var invalid = trip
+        invalid.name = ""
+        invalid.destinations[0].name = "London"
+        XCTAssertThrowsError(try trips.save(invalid))
+        XCTAssertEqual(enrichment.cachedPhotos(for: originalQuery)?.primary?.id, photo.id)
+        let edit = TripEditorViewModel(trip: trip, onSave: trips.save)
+        edit.draft.name = "Other fields"
+        edit.draft.travelersCount += 1
+        edit.draft.destinations[0].arrivalDate = Date().addingTimeInterval(86400)
+        edit.draft.destinations[0].coverAssetName = "manual"
+        XCTAssertTrue(edit.save())
+        XCTAssertEqual(requests, ["paris"])
+        let destinationEdit = DestinationsViewModel(trip: try XCTUnwrap(trips.fetchTrip(id: trip.id)), onSave: trips.save)
+        var changed = destinationEdit.trip.destinations[0]
+        changed.name = "London"
+        changed.coordinate = GeographicCoordinate(latitude: 51.5072, longitude: -0.1275)
+        try destinationEdit.saveDestination(changed)
+        let changedQuery = PlaceEnrichmentQuery.destinationName(changed)
+        XCTAssertNil(enrichment.cachedPhotos(for: originalQuery))
+        XCTAssertNil(enrichment.cachedName(for: originalQuery, language: "uk"))
+        XCTAssertNil(enrichment.cachedPhotos(for: changedQuery))
+        await fulfillment(of: [londonStarted], timeout: 3)
+        let names = GeographicNamesModel()
+        await names.load([changedQuery], language: "uk", repository: enrichment)
+        let updated = expectation(description: "Visible name reacts to cache population")
+        withObservationTracking { _ = names.name(changedQuery) } onChange: { updated.fulfill() }
+        pendingLondon?.finish(data: london)
+        _ = try await enrichment.details(for: changedQuery)
+        await fulfillment(of: [updated], timeout: 3)
+        XCTAssertEqual(names.name(changedQuery), "Лондон")
+        XCTAssertEqual(enrichment.cachedPhotos(for: changedQuery)?.entityID, londonID)
+        XCTAssertEqual(try trips.fetchTrip(id: trip.id)?.destinations[0].coordinate, changed.coordinate)
+        let addInEdit = TripEditorViewModel(trip: destinationEdit.trip, onSave: trips.save)
+        let added = DestinationPlan(name: "Rotterdam", coverAssetName: "manual", coordinate: GeographicCoordinate(latitude: 51.92, longitude: 4.48))
+        try addInEdit.updateDestination(added)
+        XCTAssertTrue(addInEdit.save())
+        await fulfillment(of: [rotterdamStarted], timeout: 3)
+        _ = try await enrichment.details(for: .destinationName(added))
+        XCTAssertEqual(requests, ["paris", "london", "rotterdam"])
+        trips.invalidate()
+        enrichment.invalidate()
+        loader.invalidate()
+    }
+
+    func testUnchangedStoredDestinationDoesNotFetchAndMissingCoordinatesCancelOldWork() async throws {
+        var calls = 0
+        let started = expectation(description: "Changed location fetch starts")
+        let stopped = expectation(description: "Invalid replacement cancels old work")
+        EnrichmentTestProtocol.handler = { _, _ in calls += 1; started.fulfill() }
+        EnrichmentTestProtocol.onStop = { stopped.fulfill() }
+        let trips = SwiftDataTripRepository(container: try TripPersistence.makeContainer(inMemory: true))
+        var trip = TripPlan(name: "Existing", destinations: [DestinationPlan(name: "Paris", coordinate: query.coordinate)])
+        try trips.save(trip)
+        let enrichment = repository()
+        let loader = ImageLoader()
+        let prefetch = DestinationPhotoPrefetcher(repository: enrichment, loader: loader)
+        trips.destinationPhotos = prefetch
+        trip.name = "Only trip name"
+        try trips.save(trip)
+        await Task.yield()
+        XCTAssertEqual(calls, 0, "Stored previous location is compared even without session restore")
+        trip.destinations[0].name = "London"
+        trip.destinations[0].coordinate = GeographicCoordinate(latitude: 51.5072, longitude: -0.1275)
+        try trips.save(trip)
+        await fulfillment(of: [started], timeout: 3)
+        trip.destinations[0].coordinate = nil
+        try trips.save(trip)
+        await fulfillment(of: [stopped], timeout: 3)
+        XCTAssertEqual(calls, 1)
+        XCTAssertNil(enrichment.cachedPhotos(for: .destinationName(trip.destinations[0])))
+        trips.invalidate()
+        enrichment.invalidate()
+        loader.invalidate()
+    }
+
+    func testLateLocationResponseCannotRestoreOldAssociation() async throws {
+        let newID = UUID()
+        let oldData = try combinedJSON(entity: entityID, name: "Париж")
+        let newData = try combinedJSON(entity: newID, name: "Лондон")
+        var oldStub: EnrichmentTestProtocol?
+        let oldStarted = expectation(description: "Old location pending")
+        EnrichmentTestProtocol.handler = { request, stub in
+            let body = try? JSONSerialization.jsonObject(with: EnrichmentTestProtocol.body(request)) as? [String: Any]
+            if body?["name"] as? String == "paris" { oldStub = stub; oldStarted.fulfill() }
+            else { stub.finish(data: newData) }
+        }
+        let repository = repository()
+        let destination = DestinationPlan(name: "Paris", coordinate: query.coordinate)
+        let old = PlaceEnrichmentQuery.destinationName(destination)
+        let oldTask = Task { try await repository.details(for: old) }
+        await fulfillment(of: [oldStarted], timeout: 3)
+        repository.resetAssociation(for: .destination(destination.id))
+        var changed = destination
+        changed.name = "London"
+        changed.coordinate = GeographicCoordinate(latitude: 51.5072, longitude: -0.1275)
+        let current = PlaceEnrichmentQuery.destinationName(changed)
+        _ = try await repository.details(for: current)
+        oldStub?.finish(data: oldData)
+        do { _ = try await oldTask.value; XCTFail("Stale caller must be discarded") } catch is CancellationError { }
+        XCTAssertEqual(repository.cachedName(for: current, language: "uk"), "Лондон")
+        XCTAssertEqual(repository.cachedPhotos(for: current)?.entityID, newID)
+        XCTAssertNil(repository.cachedName(for: old, language: "uk"))
+        XCTAssertNil(repository.cachedPhotos(for: old))
+        repository.invalidate()
+    }
+
+    private func combinedJSON(entity: UUID, name: String) throws -> Data {
+        var response: [String: Any] = ["resolution": ["status": "resolved", "entityId": entity.uuidString,
+            "candidates": [["entityId": entity.uuidString, "qid": "Q90", "name": name, "kind": "city", "adminQids": [], "adminNames": []]]], "localizedName": name]
+        response["enrichment"] = try JSONSerialization.jsonObject(with: photosJSON(responseEntity: entity))
+        return try JSONSerialization.data(withJSONObject: response)
     }
 
     private func resolutionJSON(status: String = "resolved") throws -> Data {

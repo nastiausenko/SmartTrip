@@ -42,19 +42,24 @@ public static partial class CommonsPhotoPolicy
         return HtmlTags().Replace(WebUtility.HtmlDecode(value), " ").Trim();
     }
 
-    public static bool IsPhotograph(string mime, string title, string categories, string description, bool photographicEvidence)
+    public static bool IsPhotograph(string mime, string title, string categories, string description, bool photographicEvidence, bool trustedPrimary = false) =>
+        PhotographRejection(mime, title, categories, description, photographicEvidence, trustedPrimary) is null;
+
+    public static string? PhotographRejection(string mime, string title, string categories, string description, bool photographicEvidence, bool trustedPrimary = false)
     {
         if (mime is not ("image/jpeg" or "image/png" or "image/webp"))
         {
-            return false;
+            return "unsupported_media";
         }
-
-        // JPEG is a useful fallback for files without EXIF/structured photo classification.
-        // Context categories such as "Towers with flags" do not make a photograph a flag.
+        // Converted P18 photographs can legitimately have no camera EXIF.
+        // Explicit maps, flags, logos and illustrations remain excluded.
         var excludedCategory = categories.Split('|').Any(category =>
             ExcludedContent().Match(category.Replace('_', ' ').Trim()) is { Success: true, Index: 0 });
-        return (photographicEvidence || mime == "image/jpeg") &&
-            !excludedCategory && !ExcludedContent().IsMatch(title.Replace('_', ' ') + " " + description);
+        if (excludedCategory || ExcludedContent().IsMatch(title.Replace('_', ' ') + " " + description))
+        {
+            return "excluded_content";
+        }
+        return photographicEvidence || mime == "image/jpeg" || trustedPrimary ? null : "photographic_evidence_missing";
     }
 
     public static string? LicenseUrl(string shortName, string suppliedUrl, string restrictions)

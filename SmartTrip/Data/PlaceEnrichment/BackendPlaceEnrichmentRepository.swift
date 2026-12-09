@@ -29,6 +29,7 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
     private let requests: SharedAsyncRequestPool<Key, Payload>
     private var resolutions: [PlaceResolveRequestDTO: Cached<PlaceResolution>] = [:]
     private var photoCache: [PhotoKey: Cached<PlacePhotoEnrichment>] = [:]
+    private var associationVersions: [PlaceEnrichmentReference: Int] = [:]
     private var bindings: [PlaceEnrichmentReference: Binding] = [:]
     private var cooldowns: [Key: (until: Date, error: BackendHTTPError)] = [:]
     private var globalCooldown: (until: Date, error: BackendHTTPError)?
@@ -43,6 +44,7 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
 
     func cachedPhotos(for query: PlaceEnrichmentQuery) -> PlacePhotoEnrichment? {
         guard isActive, let body = try? PlaceResolveRequestDTO(query) else { return nil }
+        guard canReadAssociation(query, body: body) else { return nil }
         var identity = query.knownIdentity
         if let reference = query.reference, let binding = bindings[reference],
            binding.signature == body.associationKey, binding.expiresAt > now(),
@@ -67,6 +69,7 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
 
     func cachedName(for query: PlaceEnrichmentQuery, language: String) -> String? {
         guard isActive, let body = try? PlaceResolveRequestDTO(query) else { return nil }
+        guard canReadAssociation(query, body: body) else { return nil }
         return namesCache["\(language):\(body.associationKey.hashValue)"]
     }
 
@@ -74,7 +77,7 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
         try checkActive()
         var result: [Int: String] = [:]
         for (index, query) in queries.enumerated() {
-            if let body = try? PlaceResolveRequestDTO(query), let name = namesCache["\(language):\(body.associationKey.hashValue)"] {
+            if let name = cachedName(for: query, language: language) {
                 result[index] = name
             }
         }
@@ -84,8 +87,10 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
     func details(for query: PlaceEnrichmentQuery) async throws -> PlaceDetailsEnrichment? {
         try checkActive()
         let body = try PlaceResolveRequestDTO(query)
+        let version = query.reference.map { associationVersions[$0, default: 0] }
         if let cached = detailsCache[body], cached.expiresAt > now() {
             EnrichmentDiagnostics.event("repository", "enrichment_cache", detail: "source=memory kind=\(body.kind)")
+            if let identity = cached.value?.identity { associate(query, body: body, resolution: .resolved(identity)) }
             return cached.value
         }
         EnrichmentDiagnostics.event("repository", "enrichment_cache", detail: "source=backend kind=\(body.kind) language=\(body.language)")
@@ -107,10 +112,9 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
                 let resolution = try PlaceResolveResponseDTO(resolution: dto.resolution).domain()
                 EnrichmentDiagnostics.event("repository", "enrichment_response", detail: "resolution=\(dto.resolution.status) entity_id=\(dto.resolution.entityId?.uuidString ?? "none") localized_name=\(dto.localizedName != nil) photos=\((dto.enrichment?.photos.additional.count ?? 0) + (dto.enrichment?.photos.primary == nil ? 0 : 1))")
                 let cacheResolution: Bool
-                if body.kind == "place", case .ambiguous = resolution { cacheResolution = false }
+                if case .ambiguous = resolution { cacheResolution = false }
                 else { cacheResolution = true }
                 if cacheResolution { resolutions[body] = Cached(value: resolution, expiresAt: now().addingTimeInterval(900)) }
-                associate(query, body: body, resolution: resolution)
                 guard case let .resolved(identity) = resolution, let enrichment = dto.enrichment else {
                     if cacheResolution { detailsCache[body] = Cached(value: nil, expiresAt: now().addingTimeInterval(60)) }
                     return .details(nil)
@@ -132,7 +136,22 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
         }
         try checkActive()
         guard case let .details(value) = payload else { throw PlaceEnrichmentError.invalidResponse }
+        if let reference = query.reference, associationVersions[reference, default: 0] != version {
+            throw CancellationError()
+        }
+        if let identity = value?.identity { associate(query, body: body, resolution: .resolved(identity)) }
         return value
+    }
+
+    func resetAssociation(for reference: PlaceEnrichmentReference) {
+        associationVersions[reference, default: 0] += 1
+        bindings[reference] = nil
+    }
+
+    private func canReadAssociation(_ query: PlaceEnrichmentQuery, body: PlaceResolveRequestDTO) -> Bool {
+        guard let reference = query.reference, associationVersions[reference] != nil else { return true }
+        guard let binding = bindings[reference] else { return false }
+        return binding.signature == body.associationKey
     }
 
     func invalidate() {
@@ -143,6 +162,7 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
         resolutions.removeAll()
         photoCache.removeAll()
         bindings.removeAll()
+        associationVersions.removeAll()
         cooldowns.removeAll()
         globalCooldown = nil
     }

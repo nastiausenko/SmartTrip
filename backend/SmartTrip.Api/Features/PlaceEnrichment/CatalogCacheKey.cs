@@ -11,15 +11,15 @@ public static class CatalogCacheKey
     {
         var normalized = ResolveContract.Normalize(request);
         // Bounded, process-memory fingerprint only; hashing is not anonymization.
-        return "resolve:v1:" + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(normalized with
-        { ClientRef = null, Name = NormalizeName(normalized.Name), AdminName = normalized.AdminName is { } admin ? NormalizeName(admin) : null })));
+        return (normalized.Kind == "city" ? "resolve-city:v2:" : "resolve:v1:") + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(normalized with
+        { ClientRef = null, IdentificationLanguage = null, Name = NormalizeName(normalized.Name), AdminName = normalized.AdminName is { } admin ? NormalizeName(admin) : null })));
     }
     public static string Facts(Guid entityId) => $"facts:v1:{Id(entityId)}";
-    // PageImages selection must not inherit negative results from the former provider pipeline.
+    // The P18 raster policy must not inherit negative results caused by missing EXIF.
     // Existing image links remain reusable; only fetch-state namespaces change.
-    public static string PrimaryPhoto(Guid entityId) => $"primary-photo:v2:{Id(entityId)}";
+    public static string PrimaryPhoto(Guid entityId) => $"primary-photo:v3:{Id(entityId)}";
     public static string Description(Guid entityId, string language) => $"description:v1:{Id(entityId)}:{Language(language)}";
-    public static string Photos(Guid entityId) => $"images:v2:{Id(entityId)}:commons:depicts";
+    public static string Photos(Guid entityId) => $"images:v3:{Id(entityId)}:commons:depicts";
     public static string Covers(Guid entityId) => $"covers:v1:{Id(entityId)}:unsplash:landscape:v1";
 
     public static string Language(string language)

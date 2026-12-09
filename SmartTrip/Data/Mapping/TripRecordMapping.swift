@@ -24,7 +24,7 @@ enum TripRecordMapping {
         )
     }
 
-    private static func destination(from record: DestinationRecord) throws -> DestinationPlan {
+    static func destination(from record: DestinationRecord) throws -> DestinationPlan {
         guard let id = record.stableID else { throw TripRepositoryError.invalidStoredIdentity }
         let coordinate: GeographicCoordinate?
         if let latitude = record.latitude, let longitude = record.longitude {

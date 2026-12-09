@@ -22,6 +22,7 @@ internal static class CommonsChecks
     {
         await ClientChecks();
         await P18Checks();
+        await PngChecks();
         await ServiceChecks();
         await EndpointChecks();
         Console.WriteLine("Commons checks passed: single imageinfo request, photo/license filtering, metadata deduplication, TTL/negative cache, cancellation and protected API. Stub HTTP only.");
@@ -31,6 +32,10 @@ internal static class CommonsChecks
     {
         Require(CommonsPhotoPolicy.IsPhotograph("image/jpeg", "Castle.jpg", "Views of castle|Towers with flags in Germany", "Castle as seen from southwest", false), "Incidental category flag mention preserves a photograph");
         Require(!CommonsPhotoPolicy.IsPhotograph("image/jpeg", "Country.jpg", "Flags of Germany", "", false), "Actual flag category excluded");
+        Require(CommonsPhotoPolicy.IsPhotograph("image/png", "Converted city.png", "Cityscapes", "City panorama", false, true), "Trusted P18 PNG needs no camera EXIF");
+        Require(!CommonsPhotoPolicy.IsPhotograph("image/png", "Flag of a city.png", "Flags of cities", "", false, true), "P18 does not bypass flag filtering");
+        Require(!CommonsPhotoPolicy.IsPhotograph("image/png", "City map.png", "Maps of cities", "", false, true), "P18 does not bypass map filtering");
+        Require(!CommonsPhotoPolicy.IsPhotograph("image/svg+xml", "City.svg", "", "", false, true), "P18 does not bypass media filtering");
         var clock = new Clock();
         var settings = Settings();
         using var gate = new CommonsRequestGate(settings, clock);
@@ -70,6 +75,24 @@ internal static class CommonsChecks
         unavailable = true;
         var partial = await client.FindPhotosAsync(Context with { P18Checked = false }, default);
         Require(!partial.Complete && partial.Photos.Length == 0 && partial.P18?.Single() == "City.jpg", "Commons outage preserves fetched P18 without negative photo caching");
+    }
+
+    private static async Task PngChecks()
+    {
+        var clock = new Clock();
+        var settings = Settings();
+        using var gate = new CommonsRequestGate(settings, clock);
+        using var handler = new Handler(request =>
+        {
+            var properties = Uri.UnescapeDataString(request.RequestUri!.Query).Split('&').Single(x => x.StartsWith("iiprop=", StringComparison.Ordinal))[7..].Split('|');
+            Require(!properties.Contains("metadata"), "Trusted P18 PNG does not fetch unnecessary EXIF metadata");
+            return Pages(File(99, "Converted city.png", mime: "image/png"));
+        });
+        using var http = new HttpClient(handler);
+        var client = new CommonsClient(http, settings, gate, clock);
+        var context = Context with { PrimaryFiles = ["Converted city.png"], EvidenceUrl = "https://www.wikidata.org/wiki/" + Context.Qid, P18Checked = true };
+        var result = await client.FindPhotosAsync(context, default);
+        Require(handler.Calls == 1 && result.Photos.Length == 1 && result.Photos[0].Author.Length > 0 && result.Photos[0].License == "CC BY-SA 4.0", "Stored P18 PNG fetches one licensed imageinfo response without Wikidata or P180 requests");
     }
 
     private static async Task ServiceChecks()
@@ -155,6 +178,8 @@ internal static class CommonsChecks
         Require(ids.Length == 2, "Confirmed entities supplied by resolver persistence checks");
         db.FetchStates.Add(new FetchState { Key = $"images:v1:{ids[0]:N}:commons:depicts", EntityId = ids[0], Outcome = FetchOutcome.NotFound, FetchedAt = Now, ExpiresAt = Now.AddHours(6) });
         db.FetchStates.Add(new FetchState { Key = $"primary-photo:v1:{ids[0]:N}", EntityId = ids[0], Outcome = FetchOutcome.NotFound, FetchedAt = Now, ExpiresAt = Now.AddHours(6) });
+        db.FetchStates.Add(new FetchState { Key = $"primary-photo:v2:{ids[0]:N}", EntityId = ids[0], Outcome = FetchOutcome.NotFound, FetchedAt = Now, ExpiresAt = Now.AddHours(6) });
+        db.FetchStates.Add(new FetchState { Key = $"images:v2:{ids[0]:N}:commons:depicts", EntityId = ids[0], Outcome = FetchOutcome.NotFound, FetchedAt = Now, ExpiresAt = Now.AddHours(6) });
         await db.SaveChangesAsync();
         Require((await repository.ReadAsync(ids[0], true, default))?.State is null, "Old negative states cannot suppress the PageImages pipeline");
         await repository.SaveAsync(ids[0], new CommonsLookup([Photo(), Photo() with { ProviderId = "M11", SourceUrl = "https://commons.wikimedia.org/wiki/File:Copy.jpg" }], true, P18: ["Paris main.jpg"]), default);
@@ -207,7 +232,7 @@ internal static class CommonsChecks
         return Json(new { batchcomplete = true, query = new { pages } });
     }
 
-    private static object File(int id, string title, string license = "CC BY-SA 4.0", string? checksum = null, string thumbnailHost = "upload.wikimedia.org")
+    private static object File(int id, string title, string license = "CC BY-SA 4.0", string? checksum = null, string thumbnailHost = "upload.wikimedia.org", string mime = "image/jpeg")
     {
         var fields = new Dictionary<string, object>();
         foreach (var (key, value) in new Dictionary<string, string>
@@ -228,7 +253,7 @@ internal static class CommonsChecks
                 new
                 {
                     url = "https://upload.wikimedia.org/" + id + ".jpg", thumburl = "https://" + thumbnailHost + "/thumb/" + id + ".jpg",
-                    descriptionurl = "https://commons.wikimedia.org/wiki/File:" + title.Replace(' ', '_'), mime = "image/jpeg",
+                    descriptionurl = "https://commons.wikimedia.org/wiki/File:" + title.Replace(' ', '_'), mime,
                     width = 1600, height = 900, sha1 = checksum ?? "hash" + id, timestamp = "2026-12-08T12:00:00Z", extmetadata = fields
                 }
             }

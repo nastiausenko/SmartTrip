@@ -17,7 +17,7 @@ public sealed class GeographicResolver(IGeographicCatalog catalog, IGeographicSo
         if (request.EntityId is { } knownId && request.KnownIdentity is { } identity && local.Any(x => x.CatalogId == knownId && x.Qid != identity.ExternalId))
             throw new ResolveIdentityConflictException();
         var eligibleLocal = local.Where(x => x.ExpiresAt > clock.GetUtcNow() &&
-            (x.Provider == CatalogProvider.Wikidata && x.CatalogKind == GeoEntityKind.Place ||
+            (x.Provider == CatalogProvider.Wikidata ||
              x.Provider == CatalogProvider.Wikipedia && x.Metadata is not null && (request.Kind == "city" || x.RetrievedAt.AddDays(7) > clock.GetUtcNow() && x.Metadata.Language == request.Language))).ToArray();
         var localMatch = GeographicMatcher.Match(request, eligibleLocal, local.Length >= 33);
         GeographicMatchDiagnostics.Match(logger, request, eligibleLocal, localMatch, local.Length >= 33, "catalog.fresh", "catalog_candidate_limit");
@@ -86,7 +86,7 @@ public sealed class ResolveCoordinator(IServiceScopeFactory scopes, IOptions<Wik
         {
             if (negatives.TryGetValue(key, out var hit))
             {
-                if (hit.Expires > clock.GetUtcNow() && (normalized.Kind != "place" || hit.Result.Status == "notFound"))
+                if (hit.Expires > clock.GetUtcNow() && hit.Result.Status == "notFound")
                 {
                     logger?.LogInformation("Geo decision stage=coordinator source=memory_negative status={Status} cachedQids={Qids} expiresAt={ExpiresAt} ambiguousReason={Reason}", hit.Result.Status,
                         string.Join(',', hit.Result.Candidates.Select(x => x.Qid)), hit.Expires, hit.Result.Status == "ambiguous" ? "cached_previous_ambiguous_not_recomputed" : "none");
@@ -123,7 +123,7 @@ public sealed class ResolveCoordinator(IServiceScopeFactory scopes, IOptions<Wik
         {
             throw new GeographicProviderUnavailableException("place_resolver_timeout");
         }
-        if (result.Status == "notFound" || request.Kind != "place" && result.Status == "ambiguous")
+        if (result.Status == "notFound")
         {
             lock (sync)
             {
@@ -135,7 +135,7 @@ public sealed class ResolveCoordinator(IServiceScopeFactory scopes, IOptions<Wik
                 {
                     negatives.Remove(negatives.Keys.First());
                 }
-                negatives[key] = (result, clock.GetUtcNow() + (result.Status == "notFound" ? cache.Value.NegativeTtl : TimeSpan.FromMinutes(15)));
+                negatives[key] = (result, clock.GetUtcNow() + cache.Value.NegativeTtl);
             }
         }
         return result;

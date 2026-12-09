@@ -84,6 +84,7 @@ public static class PlaceResolverRegistration
     public static IServiceCollection AddPlaceResolver(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
+        services.AddMemoryCache();
         services.AddOptions<WikimediaOptions>().Configure<IConfiguration>((options, configuration) =>
         {
             configuration.GetSection("PlaceEnrichment:Wikipedia").Bind(options);

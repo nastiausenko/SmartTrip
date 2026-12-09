@@ -12,33 +12,9 @@ internal static class GeographicSourceChecks
 {
     public static async Task RunAsync()
     {
-        var options = Options.Create(new WikimediaOptions { UserAgent = "SmartTrip.Tests/1.0 (https://example.org/contact)" });
-        using var gate = new WikimediaRequestGate(options, TimeProvider.System);
-        using var handler = new Handler();
-        using var http = new HttpClient(handler);
-        var client = new WikipediaGeographicClient(http, options, gate, TimeProvider.System, NullLogger<WikipediaGeographicClient>.Instance);
+        await WikidataDestinationChecks.RunAsync();
         var request = new ResolveRequest(null, "Paris", "city", "en", new(48.8566, 2.3522));
-        var result = await client.FindAsync(request, null, default);
-        if (handler.Calls != 1 || GeographicMatcher.Match(request, result.Entities).Status != "resolved" || result.Entities[0].Provider != CatalogProvider.Wikipedia)
-        {
-            throw new Exception("Wikipedia identity/photo-only scenario failed");
-        }
-        if (GeographicMatcher.Match(request with { Coordinate = new(40, 3) }, result.Entities).Status == "resolved")
-        {
-            throw new Exception("Distant namesake accepted");
-        }
-        var cityWithoutGeoDataType = request with { Name = "Nuremberg", Coordinate = new(49.4539, 11.0775), CountryCode = "DE" };
-        var city = await client.FindAsync(cityWithoutGeoDataType, null, default);
-        if (GeographicMatcher.Match(cityWithoutGeoDataType, city.Entities).Status != "resolved" ||
-            GeographicMatcher.Match(request with { CountryCode = "DE" }, result.Entities).Status == "resolved")
-        {
-            throw new Exception("Wikipedia city short description or country conflict validation failed");
-        }
-        var multilingual = await client.FindAsync(new ResolveRequest(null, "Лондон", "city", "en", new(51.5072, -0.1275)), null, default);
-        if (multilingual.Entities.SingleOrDefault()?.Qid != "Q84")
-        {
-            throw new Exception("Identification language must be independent of display language");
-        }
+        var result = new GeographicLookup([new("Q90", "", [new("en", "Paris", true)], [], [], "FR", [], [], request.Coordinate, [], [], CatalogKind: GeoEntityKind.City)], false);
         var placeRequest = request with { Name = "museum", Kind = "place", CountryCode = "FR" };
         var near = result.Entities[0] with { CatalogKind = GeoEntityKind.Place, Names = [new("en", "Museum (Paris)", true), new("uk", "Музей", false)] };
         var far = near with { Qid = "Q91", Coordinate = new(0, 0) };
@@ -71,12 +47,12 @@ internal static class GeographicSourceChecks
             throw new Exception("Distance, input-order independence, invalid duplicates and empty best-match sets must be handled");
         }
         var cityRequest = placeRequest with { Kind = "city" };
-        if (GeographicMatcher.Match(cityRequest, [near with { CatalogKind = GeoEntityKind.City }], truncated: true).Status != "ambiguous")
+        if (GeographicMatcher.Match(cityRequest, [near with { CatalogKind = GeoEntityKind.City, Names = [new("en", "Museum", true)] }], truncated: true).Status != "resolved")
         {
-            throw new Exception("Destination matching must stay unchanged");
+            throw new Exception("Shared best-match must not block a valid city on search continuation");
         }
         await WikidataPlaceChecks.RunAsync();
-        Console.WriteLine("Wikipedia geographic source checks passed: single query, QID, independent coordinate check, photo metadata; no Wikidata claims or taxonomy.");
+        Console.WriteLine("Shared geographic source checks passed: independent names, aliases, coordinates, best-match ranking and P18 metadata.");
     }
 
     public static async Task PersistenceChecks(string connection)
@@ -126,32 +102,28 @@ internal static class GeographicSourceChecks
         {
             throw new Exception("Localized content must have independent Wikipedia provenance and freshness");
         }
+        var wdCity = new GeographicEntitySnapshot("Q103", "", [new("en", "Kyoto", true), new("uk", "Кіото", true)], ["Q500"], [], null, [], [], new(35.01, 135.76),
+            new() { ["P18"] = ["City.png"], ["P31"] = ["Q500"] }, [], CatalogKind: GeoEntityKind.City,
+            RetrievedAt: DateTimeOffset.UtcNow, Provider: CatalogProvider.Wikidata,
+            TypeHierarchy: [new("Q500", "", ["Q515"], DateTimeOffset.UtcNow)]);
+        var cityId = await repository.SaveConfirmedAsync(wdCity, GeoEntityKind.City, default);
+        await repository.SaveConfirmedAsync(wdCity with { CatalogKind = GeoEntityKind.Place, TypeHierarchy = null, Facts = [], RetrievedAt = DateTimeOffset.UtcNow.AddSeconds(1) }, GeoEntityKind.Place, default);
+        if (!(await db.Entities.AsNoTracking().SingleAsync(x => x.Id == cityId)).TypeHierarchyJson.Contains("Q515", StringComparison.Ordinal))
+        {
+            throw new Exception("Shared Place refresh must retain independently fetched city type evidence");
+        }
+        var cityResolver = new GeographicResolver(repository, new NoRequests(), TimeProvider.System);
+        var cityHit = await cityResolver.ResolveAsync(new(null, "Кіото", "city", "en", wdCity.Coordinate), default);
+        if (cityHit.Status != "resolved" || cityHit.EntityId != cityId)
+        {
+            throw new Exception("Wikidata cities must reuse the persistent catalog without Wikipedia or repeated type requests");
+        }
         Console.WriteLine("Wikipedia PostgreSQL provenance persistence checks passed.");
     }
 
-    private sealed class Handler : HttpMessageHandler
+    private sealed class NoRequests : IGeographicSource
     {
-        public int Calls;
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            Calls++;
-            if (request.RequestUri!.Host == "uk.wikipedia.org")
-            {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""
-                    {"query":{"pages":[{"ns":0,"title":"Лондон","lastrevid":100,"pageprops":{"wikibase_item":"Q84"},"coordinates":[{"lat":51.5072,"lon":-0.1275,"globe":"earth","type":"city"}],"langlinks":[{"lang":"en","title":"London"}]}]}}
-                    """, Encoding.UTF8, "application/json") });
-            }
-            if (request.RequestUri!.Host != "en.wikipedia.org" || request.RequestUri.Query.Contains("extracts"))
-            {
-                throw new Exception("Destination must not fetch descriptions or Wikidata");
-            }
-            if (request.RequestUri.Query.Contains("Nuremberg"))
-            {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""
-                    {"query":{"pages":[{"ns":0,"title":"Nuremberg","lastrevid":100,"pageprops":{"wikibase_item":"Q2090","wikibase-shortdesc":"City in Bavaria, Germany"},"coordinates":[{"lat":49.4539,"lon":11.0775,"globe":"earth"}]}]}}
-                    """, Encoding.UTF8, "application/json") });
-            }
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(new { query = new { pages = new[] { new { ns = 0, title = "Paris", lastrevid = 100, pageprops = new { wikibase_item = "Q90" }, pageimage = "Paris.jpg", coordinates = new[] { new { lat = 48.8566, lon = 2.3522, globe = "earth", type = "city", country = "FR" } } } } } }), Encoding.UTF8, "application/json") });
-        }
+        public Task<GeographicLookup> FindAsync(string name, string language, string? qid, CancellationToken ct) => throw new Exception("Unexpected provider request for catalog hit");
     }
+
 }

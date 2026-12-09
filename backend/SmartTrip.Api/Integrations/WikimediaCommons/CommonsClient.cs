@@ -49,11 +49,12 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
             }
             if (entity.PrimaryFiles.Length > 0)
             {
+                var trustedP18 = entity.EvidenceUrl == "https://www.wikidata.org/wiki/" + entity.Qid;
                 var titles = entity.PrimaryFiles.Take(1).Select(x => "File:" + x.Replace('_', ' '));
-                using var document = await RequestAsync("action=query&redirects=1&titles=" + Uri.EscapeDataString(string.Join('|', titles)) + ImageQuery(!entity.PrimaryFiles[0].EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) && !entity.PrimaryFiles[0].EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)), deadline.Token);
+                using var document = await RequestAsync("action=query&redirects=1&titles=" + Uri.EscapeDataString(string.Join('|', titles)) + ImageQuery(!trustedP18 && !entity.PrimaryFiles[0].EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) && !entity.PrimaryFiles[0].EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)), deadline.Token);
                 foreach (var file in ParseFiles(document.RootElement, true))
                 {
-                    if (ToPhoto(file, entity.EvidenceUrl ?? "https://www.wikidata.org/wiki/" + entity.Qid) is { } photo)
+                    if (ToPhoto(file, entity.EvidenceUrl ?? "https://www.wikidata.org/wiki/" + entity.Qid, trustedP18) is { } photo)
                     {
                         primary.Add(photo);
                     }
@@ -208,12 +209,17 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
         }
     }
 
-    private CommonsPhoto? ToPhoto(FileCandidate file, string evidenceUrl)
+    private CommonsPhoto? ToPhoto(FileCandidate file, string evidenceUrl, bool trustedP18)
     {
+        CommonsPhoto? Reject(string reason)
+        {
+            logger?.LogInformation("Commons image rejected fileId={FileId} title={Title} trustedP18={TrustedP18} reason={Reason}", file.PageId, file.Title, trustedP18, reason);
+            return null;
+        }
         var info = file.Info;
         if (!info.TryGetProperty("extmetadata", out var metadata))
         {
-            return null;
+            return Reject("missing_license_metadata");
         }
 
         string Meta(string key)
@@ -225,9 +231,9 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
         var description = Meta("ImageDescription");
         var photographicEvidence = info.TryGetProperty("metadata", out var exif) && exif.ValueKind == JsonValueKind.Array &&
             exif.EnumerateArray().Any(x => Text(x, "name") is "Model" or "DateTimeOriginal" or "Make");
-        if (!CommonsPhotoPolicy.IsPhotograph(mime, file.Title, Meta("Categories"), description, photographicEvidence))
+        if (CommonsPhotoPolicy.PhotographRejection(mime, file.Title, Meta("Categories"), description, photographicEvidence, trustedP18) is { } rejection)
         {
-            return null;
+            return Reject(rejection);
         }
 
         var license = Meta("LicenseShortName");
@@ -236,9 +242,17 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
         var authorUrl = metadata.TryGetProperty("Artist", out var artist) ? CommonsPhotoPolicy.AuthorUrl(Text(artist, "value") ?? "") : null;
         var width = info.GetProperty("width").GetInt32();
         var height = info.GetProperty("height").GetInt32();
-        if (licenseUrl is null || author.Length is 0 or > 1024 || width < 320 || height < 200)
+        if (licenseUrl is null)
         {
-            return null;
+            return Reject("license_missing_invalid_or_restricted");
+        }
+        if (author.Length is 0 or > 1024)
+        {
+            return Reject("author_missing_or_excessive");
+        }
+        if (width < 320 || height < 200)
+        {
+            return Reject("image_too_small");
         }
 
         var original = SafeUrl(Text(info, "url"), true);
@@ -252,7 +266,7 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
         var attribution = string.Join(" · ", new[] { file.Title, author, authorUrl ?? "", Meta("Credit"), Meta("Attribution"), license, licenseUrl, source }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct());
         if (attribution.Length > 4096)
         {
-            return null;
+            return Reject("attribution_too_long");
         }
 
         var checksum = Text(info, "sha1");

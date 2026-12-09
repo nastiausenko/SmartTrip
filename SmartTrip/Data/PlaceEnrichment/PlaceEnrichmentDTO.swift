@@ -1,5 +1,4 @@
 import Foundation
-import NaturalLanguage
 
 struct PlaceResolveRequestDTO: Encodable, Hashable {
     struct Identity: Encodable, Hashable {
@@ -20,13 +19,7 @@ struct PlaceResolveRequestDTO: Encodable, Hashable {
     let knownIdentity: Identity?
 
     init(_ query: PlaceEnrichmentQuery) throws {
-        if query.kind == .city {
-            let recognizer = NLLanguageRecognizer()
-            recognizer.processString(query.name)
-            identificationLanguage = query.name.unicodeScalars.contains { $0.value > 127 } ? recognizer.dominantLanguage?.rawValue.split(separator: "-").first.map(String.init) : nil
-        } else {
-            identificationLanguage = nil
-        }
+        identificationLanguage = nil
         name = query.name.precomposedStringWithCompatibilityMapping.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
         kind = query.kind.rawValue
         language = try EnrichmentValidation.language(query.language)

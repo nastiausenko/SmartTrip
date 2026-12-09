@@ -88,6 +88,7 @@ protocol PlaceEnrichmentRepository {
     func cachedPhotos(for query: PlaceEnrichmentQuery) -> PlacePhotoEnrichment?
     func details(for query: PlaceEnrichmentQuery) async throws -> PlaceDetailsEnrichment?
     func localizedNames(_ queries: [PlaceEnrichmentQuery], language: String) async throws -> [Int: String]
+    func resetAssociation(for reference: PlaceEnrichmentReference)
     func invalidate()
 }
 
@@ -99,6 +100,7 @@ enum PlaceEnrichmentError: Error {
 
 
 extension PlaceEnrichmentRepository {
+    func resetAssociation(for reference: PlaceEnrichmentReference) { }
     func cachedName(for query: PlaceEnrichmentQuery, language: String) -> String? { nil }
     func localizedNames(_ queries: [PlaceEnrichmentQuery], language: String) async throws -> [Int: String] { [:] }
     func details(for query: PlaceEnrichmentQuery) async throws -> PlaceDetailsEnrichment? { nil }

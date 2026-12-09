@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Microsoft.Extensions.Caching.Memory;
 using SmartTrip.Api.Features.PlaceEnrichment;
 
 namespace SmartTrip.Api.Integrations.Wikipedia;
@@ -7,10 +8,12 @@ namespace SmartTrip.Api.Integrations.Wikipedia;
 public sealed partial class WikipediaGeographicClient
 {
     private const int CandidateLimit = 5;
+    private const int CityTypeLimit = 32;
+    private const string CityClass = "Q515";
 
-    private async Task<GeographicLookup> FindPlaceAsync(ResolveRequest request, string? qid, CancellationToken ct, CancellationToken caller)
+    private async Task<GeographicLookup> FindEntityAsync(ResolveRequest request, string? qid, CancellationToken ct, CancellationToken caller)
     {
-        GeographicMatchDiagnostics.Input(logger, request, "wikidata.place");
+        GeographicMatchDiagnostics.Input(logger, request, "wikidata.lookup");
         logger.LogInformation("Geo discovery source=wikidata knownQid={Qid}", qid);
         string[] ids;
         var truncated = false;
@@ -30,7 +33,7 @@ public sealed partial class WikipediaGeographicClient
                 search = "(" + search + ") OR haswbstatement:P297=" + request.CountryCode;
             }
             var limit = CandidateLimit + (request.CountryCode is null ? 0 : 1);
-            using var results = await PlaceRequest("https://www.wikidata.org/w/api.php?action=query&format=json&formatversion=2&list=search&srnamespace=0&srprop=&srlimit=" + limit + "&srsearch=" + Uri.EscapeDataString(search), "identity.search", 64 * 1024, ct);
+            using var results = await EntityRequest("https://www.wikidata.org/w/api.php?action=query&format=json&formatversion=2&list=search&srnamespace=0&srprop=&srlimit=" + limit + "&srsearch=" + Uri.EscapeDataString(search), "identity.search", 64 * 1024, ct);
             truncated = results.RootElement.TryGetProperty("continue", out _);
             searchContinues = truncated;
             var rawIds = results.RootElement.GetProperty("query").GetProperty("search").EnumerateArray()
@@ -44,7 +47,7 @@ public sealed partial class WikipediaGeographicClient
             return new([], false);
         }
         var language = request.Language.Split('-')[0];
-        using var details = await PlaceRequest("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=" + string.Join('|', ids) +
+        using var details = await EntityRequest("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=" + string.Join('|', ids) +
             "&props=labels|aliases|claims|sitelinks&sitefilter=" + Uri.EscapeDataString(language + "wiki"), "identity.entities", 2 * 1024 * 1024, ct);
         var entities = details.RootElement.GetProperty("entities");
         var countryCodes = new Dictionary<string, string>();
@@ -74,18 +77,19 @@ public sealed partial class WikipediaGeographicClient
                 .Where(x => ResolveContract.QidPattern().IsMatch(x) && !countryCodes.ContainsKey(x)).Distinct().ToArray();
             if (missing.Length == 1)
             {
-                using var country = await PlaceRequest("https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&entity=" + missing[0] + "&property=P297", "identity.country", 64 * 1024, ct);
+                using var country = await EntityRequest("https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&entity=" + missing[0] + "&property=P297", "identity.country", 64 * 1024, ct);
                 ReadCountry(missing[0], country.RootElement.GetProperty("claims"));
             }
             else if (missing.Length > 1)
             {
-                using var countries = await PlaceRequest("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=" + string.Join('|', missing.Take(CandidateLimit)) + "&props=claims", "identity.country", 2 * 1024 * 1024, ct);
+                using var countries = await EntityRequest("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=" + string.Join('|', missing.Take(CandidateLimit)) + "&props=claims", "identity.country", 2 * 1024 * 1024, ct);
                 ReadCountries(countries.RootElement.GetProperty("entities"));
             }
         }
         var expectedCountries = countryCodes.Where(x => x.Value == request.CountryCode).Select(x => x.Key).ToHashSet();
         var countryUnverified = request.CountryCode is not null && expectedCountries.Count == 0;
         logger.LogInformation("Geo country evidence source=wikidata requestedCountry={Country} expectedCountryQids={Qids} evidenceMissing={EvidenceMissing}", request.CountryCode, string.Join(',', expectedCountries), countryUnverified);
+        var cityTypes = request.Kind == "city" ? await CityTypes(entities, request, ct) : new Dictionary<string, WikidataTypeEvidence>();
         // The Action API cannot project individual claims in a batched entity request.
         // Bound candidates/body size, request no descriptions/revisions, and retain only needed facts.
         var candidates = new List<GeographicEntitySnapshot>();
@@ -96,29 +100,9 @@ public sealed partial class WikipediaGeographicClient
                 logger.LogInformation("Geo candidate source=wikidata.entities qid={Qid} rejection=entity_missing", id);
                 continue;
             }
-            var names = new List<GeographicName>();
-            foreach (var field in new[] { "labels", "aliases" })
-            {
-                if (!item.TryGetProperty(field, out var values))
-                {
-                    continue;
-                }
-                foreach (var entry in values.EnumerateObject())
-                {
-                    foreach (var name in field == "labels" ? new[] { entry.Value } : entry.Value.EnumerateArray().ToArray())
-                    {
-                        var text = name.GetProperty("value").GetString();
-                        if (!string.IsNullOrWhiteSpace(text) && text.Length <= 512 && entry.Name.Length <= 35)
-                        {
-                            names.Add(new(entry.Name, text, field == "labels"));
-                        }
-                    }
-                }
-            }
+            var names = ReadNames(item);
             var claims = item.GetProperty("claims");
-            var points = ClaimValues(claims, "P625").Where(x => x.TryGetProperty("globe", out var globe) && globe.GetString() == "http://www.wikidata.org/entity/Q2")
-                .Select(x => new ResolveCoordinate(x.GetProperty("latitude").GetDouble(), x.GetProperty("longitude").GetDouble()))
-                .Where(x => double.IsFinite(x.Latitude) && double.IsFinite(x.Longitude) && x.Latitude is >= -90 and <= 90 && x.Longitude is >= -180 and <= 180).Distinct().ToArray();
+            var points = EntityCoordinates(claims);
             if (points.Length != 1)
             {
                 logger.LogInformation("Geo candidate source=wikidata.entities qid={Qid} nameMatch={NameMatch} earthCoordinateCount={CoordinateCount} rejection=missing_or_multiple_earth_coordinates", id, names.Any(x => GeographicMatcher.NameMatchesForDiagnostics(x.Value, request.Name, true)), points.Length);
@@ -134,10 +118,19 @@ public sealed partial class WikipediaGeographicClient
             }
             var p18 = ClaimValues(claims, "P18").Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!)
                 .Where(x => !string.IsNullOrWhiteSpace(x) && x.Length <= 512).Distinct().Take(1).ToArray();
+            var types = ClaimValues(claims, "P31").Select(x => x.GetProperty("id").GetString()!).Where(x => ResolveContract.QidPattern().IsMatch(x)).Distinct().ToArray();
+            var kind = request.Kind == "city" && types.Any(type => cityTypes.TryGetValue(type, out var proof) && (type == CityClass || proof.Parents.Contains(CityClass)))
+                ? GeoEntityKind.City : GeoEntityKind.Place;
+            var facts = new Dictionary<string, string[]> { ["P18"] = p18, ["P17"] = countries };
+            if (request.Kind == "city")
+            {
+                facts["P31"] = types;
+            }
             var links = ReadLinks(item, language);
             var entity = new GeographicEntitySnapshot(id, item.TryGetProperty("lastrevid", out var revision) ? revision.ToString() : "",
-                names.Distinct().ToArray(), [], countries, countries.Length == 1 ? countryCodes.GetValueOrDefault(countries[0]) : null, [], [], points[0], new() { ["P18"] = p18, ["P17"] = countries }, links,
-                CatalogKind: GeoEntityKind.Place, RetrievedAt: clock.GetUtcNow(), Provider: CatalogProvider.Wikidata);
+                names.Distinct().ToArray(), types, countries, countries.Length == 1 ? countryCodes.GetValueOrDefault(countries[0]) : null, [], [], points[0], facts, links,
+                CatalogKind: kind, RetrievedAt: clock.GetUtcNow(), Provider: CatalogProvider.Wikidata,
+                TypeHierarchy: request.Kind == "city" ? types.Where(cityTypes.ContainsKey).Select(type => cityTypes[type]).ToArray() : null);
             candidates.Add(entity);
         }
         var match = GeographicMatcher.Match(request, candidates, truncated);
@@ -151,13 +144,55 @@ public sealed partial class WikipediaGeographicClient
             incompleteReasons.Add("country_evidence_missing");
         }
         GeographicMatchDiagnostics.Match(logger, request, candidates, match, truncated, "wikidata.entities", string.Join('|', incompleteReasons));
-        if (match.Status == "resolved")
+        if (match.Status == "resolved" && request.Kind == "place")
         {
             var confirmed = match.Candidates[0];
             var localized = await LocalizePlace(confirmed, request.Language, ct, caller);
             candidates[candidates.FindIndex(x => x.Qid == confirmed.Qid)] = localized;
         }
         return new(candidates.ToArray(), truncated);
+    }
+
+    private async Task<Dictionary<string, WikidataTypeEvidence>> CityTypes(JsonElement entities, ResolveRequest request, CancellationToken ct)
+    {
+        // Semantic ontology root, not a list of particular cities/country-specific classes.
+        var result = new Dictionary<string, WikidataTypeEvidence> { [CityClass] = new(CityClass, "", [], clock.GetUtcNow()) };
+        var types = entities.EnumerateObject().Where(x => x.Value.TryGetProperty("claims", out _))
+            .Where(x => ReadNames(x.Value).Any(name => GeographicMatcher.NamesMatch(name.Value, request.Name, false)))
+            .Where(x => EntityCoordinates(x.Value.GetProperty("claims")) is { Length: 1 } points && GeographicMatcher.WithinCandidateArea(request, points[0]))
+            .Select(x => ClaimValues(x.Value.GetProperty("claims"), "P31").Select(value => value.GetProperty("id").GetString()!).ToArray())
+            .Where(values => !values.Contains(CityClass)).SelectMany(values => values)
+            .Where(x => ResolveContract.QidPattern().IsMatch(x)).Distinct().ToArray();
+        var missing = new List<string>();
+        foreach (var type in types.Where(x => x != CityClass))
+        {
+            if (taxonomyCache is not null && taxonomyCache.TryGetValue<WikidataTypeEvidence>("city-type:v1:" + type, out var proof) && proof is not null)
+            {
+                result[type] = proof;
+            }
+            else
+            {
+                missing.Add(type);
+            }
+        }
+        if (missing.Count == 0)
+        {
+            return result;
+        }
+        // One bounded batch for missing immediate superclass evidence. No hierarchy walk.
+        using var data = await EntityRequest("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=claims&ids=" + string.Join('|', missing.Take(CityTypeLimit)), "identity.city_types", 1024 * 1024, ct);
+        var rows = data.RootElement.GetProperty("entities");
+        foreach (var type in missing.Take(CityTypeLimit))
+        {
+            var parents = rows.TryGetProperty(type, out var item) && item.TryGetProperty("claims", out var claims)
+                ? ClaimValues(claims, "P279").Select(x => x.GetProperty("id").GetString()!).Where(x => ResolveContract.QidPattern().IsMatch(x)).Distinct().ToArray() : [];
+            var proof = new WikidataTypeEvidence(type, item.ValueKind == JsonValueKind.Object && item.TryGetProperty("lastrevid", out var revision) ? revision.ToString() : "", parents, clock.GetUtcNow());
+            taxonomyCache?.Set("city-type:v1:" + type, proof, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(1), Size = 1 });
+            result[type] = proof;
+            var city = parents.Contains(CityClass);
+            logger.LogInformation("Geo city type qid={TypeQid} cityClassVerified={Verified}", type, city);
+        }
+        return result;
     }
 
     public async Task<GeographicEntitySnapshot> LocalizeAsync(GeographicEntitySnapshot entity, string language, CancellationToken ct)
@@ -184,7 +219,7 @@ public sealed partial class WikipediaGeographicClient
             var link = entity.Sitelinks.FirstOrDefault(x => x.Wiki == wikiLanguage + "wiki");
             if (link is null && entity.CatalogId is not null)
             {
-                using var item = await PlaceRequest("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=" + entity.Qid +
+                using var item = await EntityRequest("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=" + entity.Qid +
                     "&props=sitelinks&sitefilter=" + wikiLanguage + "wiki", "description.sitelink", 64 * 1024, ct);
                 var links = ReadLinks(item.RootElement.GetProperty("entities").GetProperty(entity.Qid), wikiLanguage);
                 entity = entity with { Sitelinks = entity.Sitelinks.Concat(links).DistinctBy(x => x.Wiki).ToArray() };
@@ -197,7 +232,7 @@ public sealed partial class WikipediaGeographicClient
             }
             using var optional = CancellationTokenSource.CreateLinkedTokenSource(ct);
             optional.CancelAfter(TimeSpan.FromSeconds(3));
-            using var page = await PlaceRequest("https://" + wikiLanguage + ".wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=extracts|pageprops|pageimages&piprop=name&pilicense=free&ppprop=wikibase_item&exintro=1&explaintext=1&exchars=500&titles=" + Uri.EscapeDataString(link.Title), "description.page", 64 * 1024, optional.Token);
+            using var page = await EntityRequest("https://" + wikiLanguage + ".wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=extracts|pageprops|pageimages&piprop=name&pilicense=free&ppprop=wikibase_item&exintro=1&explaintext=1&exchars=500&titles=" + Uri.EscapeDataString(link.Title), "description.page", 64 * 1024, optional.Token);
             var result = page.RootElement.GetProperty("query").GetProperty("pages")[0];
             if (result.TryGetProperty("pageprops", out var props) && props.TryGetProperty("wikibase_item", out var id) && id.GetString() == entity.Qid)
             {
@@ -215,6 +250,35 @@ public sealed partial class WikipediaGeographicClient
         }
         return entity with { Metadata = null };
     }
+
+    private static GeographicName[] ReadNames(JsonElement item)
+    {
+        var names = new List<GeographicName>();
+        foreach (var field in new[] { "labels", "aliases" })
+        {
+            if (!item.TryGetProperty(field, out var values))
+            {
+                continue;
+            }
+            foreach (var entry in values.EnumerateObject())
+            {
+                foreach (var name in field == "labels" ? new[] { entry.Value } : entry.Value.EnumerateArray().ToArray())
+                {
+                    var text = name.GetProperty("value").GetString();
+                    if (!string.IsNullOrWhiteSpace(text) && text.Length <= 512 && entry.Name.Length <= 35)
+                    {
+                        names.Add(new(entry.Name, text, field == "labels"));
+                    }
+                }
+            }
+        }
+        return names.ToArray();
+    }
+
+    private static ResolveCoordinate[] EntityCoordinates(JsonElement claims) => ClaimValues(claims, "P625")
+        .Where(x => x.TryGetProperty("globe", out var globe) && globe.GetString() == "http://www.wikidata.org/entity/Q2")
+        .Select(x => new ResolveCoordinate(x.GetProperty("latitude").GetDouble(), x.GetProperty("longitude").GetDouble()))
+        .Where(x => double.IsFinite(x.Latitude) && double.IsFinite(x.Longitude) && x.Latitude is >= -90 and <= 90 && x.Longitude is >= -180 and <= 180).Distinct().ToArray();
 
     private static GeographicSitelink[] ReadLinks(JsonElement item, string language)
     {
@@ -239,7 +303,7 @@ public sealed partial class WikipediaGeographicClient
         return (preferred.Length > 0 ? preferred : statements).Select(x => x.GetProperty("mainsnak").GetProperty("datavalue").GetProperty("value")).ToArray();
     }
 
-    private async Task<JsonDocument> PlaceRequest(string url, string operation, int maxBytes, CancellationToken ct)
+    private async Task<JsonDocument> EntityRequest(string url, string operation, int maxBytes, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(configuration.Value.UserAgent))
         {

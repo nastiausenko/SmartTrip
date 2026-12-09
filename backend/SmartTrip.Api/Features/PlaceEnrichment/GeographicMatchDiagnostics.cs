@@ -41,14 +41,12 @@ public static class GeographicMatchDiagnostics
             return;
         }
         var raw = input.ToArray();
-        var unique = raw.GroupBy(x => x.Qid).Select(group => request.Kind == "place"
-            ? GeographicMatcher.RankPlaces(request, group).FirstOrDefault() ?? group.First()
-            : group.First()).ToArray();
+        var unique = raw.GroupBy(x => x.Qid).Select(group => GeographicMatcher.RankPlaces(request, group).FirstOrDefault() ?? group.First()).ToArray();
         foreach (var entity in unique)
         {
             Candidate(logger, request, entity, stage);
         }
-        var passing = request.Kind == "place" ? GeographicMatcher.RankPlaces(request, raw).ToArray() : unique.Where(x => GeographicMatcher.RejectionReason(request, x) is null).ToArray();
+        var passing = GeographicMatcher.RankPlaces(request, raw).ToArray();
         var reasons = new List<string>();
         if (truncated)
         {
@@ -65,7 +63,7 @@ public static class GeographicMatchDiagnostics
         logger.LogInformation("Geo decision stage={Stage} status={Status} rawCount={RawCount} uniqueQidCount={UniqueCount} duplicateCount={DuplicateCount} duplicateQids={DuplicateQids} passingCount={PassingCount} passingQids={PassingQids} truncated={Truncated} ambiguousReason={AmbiguousReason} dedupPolicy={DedupPolicy} selectedQid={SelectedQid} selectionPolicy={SelectionPolicy}",
             stage, result.Status, raw.Length, unique.Length, raw.Length - unique.Length, string.Join(',', raw.GroupBy(x => x.Qid).Where(x => x.Count() > 1).Select(x => x.Key)),
             passing.Length, string.Join(',', passing.Select(x => x.Qid)), truncated,
-            result.Status == "ambiguous" ? string.Join('|', reasons) : "none", request.Kind == "place" ? "best_valid_record_per_qid" : "first_record_per_qid",
-            result.Status == "resolved" ? result.Candidates.FirstOrDefault()?.Qid : null, request.Kind == "place" ? "name_then_distance_then_qid" : "unique_candidate");
+            result.Status == "ambiguous" ? string.Join('|', reasons) : "none", "best_valid_record_per_qid",
+            result.Status == "resolved" ? result.Candidates.FirstOrDefault()?.Qid : null, "name_then_distance_then_qid");
     }
 }

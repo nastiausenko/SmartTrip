@@ -41,6 +41,7 @@ final class SwiftDataTripRepository: TripRepository {
             )
             let allDestinations = try context.fetch(FetchDescriptor<DestinationRecord>())
             let oldDestinations = record.destinations
+            let previousDestinations = try oldDestinations.map { try TripRecordMapping.destination(from: $0) }
             let incomingIDs = Set(trip.destinations.map(\.id))
             for oldDestination in oldDestinations {
                 if let id = oldDestination.stableID, !incomingIDs.contains(id) {
@@ -123,7 +124,7 @@ final class SwiftDataTripRepository: TripRepository {
             }
             try reconcileBudget(tripID: trip.id, destinationIDs: Set(trip.destinations.map(\.id)), context: context)
             try context.save()
-            destinationPhotos?.saved(trip)
+            destinationPhotos?.saved(trip, previous: previousDestinations)
         } catch {
             context.rollback()
             throw error

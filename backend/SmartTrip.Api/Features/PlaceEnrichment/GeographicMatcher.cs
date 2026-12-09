@@ -6,17 +6,8 @@ public static class GeographicMatcher
 
     public static (string Status, GeographicEntitySnapshot[] Candidates) Match(ResolveRequest request, IEnumerable<GeographicEntitySnapshot> entities, bool truncated = false)
     {
-        if (request.Kind == "place")
-        {
-            var best = RankPlaces(request, entities).FirstOrDefault();
-            return best is null ? ("notFound", []) : ("resolved", [best]);
-        }
-        var candidates = entities.DistinctBy(x => x.Qid).Where(entity => RejectionReason(request, entity) is null).ToArray();
-        if (candidates.Length == 1 && request.Coordinate is not null && !truncated)
-        {
-            return ("resolved", candidates);
-        }
-        return (candidates.Length > 0 || truncated ? "ambiguous" : "notFound", candidates.Take(8).ToArray());
+        var best = RankPlaces(request, entities).FirstOrDefault();
+        return best is null ? ("notFound", []) : ("resolved", [best]);
     }
 
     internal enum NameQuality { None, QualifiedName, ExactName }
@@ -74,7 +65,7 @@ public static class GeographicMatcher
 
     internal static bool NameMatchesForDiagnostics(string candidate, string requested, bool allowQualifier) => NamesMatch(candidate, requested, allowQualifier);
 
-    private static bool NamesMatch(string candidate, string requested, bool allowQualifier)
+    internal static bool NamesMatch(string candidate, string requested, bool allowQualifier)
     {
         var left = CatalogCacheKey.NormalizeName(candidate);
         var right = CatalogCacheKey.NormalizeName(requested);

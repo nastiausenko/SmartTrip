@@ -73,7 +73,7 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
                             SourceUrl = item.Provider == CatalogProvider.Wikipedia ? item.Metadata?.Url ?? "https://www.wikipedia.org" : "https://www.wikidata.org/wiki/" + item.Qid, Revision = string.IsNullOrEmpty(item.Revision) ? null : item.Revision,
                             License = item.Provider == CatalogProvider.Wikipedia ? "CC BY-SA 4.0" : "CC0-1.0", LicenseUrl = item.Provider == CatalogProvider.Wikipedia ? "https://creativecommons.org/licenses/by-sa/4.0/" : "https://creativecommons.org/publicdomain/zero/1.0/", RetrievedAt = retrieved };
                         row.WikipediaMetadataJson = item.Metadata is null ? row.WikipediaMetadataJson : JsonSerializer.Serialize(item.Metadata);
-                        row.TypeHierarchyJson = JsonSerializer.Serialize(item.TypeHierarchy ?? []);
+                        row.TypeHierarchyJson = item.TypeHierarchy is null ? row.TypeHierarchyJson : JsonSerializer.Serialize(item.TypeHierarchy);
                         var newKind = item.Qid == entity.Qid ? kind : GeographicMatcher.Kind(item) ?? GeoEntityKind.Region;
                         // A generic geographic Place result is not evidence that a
                         // previously confirmed city stopped being a Destination.
