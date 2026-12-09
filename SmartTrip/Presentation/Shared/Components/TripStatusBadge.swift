@@ -15,8 +15,6 @@ struct TripStatusBadge: View {
         }
         .font(.system(size: 13, weight: .semibold))
         .foregroundStyle(status.color)
-        .padding(.horizontal, 13)
-        .padding(.vertical, 8)
-        .background(status.backgroundColor, in: Capsule())
+        .modifier(TripCardPill(color: status.backgroundColor))
     }
 }

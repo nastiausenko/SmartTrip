@@ -21,6 +21,13 @@ struct TripOptionsMenu: View {
         } label: {
             if usesHeaderStyle {
                 TripHeaderIcon(systemName: "ellipsis")
+            } else if showsBackground {
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(TripStyle.ink)
+                    .frame(width: 34)
+                    .modifier(TripCardPill(horizontalPadding: 0))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             } else {
             Image(systemName: "ellipsis")
                 .font(.system(size: showsBackground ? 16 : 18, weight: showsBackground ? .bold : .semibold))

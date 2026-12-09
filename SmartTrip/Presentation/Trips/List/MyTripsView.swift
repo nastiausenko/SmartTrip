@@ -57,7 +57,7 @@ struct MyTripsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
+                VStack(alignment: .leading, spacing: 18) {
                     header
 
                     tripCarousel
@@ -70,7 +70,7 @@ struct MyTripsView: View {
 
                     PastTripsView(trips: pastTrips, onOpenTrip: { tripToViewID = $0.id })
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 16)
                 .padding(.top, 18)
                 .padding(.bottom, 88)
             }
@@ -84,9 +84,9 @@ struct MyTripsView: View {
                     Image(systemName: "plus")
                         .font(.system(size: 25, weight: .light))
                         .foregroundStyle(.white)
-                        .frame(width: 58, height: 58)
+                        .frame(width: 54, height: 54)
                         .background(TripStyle.blue, in: Circle())
-                        .tripShadow()
+                        .tripShadow(.weather)
                 }
                 .accessibilityLabel(L10n.text("Create a new trip"))
                 .padding(.trailing, 20)
@@ -250,12 +250,12 @@ struct MyTripsView: View {
     private var header: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(L10n.text("Good morning,"))
+                Text(L10n.text("Ready to explore?"))
                     .font(.system(size: 16))
                     .foregroundStyle(TripStyle.secondary)
 
                 Text(L10n.text("Your adventures"))
-                    .font(.system(size: 25, weight: .bold))
+                    .font(.system(size: 27, weight: .bold))
                     .foregroundStyle(TripStyle.ink)
             }
 
@@ -264,10 +264,8 @@ struct MyTripsView: View {
             Button {
                 showNotifications = true
             } label: {
-                Image(systemName: "bell")
-                    .font(.system(size: 20))
-                    .foregroundStyle(TripStyle.secondary)
-                    .frame(width: 32, height: 44)
+                TripHeaderIcon(systemName: "bell")
+                    .tripShadow()
             }
             .accessibilityLabel(L10n.text("Notifications"))
 
@@ -284,8 +282,10 @@ struct MyTripsView: View {
                             .background(.white, in: Circle())
                     }
                 }
-                .frame(width: 39, height: 39)
+                .frame(width: 44, height: 44)
                 .clipShape(Circle())
+                .overlay { Circle().strokeBorder(.white, lineWidth: 2) }
+                .tripShadow()
             }
             .accessibilityLabel(L10n.text("Open profile"))
         }

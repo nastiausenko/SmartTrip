@@ -24,11 +24,11 @@ enum TripStyle {
         let radius: CGFloat
         let y: CGFloat
 
-        static let surface = Shadow(color: TripStyle.blue.opacity(0.10), radius: 10, y: 5)
-        static let raised = Shadow(color: TripStyle.blue.opacity(0.18), radius: 10, y: 5)
-        static let weather = Shadow(color: TripStyle.blue.opacity(0.06), radius: 4, y: 2)
-        static let selectedWeather = Shadow(color: TripStyle.blue.opacity(0.10), radius: 6, y: 3)
-        static let mapMarker = Shadow(color: TripStyle.ink.opacity(0.18), radius: 2, y: 1)
+        static let surface = Shadow(color: TripStyle.blue.opacity(0.05), radius: 7, y: 3)
+        static let raised = Shadow(color: TripStyle.blue.opacity(0.09), radius: 7, y: 3)
+        static let weather = Shadow(color: TripStyle.blue.opacity(0.03), radius: 3, y: 2)
+        static let selectedWeather = Shadow(color: TripStyle.blue.opacity(0.05), radius: 4, y: 2)
+        static let mapMarker = Shadow(color: TripStyle.ink.opacity(0.09), radius: 2, y: 1)
     }
 }
 

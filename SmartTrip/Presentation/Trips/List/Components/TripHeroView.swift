@@ -141,11 +141,8 @@ struct TripHeroView: View {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .semibold))
                 }
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 13)
-                .padding(.vertical, 10)
-                .background(.white.opacity(0.2), in: Capsule())
+                .foregroundStyle(TripStyle.ink)
+                .modifier(TripCardPill(opacity: 0.65, weight: .medium))
                 .fixedSize()
             }
         }

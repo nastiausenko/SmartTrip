@@ -4,6 +4,7 @@
 //
 //  Created by Анастасія on 20.09.2026.
 //
+import MapKit
 import SwiftUI
 
 enum Tabs {
@@ -16,6 +17,7 @@ struct HomeView: View {
     var sessionCoordinator: AuthSessionCoordinator?
     @State private var selectedTab: Tabs = .home
     @State private var hideTabBar = false
+    @State private var exploreCamera: MapCameraPosition = .automatic
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,7 +31,7 @@ struct HomeView: View {
                         selectedTab = .profile
                     }
                 } else if selectedTab == .explore {
-                    ContentUnavailableView(L10n.text("Explore"), systemImage: "safari")
+                    ExploreMapView(camera: $exploreCamera)
                 } else if let sessionCoordinator {
                     AccountAccessView(coordinator: sessionCoordinator)
                 } else {
@@ -46,7 +48,7 @@ struct HomeView: View {
                 }
                 .padding(.top, 14)
                 .padding(.bottom, 8)
-                .background(TripStyle.background)
+                .background(Color.white.opacity(0.95))
                 .overlay(alignment: .top) {
                     TripStyle.secondary.opacity(0.12)
                         .frame(height: 1)
