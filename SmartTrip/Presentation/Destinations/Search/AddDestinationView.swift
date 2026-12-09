@@ -39,7 +39,7 @@ struct AddDestinationView: View {
                         .foregroundStyle(TripStyle.secondary)
                         .frame(width: 44, height: 44, alignment: .leading)
                 }
-                .accessibilityLabel("Close")
+                .accessibilityLabel(L10n.text("Close"))
                 .padding(.horizontal, 24)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
@@ -47,10 +47,10 @@ struct AddDestinationView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(isEditing ? "Edit Destination" : "Add Destination")
+                            Text(isEditing ? L10n.text("Edit Destination") : L10n.text("Add Destination"))
                                 .font(.system(size: 26, weight: .bold))
 
-                            Text("Fill in the details for this stop")
+                            Text(L10n.text("Fill in the details for this stop"))
                                 .font(.system(size: 16))
                                 .foregroundStyle(TripStyle.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -70,7 +70,7 @@ struct AddDestinationView: View {
                                 .frame(width: 34)
                                 .padding(.top, 3)
 
-                            Text("You can always add transportation, accommodation, places to visit and more details after creating your trip.")
+                            Text(L10n.text("You can always add transportation, accommodation, places to visit and more details after creating your trip."))
                                 .font(.system(size: 15))
                                 .foregroundStyle(TripStyle.secondary)
                                 .lineSpacing(4)
@@ -96,11 +96,11 @@ struct AddDestinationView: View {
                             try onSaveDestination(destination)
                             dismiss()
                         } catch {
-                            editor.saveErrorMessage = error.localizedDescription
+                            editor.saveErrorMessage = L10n.error(error)
                         }
                     }
                 } label: {
-                    Text(isEditing ? "Save Destination" : "Add Destination")
+                    Text(isEditing ? L10n.text("Save Destination") : L10n.text("Add Destination"))
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
@@ -129,7 +129,7 @@ struct AddDestinationView: View {
             if !destinationFocused { editor.dismissSuggestions() }
         }
         .onDisappear { editor.cancel() }
-        .alert("Couldn't get location", isPresented: Binding(
+        .alert(L10n.text("Couldn't get location"), isPresented: Binding(
             get: { editor.resolutionErrorMessage != nil },
             set: { if !$0 { editor.resolutionErrorMessage = nil } }
         )) {
@@ -137,7 +137,7 @@ struct AddDestinationView: View {
         } message: {
             Text(editor.resolutionErrorMessage ?? "")
         }
-        .alert("Couldn't save destination", isPresented: Binding(
+        .alert(L10n.text("Couldn't save destination"), isPresented: Binding(
             get: { editor.saveErrorMessage != nil },
             set: { if !$0 { editor.saveErrorMessage = nil } }
         )) {
@@ -149,14 +149,14 @@ struct AddDestinationView: View {
 
     private var destinationField: some View {
         VStack(alignment: .leading, spacing: 10) {
-            fieldLabel("Destination")
+            fieldLabel(L10n.text("Destination"))
 
-            SearchBar(placeholder: "Search city or town",
+            SearchBar(placeholder: L10n.text("Search city or town"),
                       text: Binding(get: { editor.searchText }, set: editor.updateQuery),
                       focus: $destinationFocused,
                       isLoading: editor.isSearching || editor.isResolving,
                       background: TripStyle.panel)
-                .accessibilityLabel("Destination")
+                .accessibilityLabel(L10n.text("Destination"))
                 .onSubmit { searchRetry += 1 }
             .overlay(alignment: .topLeading) {
                 GeometryReader { field in
@@ -182,12 +182,12 @@ struct AddDestinationView: View {
                     Text(message)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
-                    Button("Retry") { searchRetry += 1 }
+                    Button(L10n.text("Retry")) { searchRetry += 1 }
                 }
                 .font(.system(size: 14))
                 .padding(14)
             } else if editor.results.isEmpty {
-                Text("No places found.")
+                Text(L10n.text("No places found."))
                     .font(.system(size: 14))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
@@ -208,12 +208,12 @@ struct AddDestinationView: View {
     private var stayDates: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                fieldLabel("Stay dates", optional: true)
+                fieldLabel(L10n.text("Stay dates"), optional: true)
 
                 Spacer()
 
                 if editor.draft.arrivalDate != nil || editor.draft.departureDate != nil {
-                    Button("Clear") {
+                    Button(L10n.text("Clear")) {
                         editor.draft.arrivalDate = nil
                         editor.draft.departureDate = nil
                     }
@@ -222,10 +222,10 @@ struct AddDestinationView: View {
             }
 
             HStack(alignment: .top, spacing: 16) {
-                OptionalDateField("Arrival date", date: $editor.draft.arrivalDate, earliestDate: max(Calendar.current.startOfDay(for: Date()), editor.arrivalLimits.earliest ?? .distantPast), latestDate: editor.arrivalLimits.latest ?? .distantFuture)
+                OptionalDateField(L10n.text("Arrival date"), date: $editor.draft.arrivalDate, earliestDate: max(Calendar.current.startOfDay(for: Date()), editor.arrivalLimits.earliest ?? .distantPast), latestDate: editor.arrivalLimits.latest ?? .distantFuture)
 
                 OptionalDateField(
-                    "Departure date",
+                    L10n.text("Departure date"),
                     date: $editor.draft.departureDate,
                     earliestDate: max(Calendar.current.startOfDay(for: Date()), editor.departureLimits.earliest ?? .distantPast),
                     latestDate: editor.departureLimits.latest ?? .distantFuture
@@ -239,7 +239,7 @@ struct AddDestinationView: View {
 
     private var notesPlaceholder: some View {
         VStack(alignment: .leading, spacing: 10) {
-            fieldLabel("Notes", optional: true)
+            fieldLabel(L10n.text("Notes"), optional: true)
 
             VStack(alignment: .leading, spacing: 24) {
                 HStack(alignment: .top, spacing: 12) {
@@ -247,7 +247,7 @@ struct AddDestinationView: View {
                         .font(.system(size: 22))
                         .foregroundStyle(TripStyle.blue)
 
-                    Text("e.g. Places to see, reservations...")
+                    Text(L10n.text("e.g. Places to see, reservations..."))
                         .font(.system(size: 15))
                         .foregroundStyle(TripStyle.secondary)
                 }

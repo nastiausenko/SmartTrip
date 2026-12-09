@@ -19,7 +19,7 @@ final class MyTripsViewModel {
             trips = try repository.fetchTrips()
             loadErrorMessage = nil
         } catch {
-            loadErrorMessage = error.localizedDescription
+            loadErrorMessage = L10n.error(error)
         }
     }
 

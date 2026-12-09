@@ -91,7 +91,7 @@ struct PlaceDetailsSheet: View {
                 )
             }
         }
-        .task(id: selection.id) {
+        .task(id: "\(selection.id):\(locale.identifier)") {
             await loadDetails()
         }
     }
@@ -171,7 +171,7 @@ private extension PlaceDetailsSheet {
         Button {
             dismiss()
         } label: {
-            Text("Done")
+            Text(L10n.text("Done"))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(TripStyle.blue)
                 .padding(.horizontal, 20)
@@ -247,7 +247,7 @@ private extension PlaceDetailsSheet {
                     }
                 } label: {
                     actionLabel(
-                        isSaved ? "Saved" : "Save place",
+                        isSaved ? L10n.text("Saved") : L10n.text("Save place"),
                         systemImage: isSaved
                             ? "checkmark"
                             : "bookmark",
@@ -263,7 +263,7 @@ private extension PlaceDetailsSheet {
                     openDirections()
                 } label: {
                     actionLabel(
-                        "Directions",
+                        L10n.text("Directions"),
                         systemImage: "location"
                     )
                 }
@@ -273,7 +273,7 @@ private extension PlaceDetailsSheet {
                     showMap = true
                 } label: {
                     actionLabel(
-                        "View area",
+                        L10n.text("View area"),
                         systemImage: "map"
                     )
                 }
@@ -283,7 +283,7 @@ private extension PlaceDetailsSheet {
     }
 
     func actionLabel(
-        _ title: LocalizedStringKey,
+        _ title: String,
         systemImage: String,
         prominent: Bool = false
     ) -> some View {
@@ -363,7 +363,7 @@ private extension PlaceDetailsSheet {
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("About")
+            Text(L10n.text("About"))
                 .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(TripStyle.ink)
 
@@ -392,14 +392,14 @@ private extension PlaceDetailsSheet {
                 .frame(width: 180, height: 10)
         }
         .padding(.vertical, 4)
-        .accessibilityLabel("Loading description")
+        .accessibilityLabel(L10n.text("Loading description"))
     }
 
     func wikipediaLink(_ url: URL) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Link(destination: url) {
                 HStack(spacing: 6) {
-                    Text("Read more on Wikipedia")
+                    Text(L10n.text("Read more on Wikipedia"))
                         .font(.system(size: 14, weight: .semibold))
 
                     Image(systemName: "arrow.up.right")
@@ -409,7 +409,7 @@ private extension PlaceDetailsSheet {
             }
 
             Link(
-                "Wikipedia · CC BY-SA 4.0",
+                L10n.text("Wikipedia · CC BY-SA 4.0"),
                 destination: URL(
                     string: "https://creativecommons.org/licenses/by-sa/4.0/"
                 )!
@@ -432,7 +432,7 @@ private extension PlaceDetailsSheet {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 4) {
-                    Text("Photo:")
+                    Text(L10n.text("Photo:"))
 
                     if let authorURL = photo.authorURL {
                         Link(photo.author, destination: authorURL)
@@ -443,7 +443,7 @@ private extension PlaceDetailsSheet {
 
                 HStack(spacing: 4) {
                     Link(
-                        "Wikimedia Commons",
+                        L10n.text("Wikimedia Commons"),
                         destination: photo.sourceURL
                     )
 
@@ -563,7 +563,7 @@ private struct PlaceAreaMapSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") {
+                    Button(L10n.text("Done")) {
                         dismiss()
                     }
                     .fontWeight(.semibold)

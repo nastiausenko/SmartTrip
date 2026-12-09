@@ -12,7 +12,7 @@ final class DestinationPhotoPrefetcher {
     private var destinations: [UUID: [DestinationPlan]] = [:]
     private var jobs: [UUID: (PlaceEnrichmentQuery, Task<Void, Never>)] = [:]
 
-    init(repository: any PlaceEnrichmentRepository, loader: ImageLoader, language: @escaping () -> String = { Bundle.main.preferredLocalizations.first ?? "en" }) {
+    init(repository: any PlaceEnrichmentRepository, loader: ImageLoader, language: @escaping () -> String = { L10n.languageCode }) {
         self.repository = repository
         self.loader = loader
         self.language = language

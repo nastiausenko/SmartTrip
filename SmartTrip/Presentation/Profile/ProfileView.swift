@@ -4,6 +4,7 @@ struct ProfileView: View {
     let user: AuthUser
     let coordinator: AuthSessionCoordinator
 
+    @Environment(AppLocalization.self) private var localization
     @State private var confirmingLogout = false
 
     var body: some View {
@@ -38,18 +39,18 @@ struct ProfileView: View {
             profileBackground
         }
         .confirmationDialog(
-            "Sign out?",
+            L10n.text("Sign out?"),
             isPresented: $confirmingLogout,
             titleVisibility: .visible
         ) {
-            Button("Sign out", role: .destructive) {
+            Button(L10n.text("Sign out"), role: .destructive) {
                 coordinator.signOut()
             }
 
-            Button("Cancel", role: .cancel) {}
+            Button(L10n.text("Cancel"), role: .cancel) {}
         } message: {
             Text(
-                "Your local trips will be kept for your next sign-in."
+                L10n.text("Your local trips will be kept for your next sign-in.")
             )
         }
     }
@@ -57,7 +58,7 @@ struct ProfileView: View {
     // MARK: - Title
 
     private var title: some View {
-        Text("Profile")
+        Text(L10n.text("Profile"))
             .font(.system(size: 34, weight: .bold))
             .foregroundStyle(TripStyle.ink)
             .padding(.bottom, 4)
@@ -68,9 +69,9 @@ struct ProfileView: View {
     private var accountSection: some View {
         ProfileSettingsSection {
             ProfileSettingsRow(
-                title: "Account",
+                title: L10n.text("Account"),
                 icon: "person.crop.circle",
-                subtitle: "Signed in with Google",
+                subtitle: L10n.text("Signed in with Google"),
                 showsChevron: false
             )
         }
@@ -80,13 +81,18 @@ struct ProfileView: View {
 
     private var preferencesSection: some View {
         ProfileSettingsSection {
-            ProfileSettingsRow(
-                title: "Language",
-                icon: "globe",
-                subtitle: "App language",
-                value: currentLanguage,
-                showsChevron: false
-            )
+            Menu {
+                AppLanguagePicker()
+            } label: {
+                ProfileSettingsRow(
+                    title: L10n.text("Language"),
+                    icon: "globe",
+                    subtitle: L10n.text("App language"),
+                    value: localization.language.nativeName,
+                    showsChevron: true
+                )
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -95,18 +101,18 @@ struct ProfileView: View {
     private var storageSection: some View {
         ProfileSettingsSection {
             ProfileSettingsRow(
-                title: "Data & Storage",
+                title: L10n.text("Data & Storage"),
                 icon: "externaldrive",
-                subtitle: "Trips stored on this device",
+                subtitle: L10n.text("Trips stored on this device"),
                 showsChevron: false
             )
 
             sectionDivider
 
             ProfileSettingsRow(
-                title: "Privacy",
+                title: L10n.text("Privacy"),
                 icon: "shield",
-                subtitle: "Guest and account data kept separately",
+                subtitle: L10n.text("Guest and account data kept separately"),
                 showsChevron: false
             )
         }
@@ -117,9 +123,9 @@ struct ProfileView: View {
     private var aboutSection: some View {
         ProfileSettingsSection {
             ProfileSettingsRow(
-                title: "About SmartTrip",
+                title: L10n.text("About SmartTrip"),
                 icon: "info.circle",
-                subtitle: "Version \(appVersion)",
+                subtitle: L10n.format("Version %@", String(describing: appVersion)),
                 showsChevron: false
             )
         }
@@ -133,7 +139,7 @@ struct ProfileView: View {
                 confirmingLogout = true
             } label: {
                 ProfileSettingsRow(
-                    title: "Log out",
+                    title: L10n.text("Log out"),
                     icon: "rectangle.portrait.and.arrow.right",
                     tint: .red,
                     isDestructive: true,
@@ -159,14 +165,6 @@ struct ProfileView: View {
         Bundle.main.object(
             forInfoDictionaryKey: "CFBundleShortVersionString"
         ) as? String ?? "—"
-    }
-
-    private var currentLanguage: String {
-        let code = Bundle.main.preferredLocalizations.first ?? "en"
-
-        return Locale.current.localizedString(
-            forIdentifier: code
-        )?.capitalized ?? code
     }
 
     // MARK: - Background

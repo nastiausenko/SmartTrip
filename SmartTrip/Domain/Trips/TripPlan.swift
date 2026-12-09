@@ -66,12 +66,12 @@ enum TripValidationError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .emptyName: "Enter a trip name."
-        case .invalidTravelersCount: "A trip needs at least one traveler."
-        case .invalidDates: "The end date cannot be earlier than the start date."
-        case .duplicateDestinations: "The same stop cannot appear twice in the route."
-        case .emptyDestinationName: "Enter a destination name."
-        case .invalidCoordinate: "The destination coordinates are invalid."
+        case .emptyName: L10n.text("Enter a trip name.")
+        case .invalidTravelersCount: L10n.text("A trip needs at least one traveler.")
+        case .invalidDates: L10n.text("The end date cannot be earlier than the start date.")
+        case .duplicateDestinations: L10n.text("The same stop cannot appear twice in the route.")
+        case .emptyDestinationName: L10n.text("Enter a destination name.")
+        case .invalidCoordinate: L10n.text("The destination coordinates are invalid.")
         }
     }
 }

@@ -9,6 +9,7 @@ import SwiftUI
 
 @main
 struct SmartTripApp: App {
+    @State private var localization = AppLocalization.shared
     @State private var coordinator = AppDependencies.makeAuthCoordinator()
 
     private var session: LocalDataSession { coordinator.dataSession }
@@ -45,16 +46,18 @@ struct SmartTripApp: App {
                     #endif
                 } else if let storageError = session.error {
                     ContentUnavailableView {
-                        Label("Couldn't open trips", systemImage: "externaldrive.badge.exclamationmark")
+                        Label(L10n.text("Couldn't open trips"), systemImage: "externaldrive.badge.exclamationmark")
                     } description: {
                         Text(storageError)
                     } actions: {
-                        Button("Try Again", action: openStorage)
+                        Button(L10n.text("Try Again"), action: openStorage)
                     }
                 } else {
-                    ProgressView("Opening trips…")
+                    ProgressView(L10n.text("Opening trips…"))
                 }
             }
+            .environment(localization)
+            .environment(\.locale, localization.locale)
             .task { coordinator.start() }
             .onOpenURL { coordinator.handleURL($0) }
         }

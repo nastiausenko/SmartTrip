@@ -20,11 +20,11 @@ struct ChecklistsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Organize everything for your trip")
+                Text(L10n.text("Organize everything for your trip"))
                     .font(.system(size: 16)).foregroundStyle(TripStyle.secondary)
                 if let trip = model.trip {
                     if trip.checklists.isEmpty {
-                        ContentUnavailableView("No checklists yet", systemImage: "checklist")
+                        ContentUnavailableView(L10n.text("No checklists yet"), systemImage: "checklist")
                     }
                     ForEach(trip.checklists) { checklist in
                         NavigationLink {
@@ -36,21 +36,21 @@ struct ChecklistsView: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
-                            Button("Edit", systemImage: "pencil") { editing = checklist }
-                            Button("Delete", systemImage: "trash", role: .destructive) { deleting = checklist }.foregroundStyle(.red).tint(.red)
+                            Button(L10n.text("Edit"), systemImage: "pencil") { editing = checklist }
+                            Button(L10n.text("Delete"), systemImage: "trash", role: .destructive) { deleting = checklist }.foregroundStyle(.red).tint(.red)
                         }
                     }
                     Button { editing = Checklist(name: "") } label: {
-                        Label("New checklist", systemImage: "plus")
+                        Label(L10n.text("New checklist"), systemImage: "plus")
                             .font(.system(size: 16, weight: .semibold))
                             .frame(maxWidth: .infinity).padding(16)
                             .overlay(Capsule().stroke(TripStyle.blue, lineWidth: 1))
                     }.padding(.top, 12)
                 } else if model.failedToLoad {
                     ContentUnavailableView {
-                        Label("Couldn't load checklists", systemImage: "externaldrive.badge.exclamationmark")
+                        Label(L10n.text("Couldn't load checklists"), systemImage: "externaldrive.badge.exclamationmark")
                     } actions: {
-                        Button("Retry") { model.load() }
+                        Button(L10n.text("Retry")) { model.load() }
                     }
                 } else { ProgressView() }
             }.padding(24)
@@ -59,13 +59,13 @@ struct ChecklistsView: View {
         .tint(TripStyle.blue)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
-            ChecklistHeader(title: "Checklists", onBack: { dismiss() }) {
-                AIButton(accessibilityTitle: "Generate packing list with AI") {
+            ChecklistHeader(title: L10n.text("Checklists"), onBack: { dismiss() }) {
+                AIButton(accessibilityTitle: L10n.text("Generate packing list with AI")) {
                     presentedGeneration = packingListModel()
                 }
                 .disabled(model.trip == nil)
                 Menu {
-                    Button("New checklist", systemImage: "plus") { editing = Checklist(name: "") }
+                    Button(L10n.text("New checklist"), systemImage: "plus") { editing = Checklist(name: "") }
                 } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
             }
         }
@@ -88,11 +88,11 @@ struct ChecklistsView: View {
             }
         }
         .sheet(item: $editing) { checklist in ChecklistForm(draft: checklist, onSave: model.save) }
-        .confirmationDialog("Delete checklist?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-            if let deleting { Button("Delete \(deleting.name)", role: .destructive) { model.delete(deleting); self.deleting = nil }.foregroundStyle(.red).tint(.red) }
-            Button("Cancel", role: .cancel) { deleting = nil }
-        } message: { Text("All items in this checklist will also be deleted.") }
-        .alert("Couldn't update checklists", isPresented: Binding(get: { !showingContents && model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+        .confirmationDialog(L10n.text("Delete checklist?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            if let deleting { Button(L10n.format("Delete %@", String(describing: deleting.name)), role: .destructive) { model.delete(deleting); self.deleting = nil }.foregroundStyle(.red).tint(.red) }
+            Button(L10n.text("Cancel"), role: .cancel) { deleting = nil }
+        } message: { Text(L10n.text("All items in this checklist will also be deleted.")) }
+        .alert(L10n.text("Couldn't update checklists"), isPresented: Binding(get: { !showingContents && model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK", role: .cancel) { }
         } message: { Text(model.errorMessage ?? "") }
     }
@@ -128,7 +128,7 @@ struct ChecklistsView: View {
                     Text(checklist.description).font(.system(size: 14)).foregroundStyle(TripStyle.secondary)
                 }
                 if items.isEmpty {
-                    Text("No items yet").font(.system(size: 14)).foregroundStyle(TripStyle.secondary)
+                    Text(L10n.text("No items yet")).font(.system(size: 14)).foregroundStyle(TripStyle.secondary)
                 } else {
                     ProgressView(value: Double(done) / Double(items.count)).tint(TripStyle.blue)
                 }
@@ -144,7 +144,7 @@ struct ChecklistHeader<Actions: View>: View {
     @ViewBuilder let actions: () -> Actions
     var body: some View {
         HStack(spacing: 8) {
-            Button(action: onBack) { Image(systemName: "arrow.left").frame(width: 44, height: 44) }.accessibilityLabel("Back")
+            Button(action: onBack) { Image(systemName: "arrow.left").frame(width: 44, height: 44) }.accessibilityLabel(L10n.text("Back"))
             Text(title).font(.system(size: 21, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
             actions()
         }.foregroundStyle(TripStyle.ink).buttonStyle(.plain).padding(.horizontal, 12)

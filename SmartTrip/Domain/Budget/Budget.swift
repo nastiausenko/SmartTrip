@@ -63,10 +63,10 @@ enum BudgetError: LocalizedError {
     case invalid, duplicatePlace, currencyLocked, unavailable
     var errorDescription: String? {
         switch self {
-        case .invalid: "Check amounts, currencies and linked destinations."
-        case .duplicatePlace: "This place already has an expense. Edit the existing expense."
-        case .currencyLocked: "The base currency cannot change after entering expenses or destination budgets."
-        case .unavailable: "Exchange rate unavailable. The original amount will be saved and excluded from totals."
+        case .invalid: L10n.text("Check amounts, currencies and linked destinations.")
+        case .duplicatePlace: L10n.text("This place already has an expense. Edit the existing expense.")
+        case .currencyLocked: L10n.text("The base currency cannot change after entering expenses or destination budgets.")
+        case .unavailable: L10n.text("Exchange rate unavailable. The original amount will be saved and excluded from totals.")
         }
     }
 }

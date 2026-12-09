@@ -55,7 +55,7 @@ final class LocalDataSession {
             let factory = try factory ?? LocalStoreFactory.live()
             self.factory = factory
             dependencies = try AppDependencies.live(scope: scope, factory: factory, tokenProvider: tokenProvider)
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = L10n.error(error) }
     }
 
     func retry() { switchStore(to: scope) }

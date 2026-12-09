@@ -20,7 +20,7 @@ struct SearchBar: View {
             if !text.isEmpty {
                 Button { text = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(TripStyle.secondary)
-                }.buttonStyle(.plain).accessibilityLabel("Clear search")
+                }.buttonStyle(.plain).accessibilityLabel(L10n.text("Clear search"))
             }
         }
         .padding(.horizontal, 16).frame(minHeight: 54)

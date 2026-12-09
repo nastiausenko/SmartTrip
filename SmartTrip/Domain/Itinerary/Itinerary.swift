@@ -37,9 +37,9 @@ enum ItineraryError: LocalizedError {
     case invalid, outOfRange, referencedData
     var errorDescription: String? {
         switch self {
-        case .invalid: "Check itinerary ownership, dates, time zone and activities."
-        case .outOfRange: "The day is outside the destination dates. Existing plans are preserved."
-        case .referencedData: "Remove or convert the related itinerary activities and notes before deleting this data."
+        case .invalid: L10n.text("Check itinerary ownership, dates, time zone and activities.")
+        case .outOfRange: L10n.text("The day is outside the destination dates. Existing plans are preserved.")
+        case .referencedData: L10n.text("Remove or convert the related itinerary activities and notes before deleting this data.")
         }
     }
 }

@@ -76,7 +76,7 @@ struct PlacesView: View {
     }
 
     private var distanceReference: String {
-        accommodation != nil ? "accommodation" : "city center"
+        accommodation != nil ? L10n.text("accommodation") : L10n.text("city center")
     }
 
     private var searchRequest: PlaceSearchRequest {
@@ -140,12 +140,12 @@ struct PlacesView: View {
                         try budgetRepository.saveBudget(current, tripID: tripID)
                         onChange()
                         return true
-                    } catch { model.errorMessage = error.localizedDescription; return false }
+                    } catch { model.errorMessage = L10n.error(error); return false }
                 }
             }
         }
         .alert(
-            "Couldn't update places",
+            L10n.text("Couldn't update places"),
             isPresented: Binding(
                 get: { model.errorMessage != nil },
                 set: {
@@ -168,7 +168,7 @@ struct PlacesView: View {
             } label: {
                 Image(systemName: "arrow.left").frame(width: 44, height: 44)
             }
-            .accessibilityLabel("Back")
+            .accessibilityLabel(L10n.text("Back"))
 
             Spacer()
         }
@@ -180,15 +180,16 @@ struct PlacesView: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Places").font(.system(size: 27, weight: .bold))
+            Text(L10n.text("Places")).font(.system(size: 27, weight: .bold))
 
-            Label(
-                [destination.name, destination.country]
-                    .compactMap { $0 }
-                    .filter { !$0.isEmpty }
-                    .joined(separator: ", "),
-                systemImage: "mappin.circle"
-            )
+            Label {
+                HStack(spacing: 4) {
+                    GeographicName(query: .destinationName(destination))
+                    if let country = destination.country { Text(", " + L10n.countryName(country)) }
+                }
+            } icon: {
+                Image(systemName: "mappin.circle")
+            }
             .font(.system(size: 14))
             .foregroundStyle(TripStyle.secondary)
         }
@@ -196,14 +197,14 @@ struct PlacesView: View {
     
     private var tabSelector: some View {
         TripSegmentedControl(options: PlacesTab.allCases, selection: $selectedTab) { tab in
-            tab == .saved ? "Saved (\(model.savedPlaces.count))" : tab.rawValue
+            tab == .saved ? L10n.format("Saved (%@)", String(describing: model.savedPlaces.count)) : L10n.text(tab.rawValue)
         }
     }
 
     private var exploreContent: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 10) {
-                SearchBar(placeholder: "Search places", text: $model.searchText)
+                SearchBar(placeholder: L10n.text("Search places"), text: $model.searchText)
 
                 Button {
                     showsInterests = true
@@ -213,8 +214,8 @@ struct PlacesView: View {
                         .frame(width: 54, height: 54)
                         .background(model.searchTags.isEmpty ? Color(uiColor: .secondarySystemGroupedBackground) : TripStyle.blue.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
                 }
-                .accessibilityLabel("Filter interests")
-                .accessibilityValue("\(model.searchTags.count) selected")
+                .accessibilityLabel(L10n.text("Filter interests"))
+                .accessibilityValue(L10n.format("%@ selected", String(describing: model.searchTags.count)))
             }
             .sheet(isPresented: $showsInterests) {
                 NavigationStack {
@@ -227,15 +228,15 @@ struct PlacesView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()
                     }
-                    .navigationTitle("Interests")
+                    .navigationTitle(L10n.text("Interests"))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Clear") { model.searchTags.removeAll() }
+                            Button(L10n.text("Clear")) { model.searchTags.removeAll() }
                                 .disabled(model.searchTags.isEmpty)
                         }
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showsInterests = false }
+                            Button(L10n.text("Done")) { showsInterests = false }
                         }
                     }
                 }
@@ -251,7 +252,7 @@ struct PlacesView: View {
                 Text(
                     model.searchText.isEmpty &&
                     model.searchTags.isEmpty &&
-                    model.searchCategories.isEmpty ? "Recommended places" : "Search results"
+                    model.searchCategories.isEmpty ? L10n.text("Recommended places") : L10n.text("Search results")
                 )
                 .font(.system(size: 20, weight: .bold))
 
@@ -286,7 +287,7 @@ struct PlacesView: View {
                 }
                 .scrollIndicators(.hidden)
 
-                Button("Clear") { model.searchTags.removeAll() }
+                Button(L10n.text("Clear")) { model.searchTags.removeAll() }
                     .font(.system(size: 13, weight: .medium))
             }
         }
@@ -306,7 +307,7 @@ struct PlacesView: View {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                 .foregroundStyle(selected ? TripStyle.blue : TripStyle.secondary)
 
-                Text(interest).fixedSize()
+                Text(L10n.text(interest)).fixedSize()
                 if removable {
                     Image(systemName: "xmark")
                         .foregroundStyle(TripStyle.blue)
@@ -329,9 +330,9 @@ struct PlacesView: View {
                     model.searchRadius = Double(radius * 1000)
                 } label: {
                     if model.searchRadius == Double(radius * 1000) {
-                        Label("\(radius) km", systemImage: "checkmark")
+                        Label(L10n.format("%@ km", String(describing: radius)), systemImage: "checkmark")
                     } else {
-                        Text("\(radius) km")
+                        Text(L10n.format("%@ km", String(describing: radius)))
                     }
                 }
             }
@@ -339,7 +340,7 @@ struct PlacesView: View {
             HStack(spacing: 6) {
                 Image(systemName: "location")
 
-                Text("\(Int(model.searchRadius / 1000)) km")
+                Text(Measurement(value: model.searchRadius / 1000, unit: UnitLength.kilometers).formatted(.measurement(width: .abbreviated, usage: .asProvided).locale(locale)))
 
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10))
@@ -354,26 +355,26 @@ struct PlacesView: View {
     @ViewBuilder
     private var exploreResults: some View {
         if model.isSearching {
-            ProgressView("Finding places…")
+            ProgressView(L10n.text("Finding places…"))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 40)
 
         } else if let error = model.searchError {
             ContentUnavailableView {
-                Label("Couldn't find places", systemImage: "magnifyingglass")
+                Label(L10n.text("Couldn't find places"), systemImage: "magnifyingglass")
             } description: {
                 Text(error)
             } actions: {
-                Button("Try again") {
+                Button(L10n.text("Try again")) {
                     searchRetry += 1
                 }
             }
 
         } else if model.hasSearched && model.results.isEmpty {
             ContentUnavailableView(
-                "No places found",
+                L10n.text("No places found"),
                 systemImage: "mappin.slash",
-                description: Text("Try another search or change your filters.")
+                description: Text(L10n.text("Try another search or change your filters."))
             )
 
         } else {
@@ -393,7 +394,8 @@ struct PlacesView: View {
                             if model.save(candidate, using: repository) {
                                 onChange()
                             }
-                        }
+                        },
+                        nameQuery: PlaceEnrichmentQuery(name: candidate.name, kind: .place, coordinate: candidate.coordinate, reference: candidate.providerPlaceID.map { .mapKitPlace($0) })
                     )
                 }
             }
@@ -410,12 +412,12 @@ struct PlacesView: View {
     
     private var savedContent: some View {
         VStack(alignment: .leading, spacing: 16) {
-            TripRouteMap(destinations: [destination], showsRoute: false, accommodation: accommodation, places: model.filteredSavedPlaces.map { var copy = $0; copy.name = model.localized(copy.name, coordinate: copy.coordinate); return copy }, onPlaceOpen: { display in
+            TripRouteMap(destinations: [destination], showsRoute: false, accommodation: accommodation, places: model.filteredSavedPlaces, onPlaceOpen: { display in
                 guard let original = model.savedPlaces.first(where: { $0.id == display.id }) else { return }
                 selectedDetail = PlaceDetailsSelection(query: .savedPlace(original), address: original.address, category: original.category, displayName: display.name)
             })
             SearchBar(placeholder:
-                "Search in saved",
+                L10n.text("Search in saved"),
                 text: $model.savedSearchText
             )
 
@@ -433,7 +435,7 @@ struct PlacesView: View {
     private var priorityFilters: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                PlaceFilterChip(title: "All", usesSoftSelection: true, isSelected: model.savedPriorities.isEmpty) {
+                PlaceFilterChip(title: L10n.text("All"), usesSoftSelection: true, isSelected: model.savedPriorities.isEmpty) {
                     model.savedPriorities.removeAll()
                 }
 
@@ -460,9 +462,9 @@ struct PlacesView: View {
                     model.sortOption = option
                 } label: {
                     if model.sortOption == option {
-                        Label(option.rawValue, systemImage: "checkmark")
+                        Label(L10n.text(option.rawValue), systemImage: "checkmark")
                     } else {
-                        Text(option.rawValue)
+                        Text(L10n.text(option.rawValue))
                     }
                 }
                 .disabled(option == .distance && distanceOrigin == nil)
@@ -471,7 +473,7 @@ struct PlacesView: View {
             HStack(spacing: 10) {
                 Image(systemName: "arrow.up.arrow.down")
 
-                Text("Sort: \(model.sortOption.rawValue)")
+                Text(L10n.format("Sort: %@", L10n.text(model.sortOption.rawValue)))
 
                 Image(systemName: "chevron.down").font(.system(size: 11))
             }
@@ -489,20 +491,20 @@ struct PlacesView: View {
 
         if model.savedPlaces.isEmpty {
             ContentUnavailableView {
-                Label("No saved places", systemImage: "bookmark")
+                Label(L10n.text("No saved places"), systemImage: "bookmark")
             } description: {
-                Text("Save places you would like to visit.")
+                Text(L10n.text("Save places you would like to visit."))
             } actions: {
-                Button("Explore places") {
+                Button(L10n.text("Explore places")) {
                     selectedTab = .explore
                 }
             }
 
         } else if places.isEmpty {
             ContentUnavailableView(
-                "No matching places",
+                L10n.text("No matching places"),
                 systemImage: "magnifyingglass",
-                description: Text("Try changing your search or filters.")
+                description: Text(L10n.text("Try changing your search or filters."))
             )
 
         } else {
@@ -525,11 +527,12 @@ struct PlacesView: View {
                             ) {
                                 onChange()
                             }
-                        }
+                        },
+                        nameQuery: .savedPlace(place)
                     )
                     .contextMenu {
-                        if budgetRepository != nil { Button("Estimate visit cost", systemImage: "wallet.bifold") { estimatePlace = place } }
-                        Button("Delete place", systemImage: "trash", role: .destructive) {
+                        if budgetRepository != nil { Button(L10n.text("Estimate visit cost"), systemImage: "wallet.bifold") { estimatePlace = place } }
+                        Button(L10n.text("Delete place"), systemImage: "trash", role: .destructive) {
                             if model.delete(place, using: repository) { onChange() }
                         }.foregroundStyle(.red).tint(.red)
                     }

@@ -31,7 +31,7 @@ struct TripOptionsMenu: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Trip options")
+        .accessibilityLabel(L10n.text("Trip options"))
         .background {
             TripMenuPopover(isPresented: $isPresented, content: menuContent)
         }
@@ -46,13 +46,13 @@ struct TripOptionsMenu: View {
             Button {
                 close(onEdit)
             } label: {
-                menuRow("Edit Trip", icon: "pencil")
+                menuRow(L10n.text("Edit Trip"), icon: "pencil")
             }
 
             Button {
                 close { showShareSheet = true }
             } label: {
-                menuRow("Share Trip", icon: "square.and.arrow.up")
+                menuRow(L10n.text("Share Trip"), icon: "square.and.arrow.up")
             }
 
             Divider()
@@ -62,7 +62,7 @@ struct TripOptionsMenu: View {
             Button(role: .destructive) {
                 close(onDelete)
             } label: {
-                menuRow("Delete Trip", icon: "trash", color: .red)
+                menuRow(L10n.text("Delete Trip"), icon: "trash", color: .red)
             }
         }
         .buttonStyle(.plain)

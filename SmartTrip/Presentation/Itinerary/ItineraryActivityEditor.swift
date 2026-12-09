@@ -16,17 +16,17 @@ struct ItineraryActivityEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("Edit activity").font(.title2.bold())
-                    Text(item?.title ?? "Activity").font(.headline)
-                    Toggle("Start time", isOn: $hasTime)
-                    if hasTime { DatePicker("Start time", selection: $time, displayedComponents: .hourAndMinute) }
-                    TextField("Duration in minutes (optional)", text: $duration).keyboardType(.numberPad).padding(16).background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+                    Text(L10n.text("Edit activity")).font(.title2.bold())
+                    Text(item?.title ?? L10n.text("Activity")).font(.headline)
+                    Toggle(L10n.text("Start time"), isOn: $hasTime)
+                    if hasTime { DatePicker(L10n.text("Start time"), selection: $time, displayedComponents: .hourAndMinute) }
+                    TextField(L10n.text("Duration in minutes (optional)"), text: $duration).keyboardType(.numberPad).padding(16).background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
                     if let error { Text(error).font(.caption).foregroundStyle(.orange) }
                 }.padding(24)
             }.background(TripStyle.background.ignoresSafeArea()).foregroundStyle(TripStyle.ink).tint(TripStyle.blue)
-                .toolbar { Button("Cancel") { dismiss() } }
+                .toolbar { Button(L10n.text("Cancel")) { dismiss() } }
                 .safeAreaInset(edge: .bottom) {
-                    Button("Save activity", action: save).font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 54).background(TripStyle.blue, in: Capsule()).padding(.horizontal, 24).padding(.vertical, 12).background(TripStyle.background)
+                    Button(L10n.text("Save activity"), action: save).font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 54).background(TripStyle.blue, in: Capsule()).padding(.horizontal, 24).padding(.vertical, 12).background(TripStyle.background)
                 }
         }.onAppear {
             duration = item?.durationMinutes.map(String.init) ?? ""
@@ -35,12 +35,12 @@ struct ItineraryActivityEditor: View {
     }
     private func save() {
         guard var value = item else { return }
-        if !duration.isEmpty && Int(duration) == nil { error = "Enter duration in whole minutes"; return }
+        if !duration.isEmpty && Int(duration) == nil { error = L10n.text("Enter duration in whole minutes"); return }
         let components = Calendar.current.dateComponents([.hour, .minute], from: time)
         value.startMinute = hasTime ? (components.hour ?? 0) * 60 + (components.minute ?? 0) : nil
         value.durationMinutes = Int(duration)
         do { try repository.saveItineraryItem(value, day: day, tripID: tripID); onSave(); dismiss() }
-        catch { self.error = error.localizedDescription }
+        catch { self.error = L10n.error(error) }
     }
 }
 struct ItineraryNotesEditor: View {
@@ -53,9 +53,9 @@ struct ItineraryNotesEditor: View {
             VStack {
                 TextEditor(text: $notes).padding(12).scrollContentBackground(.hidden).background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
                 if let error { Text(error).foregroundStyle(.orange) }
-                Button("Save notes") { do { try save(notes); dismiss() } catch { self.error = error.localizedDescription } }
+                Button(L10n.text("Save notes")) { do { try save(notes); dismiss() } catch { self.error = L10n.error(error) } }
                     .font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 54).background(TripStyle.blue, in: Capsule())
-            }.padding(24).background(TripStyle.background).navigationTitle("Day notes").toolbar { Button("Cancel") { dismiss() } }
+            }.padding(24).background(TripStyle.background).navigationTitle(L10n.text("Day notes")).toolbar { Button(L10n.text("Cancel")) { dismiss() } }
         }
     }
 }

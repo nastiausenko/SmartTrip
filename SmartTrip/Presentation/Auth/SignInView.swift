@@ -112,7 +112,7 @@ struct SignInView: View {
             .font(.system(size: 38, weight: .bold))
             .tracking(-1.5)
 
-            Text("Your next trip starts here")
+            Text(L10n.text("Your next trip starts here"))
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(TripStyle.secondary)
         }
@@ -137,7 +137,7 @@ struct SignInView: View {
             guestButton
 
             if coordinator.isBusy {
-                ProgressView("Signing in…")
+                ProgressView(L10n.text("Signing in…"))
                     .font(.footnote)
             }
 
@@ -171,7 +171,7 @@ struct SignInView: View {
 
     private var guestButton: some View {
         Button(action: coordinator.continueAsGuest) {
-            Label("Continue as guest", systemImage: "person")
+            Label(L10n.text("Continue as guest"), systemImage: "person")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(TripStyle.blue)
                 .frame(maxWidth: .infinity)
@@ -187,7 +187,7 @@ struct SignInView: View {
     // MARK: - Privacy
 
     private var privacyNote: some View {
-        Text("Trips are stored on this device.\nGuest and account trips are kept separately.")
+        Text(L10n.text("Trips are stored on this device.\nGuest and account trips are kept separately."))
             .font(.system(size: 11))
             .foregroundStyle(TripStyle.secondary)
             .multilineTextAlignment(.center)

@@ -17,7 +17,7 @@ struct ItineraryMapStop: Identifiable, Equatable {
         do {
             if let placesRepository { places = try placesRepository.fetchPlaces(tripID: tripID, destinationID: destinationID) }
             accommodation = try accommodationRepository?.accommodation(tripID: tripID, destinationID: destinationID)
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = L10n.error(error) }
     }
     func stops(for day: ItineraryDay?) -> [ItineraryMapStop] {
         (day?.items.sorted { $0.sortIndex < $1.sortIndex } ?? []).enumerated().compactMap { index, item in
@@ -35,11 +35,11 @@ struct ItineraryMapStop: Identifiable, Equatable {
     func calculate(points: [GeographicCoordinate], service: (any ItineraryDirectionsService)?) async {
         route = nil; routeMessage = nil
         guard points.count >= 2 else { return }
-        guard let service else { routeMessage = "Route unavailable"; return }
+        guard let service else { routeMessage = L10n.text("Route unavailable"); return }
         do {
             let value = try await service.walkingRoute(points: points)
             try Task.checkCancellation(); route = value
         } catch is CancellationError { }
-        catch { if !Task.isCancelled { routeMessage = "Walking route unavailable. Activities are saved." } }
+        catch { if !Task.isCancelled { routeMessage = L10n.text("Walking route unavailable. Activities are saved.") } }
     }
 }

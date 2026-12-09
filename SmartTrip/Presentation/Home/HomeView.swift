@@ -25,20 +25,20 @@ struct HomeView: View {
                         selectedTab = .profile
                     }
                 } else if selectedTab == .explore {
-                    ContentUnavailableView("Explore", systemImage: "safari")
+                    ContentUnavailableView(L10n.text("Explore"), systemImage: "safari")
                 } else if let sessionCoordinator {
                     AccountAccessView(coordinator: sessionCoordinator)
                 } else {
-                    ContentUnavailableView("Profile", systemImage: "person.crop.circle")
+                    ContentUnavailableView(L10n.text("Profile"), systemImage: "person.crop.circle")
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             if !hideTabBar {
                 HStack(spacing: 0) {
-                    tabButton("Trips", icon: "airplane.up.right", tab: .home)
-                    tabButton("Explore", icon: "safari", tab: .explore)
-                    tabButton("Profile", icon: "person", tab: .profile)
+                    tabButton(L10n.text("Trips"), icon: "airplane.up.right", tab: .home)
+                    tabButton(L10n.text("Explore"), icon: "safari", tab: .explore)
+                    tabButton(L10n.text("Profile"), icon: "person", tab: .profile)
                 }
                 .padding(.top, 14)
                 .padding(.bottom, 8)

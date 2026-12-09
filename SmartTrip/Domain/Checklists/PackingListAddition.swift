@@ -13,8 +13,8 @@ enum PackingListAdditionError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .packingListMissing: "Create a packing list to add these items."
-        case .invalidDestinations: "Some destinations have changed. Fix the highlighted items or deselect them."
+        case .packingListMissing: L10n.text("Create a packing list to add these items.")
+        case .invalidDestinations: L10n.text("Some destinations have changed. Fix the highlighted items or deselect them.")
         }
     }
 }
@@ -37,7 +37,7 @@ struct PackingListAdditionPlan {
                 Set(item.destinationIDs).count != item.destinationIDs.count
         }.map(\.id))
         guard invalidIDs.isEmpty else { throw PackingListAdditionError.invalidDestinations(invalidIDs) }
-        try Checklist(name: "Packing list", type: .packing, items: items).validate(destinationIDs: destinationIDs)
+        try Checklist(name: L10n.text("Packing list"), type: .packing, items: items).validate(destinationIDs: destinationIDs)
         var names = Set(existingNames.map(normalizedChecklistItemName))
         var additions: [ChecklistItem] = []
         for item in items where names.insert(normalizedChecklistItemName(item.name)).inserted {

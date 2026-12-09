@@ -21,8 +21,7 @@ struct PlanningDayView: View {
         }
 
         return value.formatted(
-            .dateTime.weekday(.abbreviated).day()
-        )
+            .dateTime.weekday(.abbreviated).day().locale(L10n.locale))
     }
 
     var body: some View {
@@ -77,7 +76,7 @@ struct PlanningDayView: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityHint(
-            outsideStay ? "Outside current stay dates" : ""
+            outsideStay ? L10n.text("Outside current stay dates") : ""
         )
     }
 
@@ -111,15 +110,13 @@ struct PlanningDayView: View {
         Group {
             if activityCount > 0 {
                 Text(
-                    activityCount == 1
-                        ? "1 activity"
-                        : "\(activityCount) activities"
+                    L10n.count("%lld activities", activityCount)
                 )
                 .foregroundStyle(TripStyle.blue)
             } else {
                 Text("—")
                     .foregroundStyle(TripStyle.secondary)
-                    .accessibilityLabel("No activities planned")
+                    .accessibilityLabel(L10n.text("No activities planned"))
             }
         }
         .font(.system(size: 12, weight: .medium))

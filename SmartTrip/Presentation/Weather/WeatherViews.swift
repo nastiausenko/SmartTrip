@@ -21,7 +21,7 @@ struct DestinationWeatherCard: View {
             HStack(spacing: 12) {
                 Image(systemName: "cloud.sun").font(.system(size: 23)).foregroundStyle(TripStyle.blue).frame(width: 26)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Weather").font(.system(size: 15, weight: .semibold))
+                    Text(L10n.text("Weather")).font(.system(size: 15, weight: .semibold))
                     Text(TripDateFormatting.range(start: destination.arrivalDate, end: destination.departureDate))
                         .font(.system(size: 12)).foregroundStyle(TripStyle.secondary).lineLimit(2)
                 }
@@ -39,8 +39,8 @@ struct DestinationWeatherCard: View {
                     }
                 } else {
                     VStack(spacing: 6) {
-                        Text(model.message ?? "Weather unavailable").font(.system(size: 12)).lineLimit(2)
-                        if model.canRetry { Button("Retry", action: onRetry).font(.system(size: 13, weight: .semibold)) }
+                        Text(model.message ?? L10n.text("Weather unavailable")).font(.system(size: 12)).lineLimit(2)
+                        if model.canRetry { Button(L10n.text("Retry"), action: onRetry).font(.system(size: 13, weight: .semibold)) }
                     }.foregroundStyle(TripStyle.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }.frame(height: 102)
@@ -89,7 +89,7 @@ struct WeatherDayMetrics: View {
         if showsSource {
             Text(
                 WeatherDisplay.source(day.source)
-                    + (day.isComplete ? "" : " · Partial")
+                    + (day.isComplete ? "" : L10n.text(" · Partial"))
             )
             .font(.system(size: 9))
             .foregroundStyle(selected ? .white : TripStyle.secondary)
@@ -104,37 +104,37 @@ struct WeatherDetailsView: View {
     var body: some View {
         List {
             if !weather.issues.isEmpty {
-                Section { Text("Some weather data is unavailable.").font(.subheadline).foregroundStyle(TripStyle.secondary) }
+                Section { Text(L10n.text("Some weather data is unavailable.")).font(.subheadline).foregroundStyle(TripStyle.secondary) }
             }
             ForEach(weather.days, id: \.date) { day in
                 Section {
                     HStack(spacing: 16) {
                         WeatherDayColumn(day: day)
                         VStack(alignment: .leading, spacing: 7) {
-                            metric("Precipitation", value: day.values[.precipitation]?.value, unit: "mm")
-                            metric("Rain probability", value: day.values[.precipitationProbability]?.value, unit: "%")
-                            metric("Wind max", value: day.values[.windSpeed]?.value, unit: "km/h")
-                            metric("UV max", value: day.values[.uvIndex]?.value, unit: "")
+                            metric(L10n.text("Precipitation"), value: day.values[.precipitation]?.value, unit: L10n.text("mm"))
+                            metric(L10n.text("Rain probability"), value: day.values[.precipitationProbability]?.value, unit: "%")
+                            metric(L10n.text("Wind max"), value: day.values[.windSpeed]?.value, unit: L10n.text("km/h"))
+                            metric(L10n.text("UV max"), value: day.values[.uvIndex]?.value, unit: "")
                             if let frequency = day.historicalRainFrequency {
-                                Text("Historical rain frequency: \((frequency * 100).formatted(.number.precision(.fractionLength(0))))%")
+                                Text(L10n.format("Historical rain frequency: %@%", String(describing: (frequency * 100).formatted(.number.precision(.fractionLength(0)).locale(L10n.locale)))))
                             }
                         }.font(.system(size: 12))
                     }
                     if day.source == .historicalEstimate {
                         let dates = Set(day.values.values.flatMap(\.observationDates)).sorted()
                         if let first = dates.first, let last = dates.last {
-                            Text("Observations: \(first) – \(last)").font(.caption).foregroundStyle(TripStyle.secondary)
+                            Text(L10n.format("Observations: %@ – %@", String(describing: first), String(describing: last))).font(.caption).foregroundStyle(TripStyle.secondary)
                         }
                     }
-                    if !day.isComplete { Text("Partial data").font(.caption).foregroundStyle(TripStyle.secondary) }
+                    if !day.isComplete { Text(L10n.text("Partial data")).font(.caption).foregroundStyle(TripStyle.secondary) }
                 } header: { Text(day.date) }
             }
             Section {
-                Text("Time zone: \(weather.timezone)")
+                Text(L10n.format("Time zone: %@", String(describing: weather.timezone)))
                 if let url = URL(string: "https://open-meteo.com/") { Link(weather.attribution, destination: url) }
             }.font(.caption)
         }
-        .navigationTitle("Weather · \(destinationName)")
+        .navigationTitle(L10n.format("Weather · %@", String(describing: destinationName)))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .scrollContentBackground(.hidden)
@@ -143,7 +143,7 @@ struct WeatherDetailsView: View {
         .preference(key: TripTabBarHiddenKey.self, value: true)
     }
     private func metric(_ title: String, value: Double?, unit: String) -> some View {
-        Text("\(title): \(value.map { $0.formatted(.number.precision(.fractionLength(0...1))) } ?? "—") \(unit)")
+        Text("\(title): \(value.map { $0.formatted(.number.precision(.fractionLength(0...1)).locale(L10n.locale)) } ?? "—") \(unit)")
     }
 }
 
@@ -154,15 +154,15 @@ enum WeatherDisplay {
         formatter.timeZone = .gmt
         formatter.dateFormat = "yyyy-MM-dd"
         guard let date = formatter.date(from: day) else { return day }
-        formatter.locale = .current
+        formatter.locale = L10n.locale
         formatter.dateFormat = weekday ? "EEE" : "d MMM"
         return formatter.string(from: date)
     }
     static func temperature(_ value: Double?) -> String {
-        value.map { "\($0.formatted(.number.precision(.fractionLength(0))))°" } ?? "—"
+        value.map { "\($0.formatted(.number.precision(.fractionLength(0)).locale(L10n.locale)))°" } ?? "—"
     }
     static func source(_ source: WeatherSource) -> String {
-        switch source { case .forecast: "Forecast"; case .historical: "Historical"; case .historicalEstimate: "Typical weather" }
+        switch source { case .forecast: L10n.text("Forecast"); case .historical: L10n.text("Historical"); case .historicalEstimate: L10n.text("Typical weather") }
     }
     static func icon(_ code: Double?) -> String {
         guard let code else { return "questionmark.circle" }

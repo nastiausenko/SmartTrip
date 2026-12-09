@@ -34,7 +34,7 @@ final class AccommodationViewModel {
         do {
             accommodation = try repository.accommodation(tripID: tripID, destinationID: destinationID)
             errorMessage = nil
-        } catch { errorMessage = error.localizedDescription }
+        } catch { errorMessage = L10n.error(error) }
     }
 
     func beginEditing() {
@@ -67,7 +67,7 @@ final class AccommodationViewModel {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         guard let center, center.isValid else {
-            searchError = "Set the destination's city location before searching for accommodation."
+            searchError = L10n.text("Set the destination's city location before searching for accommodation.")
             return
         }
         let revision = searchRevision
@@ -83,7 +83,7 @@ final class AccommodationViewModel {
         } catch is CancellationError { }
         catch {
             guard revision == searchRevision, !Task.isCancelled else { return }
-            searchError = error.localizedDescription
+            searchError = L10n.error(error)
         }
     }
 
@@ -103,7 +103,7 @@ final class AccommodationViewModel {
             errorMessage = nil
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = L10n.error(error)
             return false
         }
     }
@@ -115,7 +115,7 @@ final class AccommodationViewModel {
             errorMessage = nil
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = L10n.error(error)
             return false
         }
     }

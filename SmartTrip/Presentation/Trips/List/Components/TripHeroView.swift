@@ -30,16 +30,16 @@ struct TripHeroView: View {
             Spacer(minLength: 0)
 
             VStack(spacing: 10) {
-                Text("No trips yet")
+                Text(L10n.text("No trips yet"))
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(TripStyle.ink)
 
-                Text("Plan your first trip and keep\nall your destinations, places\nand notes in one place.")
+                Text(L10n.text("Plan your first trip and keep\nall your destinations, places\nand notes in one place."))
                     .font(.system(size: 14))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(TripStyle.secondary)
 
-                createButton("Create your first trip", filled: true)
+                createButton(L10n.text("Create your first trip"), filled: true)
                     .padding(.top, 4)
             }
             .padding(20)
@@ -60,13 +60,13 @@ struct TripHeroView: View {
         VStack(alignment: .leading, spacing: 8) {
             Spacer()
 
-            Text("Your travel memories")
+            Text(L10n.text("Your travel memories"))
                 .font(.system(size: 23, weight: .bold))
 
-            Text("Revisit your past adventures\nor plan a new one.")
+            Text(L10n.text("Revisit your past adventures\nor plan a new one."))
                 .font(.system(size: 15))
 
-            createButton("Plan a new trip", filled: false)
+            createButton(L10n.text("Plan a new trip"), filled: false)
                 .padding(.top, 8)
         }
         .foregroundStyle(.white)
@@ -94,13 +94,14 @@ struct TripHeroView: View {
 
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(status(for: trip))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(TripSchedule().status(for: trip, now: Date()).color)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 7)
-                    .background(TripSchedule().status(for: trip, now: Date()).color.opacity(0.18), in: Capsule())
-                    .background(.regularMaterial, in: Capsule())
+                HStack {
+                    TripStatusBadge(
+                        status: TripSchedule().status(for: trip, now: Date()),
+                        title: status(for: trip)
+                    )
+
+                    Spacer()
+                }
 
                 Spacer()
             }
@@ -133,7 +134,7 @@ struct TripHeroView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 HStack(spacing: 8) {
-                    Text(destinationNames.count == 1 ? "1 place" : "\(destinationNames.count) places")
+                    Text(L10n.count("%lld places", destinationNames.count))
 
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .semibold))
@@ -211,18 +212,18 @@ struct TripHeroView: View {
         let now = Date()
         switch schedule.status(for: trip, now: now) {
         case .planning:
-            return "Planning"
+            return L10n.text("Planning")
         case .completed:
-            return "Completed"
+            return L10n.text("Completed")
         case .inProgress:
             if let day = schedule.currentDay(of: trip, now: now),
                let total = schedule.days(for: trip) {
-                return "Day \(day) of \(total)"
+                return L10n.format("Day %@ of %@", String(describing: day), String(describing: total))
             }
-            return "In progress"
+            return L10n.text("In progress")
         case .upcoming:
             let days = schedule.daysUntilStart(of: trip, now: now) ?? 0
-            return days == 1 ? "In 1 day" : "In \(days) days"
+            return L10n.count("In %lld days", days)
         }
     }
 }

@@ -40,7 +40,7 @@ final class TripEditorViewModel {
         let destination = updated.destinations.remove(at: index)
         updated.destinations.insert(destination, at: target)
         do { try TripSchedule().validate(updated); draft = updated; errorMessage = nil }
-        catch { errorMessage = error.localizedDescription }
+        catch { errorMessage = L10n.error(error) }
     }
 
     func save() -> Bool {
@@ -66,7 +66,7 @@ final class TripEditorViewModel {
             errorMessage = nil
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = L10n.error(error)
             return false
         }
     }

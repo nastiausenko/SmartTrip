@@ -16,11 +16,11 @@ enum PlaceError: LocalizedError {
     
     var errorDescription: String? {
         switch self {
-        case .invalidDetails: "Enter a valid place name and location."
-        case .destinationNotFound: "This destination is no longer available."
-        case .placeNotFound: "This place is no longer available."
-        case .identityConflict: "This place belongs to another destination."
-        case .duplicatePlace: "This place has already been saved."
+        case .invalidDetails: L10n.text("Enter a valid place name and location.")
+        case .destinationNotFound: L10n.text("This destination is no longer available.")
+        case .placeNotFound: L10n.text("This place is no longer available.")
+        case .identityConflict: L10n.text("This place belongs to another destination.")
+        case .duplicatePlace: L10n.text("This place has already been saved.")
         }
     }
     

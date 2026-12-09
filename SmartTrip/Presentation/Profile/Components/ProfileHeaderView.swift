@@ -8,7 +8,7 @@ struct ProfileHeaderView: View {
             avatar
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(user.displayName ?? "SmartTrip user")
+                Text(user.displayName ?? L10n.text("SmartTrip user"))
                     .font(.system(size: 21, weight: .bold))
                     .foregroundStyle(TripStyle.ink)
 
@@ -20,7 +20,7 @@ struct ProfileHeaderView: View {
                 }
 
                 Label(
-                    "Google account",
+                    L10n.text("Google account"),
                     systemImage: "checkmark.seal.fill"
                 )
                 .font(.system(size: 12, weight: .medium))

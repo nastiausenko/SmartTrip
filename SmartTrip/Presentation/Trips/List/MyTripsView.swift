@@ -88,7 +88,7 @@ struct MyTripsView: View {
                         .background(TripStyle.blue, in: Circle())
                         .shadow(color: TripStyle.blue.opacity(0.25), radius: 10, y: 4)
                 }
-                .accessibilityLabel("Create a new trip")
+                .accessibilityLabel(L10n.text("Create a new trip"))
                 .padding(.trailing, 20)
                 .padding(.bottom, 12)
             }
@@ -115,25 +115,25 @@ struct MyTripsView: View {
                     EditView(trip: tripToEdit, locationSearchService: locationSearchService, onSaveTrip: viewModel.save)
                 }
             }
-            .alert("Are you sure?", isPresented: $showDeleteConfirmation, presenting: tripToDelete) { trip in
-                Button("Delete", role: .destructive) {
+            .alert(L10n.text("Are you sure?"), isPresented: $showDeleteConfirmation, presenting: tripToDelete) { trip in
+                Button(L10n.text("Delete"), role: .destructive) {
                     removeTrip(trip)
                 }.foregroundStyle(.red).tint(.red)
-                Button("Cancel", role: .cancel) {
+                Button(L10n.text("Cancel"), role: .cancel) {
                     tripToDelete = nil
                 }
             } message: { trip in
-                Text("Delete \"\(trip.name)\"? This action cannot be undone.")
+                Text(L10n.format("Delete \"%@\"? This action cannot be undone.", String(describing: trip.name)))
             }
-            .alert("Couldn't delete trip", isPresented: $showDeleteError) {
+            .alert(L10n.text("Couldn't delete trip"), isPresented: $showDeleteError) {
                 Button("OK", role: .cancel) { }
             } message: {
                 Text(deleteErrorMessage)
             }
-            .alert("Notifications", isPresented: $showNotifications) {
+            .alert(L10n.text("Notifications"), isPresented: $showNotifications) {
                 Button("OK", role: .cancel) { }
             } message: {
-                Text("You have no notifications yet.")
+                Text(L10n.text("You have no notifications yet."))
             }
         }
         .tint(TripStyle.blue)
@@ -141,12 +141,12 @@ struct MyTripsView: View {
         .onChange(of: scenePhase) {
             if scenePhase == .active { viewModel.load() }
         }
-        .alert("Couldn't load trips", isPresented: Binding(
+        .alert(L10n.text("Couldn't load trips"), isPresented: Binding(
             get: { viewModel.loadErrorMessage != nil },
             set: { if !$0 { viewModel.loadErrorMessage = nil } }
         )) {
-            Button("Retry") { viewModel.load() }
-            Button("Cancel", role: .cancel) { }
+            Button(L10n.text("Retry")) { viewModel.load() }
+            Button(L10n.text("Cancel"), role: .cancel) { }
         } message: {
             Text(viewModel.loadErrorMessage ?? "")
         }
@@ -204,8 +204,8 @@ struct MyTripsView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Trip pages")
-                    .accessibilityValue("\((carouselTrips.firstIndex { $0.id == currentTripID } ?? 0) + 1) of \(carouselTrips.count)")
+                    .accessibilityLabel(L10n.text("Trip pages"))
+                    .accessibilityValue(L10n.format("%@ of %@", String(describing: (carouselTrips.firstIndex { $0.id == currentTripID } ?? 0) + 1), String(describing: carouselTrips.count)))
                 }
             }
         }
@@ -228,7 +228,7 @@ struct MyTripsView: View {
         do {
             try viewModel.deleteTrip(id: trip.id)
         } catch {
-            deleteErrorMessage = error.localizedDescription
+            deleteErrorMessage = L10n.error(error)
             showDeleteError = true
         }
     }
@@ -236,11 +236,11 @@ struct MyTripsView: View {
     private var header: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Good morning,")
+                Text(L10n.text("Good morning,"))
                     .font(.system(size: 16))
                     .foregroundStyle(TripStyle.secondary)
 
-                Text("Your adventures")
+                Text(L10n.text("Your adventures"))
                     .font(.system(size: 25, weight: .bold))
                     .foregroundStyle(TripStyle.ink)
             }
@@ -255,7 +255,7 @@ struct MyTripsView: View {
                     .foregroundStyle(TripStyle.secondary)
                     .frame(width: 32, height: 44)
             }
-            .accessibilityLabel("Notifications")
+            .accessibilityLabel(L10n.text("Notifications"))
 
             Button(action: onOpenProfile) {
                 AsyncImage(url: profilePhotoURL) { phase in
@@ -273,7 +273,7 @@ struct MyTripsView: View {
                 .frame(width: 39, height: 39)
                 .clipShape(Circle())
             }
-            .accessibilityLabel("Open profile")
+            .accessibilityLabel(L10n.text("Open profile"))
         }
         .buttonStyle(.plain)
     }

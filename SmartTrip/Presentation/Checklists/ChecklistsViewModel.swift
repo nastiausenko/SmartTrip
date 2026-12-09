@@ -20,7 +20,7 @@ final class ChecklistsViewModel {
             self.trip = trip
             failedToLoad = false
             errorMessage = nil
-        } catch { failedToLoad = true; errorMessage = error.localizedDescription }
+        } catch { failedToLoad = true; errorMessage = L10n.error(error) }
     }
     func packingItemsAdded() { load(); onChange() }
 
@@ -40,7 +40,7 @@ final class ChecklistsViewModel {
             trip?.checklists.removeAll { $0.id == checklist.id }
             load(); onChange()
             return true
-        } catch { errorMessage = error.localizedDescription; return false }
+        } catch { errorMessage = L10n.error(error); return false }
     }
     func updateItem(_ item: ChecklistItem, checklistID: UUID) throws {
         guard var checklist = trip?.checklists.first(where: { $0.id == checklistID }) else { throw ChecklistError.notFound }
@@ -52,12 +52,12 @@ final class ChecklistsViewModel {
         guard var updated = trip?.checklists.first(where: { $0.id == checklistID })?.items.first(where: { $0.id == item.id }) else { return }
         change(&updated)
         do { try updateItem(updated, checklistID: checklistID) }
-        catch { errorMessage = error.localizedDescription }
+        catch { errorMessage = L10n.error(error) }
     }
     func removeItem(id: UUID, checklistID: UUID) {
         guard var checklist = trip?.checklists.first(where: { $0.id == checklistID }) else { return }
         checklist.items.removeAll { $0.id == id }
-        do { try save(checklist) } catch { errorMessage = error.localizedDescription }
+        do { try save(checklist) } catch { errorMessage = L10n.error(error) }
     }
     func moveItem(id: UUID, by offset: Int, checklistID: UUID, filter: ChecklistFilter) {
         guard var checklist = trip?.checklists.first(where: { $0.id == checklistID }) else { return }
@@ -67,7 +67,7 @@ final class ChecklistsViewModel {
               let from = checklist.items.firstIndex(where: { $0.id == id }),
               let to = checklist.items.firstIndex(where: { $0.id == visible[position + offset].id }) else { return }
         checklist.items.swapAt(from, to)
-        do { try save(checklist) } catch { errorMessage = error.localizedDescription }
+        do { try save(checklist) } catch { errorMessage = L10n.error(error) }
     }
 }
 

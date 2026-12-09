@@ -75,7 +75,7 @@ final class OpenMeteoWeatherService: WeatherService {
                 return WeatherPlanning.aggregate(day: date, observations: observations, expected: historicalYears)
             }
         }
-        if days.contains(where: { !$0.isComplete }) { issues.append("Some daily weather observations or metrics are unavailable.") }
+        if days.contains(where: { !$0.isComplete }) { issues.append(L10n.text("Some daily weather observations or metrics are unavailable.")) }
         return StayWeather(timezone: forecast.timezone, days: days, issues: issues)
     }
 
@@ -91,7 +91,7 @@ final class OpenMeteoWeatherService: WeatherService {
         if !archive { fields += ",precipitation_probability_max,uv_index_max" }
         var parameters = ["latitude": String(coordinate.latitude), "longitude": String(coordinate.longitude),
                           "timezone": "auto", "daily": fields, "temperature_unit": "celsius",
-                          "wind_speed_unit": "kmh", "precipitation_unit": "mm"]
+                          "wind_speed_unit": "kmh", "precipitation_unit": L10n.text("mm")]
         if let start, let end { parameters["start_date"] = start; parameters["end_date"] = end; parameters["models"] = "era5" }
         else { parameters["forecast_days"] = "16" }
         components?.queryItems = parameters.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }

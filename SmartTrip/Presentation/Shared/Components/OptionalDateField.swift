@@ -33,19 +33,19 @@ struct OptionalDateField: View {
                     showingPicker = true
                 } label: {
                     if let date { Text(date, format: .dateTime.day().month().year()) }
-                    else { Text("Set date") }
+                    else { Text(L10n.text("Set date")) }
                 }
                 .disabled(!hasValidRange).font(.system(size: 13))
-                .accessibilityLabel("Change \(title.lowercased())")
+                .accessibilityLabel(L10n.format("Change %@", String(describing: title.lowercased())))
                 if date != nil {
                     Button { date = nil } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)) }
-                        .accessibilityLabel("Clear \(title.lowercased())")
+                        .accessibilityLabel(L10n.format("Clear %@", String(describing: title.lowercased())))
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 48)
             .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14))
             if !hasValidRange || isOutsideRange {
-                Text(hasValidRange ? "Outside allowed dates" : "Resolve conflicting dates first")
+                Text(hasValidRange ? L10n.text("Outside allowed dates") : L10n.text("Resolve conflicting dates first"))
                     .font(.caption).foregroundStyle(.orange)
             }
         }
@@ -61,9 +61,9 @@ struct OptionalDateField: View {
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showingPicker = false } }
+                    ToolbarItem(placement: .cancellationAction) { Button(L10n.text("Cancel")) { showingPicker = false } }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Set date") { date = proposedDate; showingPicker = false }.disabled(!hasValidRange)
+                        Button(L10n.text("Set date")) { date = proposedDate; showingPicker = false }.disabled(!hasValidRange)
                     }
                 }
             }

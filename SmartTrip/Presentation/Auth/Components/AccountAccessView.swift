@@ -10,7 +10,10 @@ struct AccountAccessView: View {
                 coordinator: coordinator
             )
         } else {
-            SignInView(coordinator: coordinator)
+            VStack(spacing: 0) {
+                SignInView(coordinator: coordinator)
+                AppLanguagePicker().pickerStyle(.menu).padding()
+            }
         }
     }
 }

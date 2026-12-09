@@ -29,8 +29,8 @@ enum LocationSearchError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .suggestionExpired: "This suggestion is no longer available. Search again."
-        case .locationUnavailable: "Couldn't get coordinates for this location. Choose another result."
+        case .suggestionExpired: L10n.text("This suggestion is no longer available. Search again.")
+        case .locationUnavailable: L10n.text("Couldn't get coordinates for this location. Choose another result.")
         }
     }
 }

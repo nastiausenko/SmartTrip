@@ -26,12 +26,12 @@ private struct EnrichedPhoto: ViewModifier {
                     PlacePhotoImage(photo: photo, loader: loader, size: geometry.size, loadEnabled: visible, placeholder: { content }, fallback: { content })
                         .contextMenu {
                             Text(photo.author)
-                            Link("Wikimedia Commons", destination: photo.sourceURL)
+                            Link(L10n.text("Wikimedia Commons"), destination: photo.sourceURL)
                             Link(photo.license, destination: photo.licenseURL)
                             Text(photo.attribution)
-                            Text("Resized or cropped thumbnail")
+                            Text(L10n.text("Resized or cropped thumbnail"))
                         }
-                        .accessibilityLabel("Photo. Touch and hold for author, source and license.")
+                        .accessibilityLabel(L10n.text("Photo. Touch and hold for author, source and license."))
                 }
                 .allowsHitTesting(true)
             }

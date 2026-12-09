@@ -11,6 +11,9 @@ struct TripRouteMap: View {
     var routePaths: [[GeographicCoordinate]] = []
     var alwaysShowsMap = false
 
+    @Environment(\.locale) private var locale
+    @Environment(\.placeEnrichmentRepository) private var enrichment
+    @State private var geographicNames = GeographicNamesModel()
     @State private var camera: MapCameraPosition = .automatic
     @State private var showFullMap = false
 
@@ -30,13 +33,13 @@ struct TripRouteMap: View {
                     .buttonStyle(.plain)
                     .disabled(!alwaysShowsMap && stops.isEmpty && accommodation == nil && places.isEmpty)
                     .opacity(!alwaysShowsMap && stops.isEmpty && accommodation == nil && places.isEmpty ? 0 : 1)
-                    .accessibilityLabel(showsRoute ? "Open trip map" : "Open destination map")
+                    .accessibilityLabel(showsRoute ? L10n.text("Open trip map") : L10n.text("Open destination map"))
                     .padding(10)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 18))
 
             if !stops.isEmpty && stops.count < destinations.count {
-                Text("Locations are missing for \(destinations.count - stops.count) stops. Choose them in Edit Trip to complete the map.")
+                Text(L10n.format("Locations are missing for %@ stops. Choose them in Edit Trip to complete the map.", String(describing: destinations.count - stops.count)))
                     .font(.system(size: 12))
                     .foregroundStyle(TripStyle.secondary)
                     .padding(.horizontal, 10)
@@ -45,6 +48,11 @@ struct TripRouteMap: View {
         }
         .padding(4)
         .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 22))
+        .task(id: "\(destinations.hashValue):\(places.hashValue):\(locale.identifier)") {
+            await geographicNames.load(destinations.map { .destinationName($0) } + places.map { .savedPlace($0) },
+                                       language: locale.language.languageCode?.identifier ?? "en", repository: enrichment,
+                                       fetchMissing: false)
+        }
         .onChange(of: destinations, initial: true) { updateCamera() }
         .onChange(of: itineraryStops) { updateCamera() }
         .onChange(of: routePaths) { updateCamera() }
@@ -53,11 +61,11 @@ struct TripRouteMap: View {
             NavigationStack {
                 routeMap
                     .ignoresSafeArea(edges: .bottom)
-                    .navigationTitle(showsRoute ? "Trip map" : destinations.first?.name ?? "Destination map")
+                    .navigationTitle(showsRoute ? L10n.text("Trip map") : destinations.first.map { geographicNames.name(.destinationName($0)) } ?? L10n.text("Destination map"))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
-                            Button("Done") { showFullMap = false }
+                            Button(L10n.text("Done")) { showFullMap = false }
                         }
                     }
             }
@@ -69,10 +77,10 @@ struct TripRouteMap: View {
         Group {
             if !alwaysShowsMap && stops.isEmpty && accommodation == nil && places.isEmpty {
                 ContentUnavailableView {
-                    Label(destinations.isEmpty ? "No destinations yet" : "Locations not set", systemImage: "map")
+                    Label(destinations.isEmpty ? L10n.text("No destinations yet") : L10n.text("Locations not set"), systemImage: "map")
                         .font(.system(size: 16, weight: .semibold))
                 } description: {
-                    Text(showsRoute ? "Select a city from search in Edit Trip to place it on the map." : "Select a city from search when editing this destination to place it on the map.")
+                    Text(showsRoute ? L10n.text("Select a city from search in Edit Trip to place it on the map.") : L10n.text("Select a city from search when editing this destination to place it on the map."))
                         .font(.system(size: 13))
                 }
             } else {
@@ -97,13 +105,13 @@ struct TripRouteMap: View {
                     }
                     ForEach(places) { place in
                         if let onPlaceOpen {
-                            Annotation(place.name, coordinate: CLLocationCoordinate2D(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)) {
+                            Annotation(geographicNames.name(.savedPlace(place)), coordinate: CLLocationCoordinate2D(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)) {
                                 Button { onPlaceOpen(place) } label: {
                                     Image(systemName: place.category.systemImage).padding(8).foregroundStyle(.white).background(TripStyle.blue, in: Circle())
-                                }.buttonStyle(.plain).accessibilityLabel(place.name)
+                                }.buttonStyle(.plain).accessibilityLabel(geographicNames.name(.savedPlace(place)))
                             }
                         } else {
-                            Marker(place.name, systemImage: place.category.systemImage, coordinate: CLLocationCoordinate2D(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)).tint(TripStyle.blue)
+                            Marker(geographicNames.name(.savedPlace(place)), systemImage: place.category.systemImage, coordinate: CLLocationCoordinate2D(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)).tint(TripStyle.blue)
                         }
                     }
                     if accommodation == nil {
@@ -154,7 +162,7 @@ struct TripRouteMap: View {
         destinations.enumerated().compactMap { index, destination in
             guard let coordinate = destination.coordinate, coordinate.isValid else { return nil }
             return MapStop(
-                id: destination.id, name: destination.name, number: index + 1,
+                id: destination.id, name: geographicNames.name(.destinationName(destination)), number: index + 1,
                 coordinate: CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
             )
         }

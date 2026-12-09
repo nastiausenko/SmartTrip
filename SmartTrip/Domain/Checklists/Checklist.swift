@@ -4,7 +4,7 @@ enum ChecklistType: String, Codable, CaseIterable, Identifiable {
     case packing, preparation, documents, custom
     var id: String { rawValue }
     var title: String {
-        switch self { case .packing: "Packing"; case .preparation: "Preparation"; case .documents: "Documents"; case .custom: "Custom" }
+        switch self { case .packing: L10n.text("Packing"); case .preparation: L10n.text("Preparation"); case .documents: L10n.text("Documents"); case .custom: L10n.text("Custom") }
     }
     var icon: String {
         switch self { case .packing: "suitcase.rolling"; case .preparation: "checklist"; case .documents: "doc.text"; case .custom: "list.bullet.rectangle" }
@@ -20,9 +20,9 @@ struct Checklist: Identifiable, Hashable {
 
     static func defaultsForNewTrip() -> [Checklist] {
         [
-            Checklist(name: "Packing list", type: .packing),
-            Checklist(name: "Before departure", type: .preparation),
-            Checklist(name: "Documents", type: .documents, items: ["ID card", "Passport", "Tickets", "Booking confirmations", "Travel insurance"].map { ChecklistItem(name: $0, category: "Documents") })
+            Checklist(name: L10n.text("Packing list"), type: .packing),
+            Checklist(name: L10n.text("Before departure"), type: .preparation),
+            Checklist(name: L10n.text("Documents"), type: .documents, items: [L10n.text("ID card"), L10n.text("Passport"), L10n.text("Tickets"), L10n.text("Booking confirmations"), L10n.text("Travel insurance")].map { ChecklistItem(name: $0, category: L10n.text("Documents")) })
         ]
     }
 
@@ -42,7 +42,7 @@ struct Checklist: Identifiable, Hashable {
 struct ChecklistItem: Identifiable, Hashable {
     var id = UUID()
     var name: String
-    var category: String = "Other"
+    var category: String = L10n.text("Other")
     var quantity: Int?
     var note: String = ""
     var isCompleted = false
@@ -66,11 +66,11 @@ enum ChecklistError: LocalizedError {
     case invalidName, invalidItem, invalidScope, duplicateItems, notFound
     var errorDescription: String? {
         switch self {
-        case .invalidName: "Enter a checklist name."
-        case .invalidItem: "Enter an item name, category and a quantity greater than zero."
-        case .invalidScope: "Choose destinations belonging to this trip."
-        case .duplicateItems: "The checklist contains duplicate item identifiers."
-        case .notFound: "This checklist no longer exists."
+        case .invalidName: L10n.text("Enter a checklist name.")
+        case .invalidItem: L10n.text("Enter an item name, category and a quantity greater than zero.")
+        case .invalidScope: L10n.text("Choose destinations belonging to this trip.")
+        case .duplicateItems: L10n.text("The checklist contains duplicate item identifiers.")
+        case .notFound: L10n.text("This checklist no longer exists.")
         }
     }
 }

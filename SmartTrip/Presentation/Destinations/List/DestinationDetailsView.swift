@@ -78,7 +78,7 @@ struct DestinationDetailsView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             } else {
-                ContentUnavailableView("Destination unavailable", systemImage: "mappin.slash")
+                ContentUnavailableView(L10n.text("Destination unavailable"), systemImage: "mappin.slash")
             }
         }
         .background(TripStyle.background.ignoresSafeArea())
@@ -104,13 +104,13 @@ struct DestinationDetailsView: View {
                                         destinationCoordinate: destination?.coordinate, onSave: onChange)
             }
         }
-        .confirmationDialog("Delete accommodation?", isPresented: $showDeleteAccommodation, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
+        .confirmationDialog(L10n.text("Delete accommodation?"), isPresented: $showDeleteAccommodation, titleVisibility: .visible) {
+            Button(L10n.text("Delete"), role: .destructive) {
                 if let accommodationRepository, accommodationModel.delete(using: accommodationRepository) { onChange() }
             }.foregroundStyle(.red).tint(.red)
-            Button("Cancel", role: .cancel) { }
+            Button(L10n.text("Cancel"), role: .cancel) { }
         }
-        .alert("Couldn't update accommodation", isPresented: Binding(
+        .alert(L10n.text("Couldn't update accommodation"), isPresented: Binding(
             get: { accommodationModel.errorMessage != nil && !showAccommodationEditor },
             set: { if !$0 { accommodationModel.errorMessage = nil } }
         )) {
@@ -125,18 +125,18 @@ struct DestinationDetailsView: View {
                 }
             }
         }
-        .confirmationDialog("Delete destination?", isPresented: $showDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
+        .confirmationDialog(L10n.text("Delete destination?"), isPresented: $showDelete, titleVisibility: .visible) {
+            Button(L10n.text("Delete"), role: .destructive) {
                 if model.deleteDestination(id: destinationID) {
                     onChange()
                     dismiss()
                 }
             }.foregroundStyle(.red).tint(.red)
-            Button("Cancel", role: .cancel) { }
+            Button(L10n.text("Cancel"), role: .cancel) { }
         } message: {
-            Text("Delete \(destination?.name ?? "this destination") from this trip? Its saved places will also be deleted.")
+            Text(L10n.format("Delete %@ from this trip? Its saved places will also be deleted.", String(describing: destination?.name ?? L10n.text("this destination"))))
         }
-        .alert("Couldn't update destination", isPresented: Binding(
+        .alert(L10n.text("Couldn't update destination"), isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } }
         )) {
@@ -148,15 +148,15 @@ struct DestinationDetailsView: View {
         HStack {
             Button { dismiss() } label: {
                 Image(systemName: "arrow.left").frame(width: 44, height: 44)
-            }.accessibilityLabel("Back")
+            }.accessibilityLabel(L10n.text("Back"))
             Spacer()
             if destination != nil {
                 Menu {
-                    Button("Edit", systemImage: "pencil") { showEdit = true }
-                    Button("Delete", systemImage: "trash", role: .destructive) { showDelete = true }.foregroundStyle(.red).tint(.red)
+                    Button(L10n.text("Edit"), systemImage: "pencil") { showEdit = true }
+                    Button(L10n.text("Delete"), systemImage: "trash", role: .destructive) { showDelete = true }.foregroundStyle(.red).tint(.red)
                 } label: {
                     Image(systemName: "ellipsis").frame(width: 44, height: 44)
-                }.accessibilityLabel("Destination actions")
+                }.accessibilityLabel(L10n.text("Destination actions"))
             }
         }
         .font(.system(size: 21))
@@ -221,8 +221,8 @@ struct DestinationDetailsView: View {
             HStack(spacing: 14) {
                 sectionIcon("bed.double")
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Accommodation").font(.system(size: 15, weight: .semibold))
-                    Text(accommodationModel.accommodation?.name ?? "Not added")
+                    Text(L10n.text("Accommodation")).font(.system(size: 15, weight: .semibold))
+                    Text(accommodationModel.accommodation?.name ?? L10n.text("Not added"))
                         .font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
                     if let accommodation = accommodationModel.accommodation {
                         Text(accommodation.address).font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
@@ -232,15 +232,15 @@ struct DestinationDetailsView: View {
                 Spacer(minLength: 0)
                 if accommodationModel.accommodation != nil {
                     Menu {
-                        Button("Edit", systemImage: "pencil", action: editAccommodation)
-                        Button("Delete", systemImage: "trash", role: .destructive) { showDeleteAccommodation = true }.foregroundStyle(.red).tint(.red)
+                        Button(L10n.text("Edit"), systemImage: "pencil", action: editAccommodation)
+                        Button(L10n.text("Delete"), systemImage: "trash", role: .destructive) { showDeleteAccommodation = true }.foregroundStyle(.red).tint(.red)
                     } label: {
                         Image(systemName: "ellipsis").frame(width: 44, height: 44)
-                    }.accessibilityLabel("Accommodation actions")
+                    }.accessibilityLabel(L10n.text("Accommodation actions"))
                 } else {
                     Button(action: editAccommodation) {
                         Image(systemName: "plus").frame(width: 44, height: 44)
-                    }.accessibilityLabel("Add accommodation")
+                    }.accessibilityLabel(L10n.text("Add accommodation"))
                 }
             }
             .disabled(accommodationRepository == nil || accommodationSearchService == nil)
@@ -258,7 +258,7 @@ struct DestinationDetailsView: View {
             BudgetNavigationCard(trip: model.trip, destinationID: destinationID)
                 .padding(.vertical, 16)
             Divider().overlay(TripStyle.panel)
-            placeholderRow("Notes", subtitle: "No notes yet", icon: "note.text")
+            placeholderRow(L10n.text("Notes"), subtitle: L10n.text("No notes yet"), icon: "note.text")
                 .padding(.vertical, 16)
         }
         .padding(.horizontal, 16)
@@ -277,14 +277,14 @@ struct DestinationDetailsView: View {
         return HStack(spacing: 14) {
             sectionIcon("checkmark.circle")
             VStack(alignment: .leading, spacing: 7) {
-                Text("Checklists").font(.system(size: 15, weight: .semibold))
+                Text(L10n.text("Checklists")).font(.system(size: 15, weight: .semibold))
                 if items.isEmpty {
-                    Text("No items yet").font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
+                    Text(L10n.text("No items yet")).font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
                 } else {
-                    Text("\(done) of \(items.count) items").font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
+                    Text(L10n.format("%@ of %@ items", String(describing: done), String(describing: items.count))).font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
                     HStack(spacing: 10) {
                         ProgressView(value: progress)
-                        Text(progress.formatted(.percent.precision(.fractionLength(0))))
+                        Text(progress.formatted(.percent.precision(.fractionLength(0)).locale(L10n.locale)))
                             .font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
                     }
                 }
@@ -328,7 +328,7 @@ struct DestinationDetailsView: View {
             sectionIcon("mappin.and.ellipse")
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("Places")
+                Text(L10n.text("Places"))
                     .font(.system(size: 15, weight: .semibold))
 
                 Text(placesSubtitle)
@@ -348,13 +348,12 @@ struct DestinationDetailsView: View {
 
     private var placesSubtitle: String {
         guard let count = savedPlacesCount else {
-            return "Explore and save places"
+            return L10n.text("Explore and save places")
         }
 
         switch count {
-        case 0: return "No places saved"
-        case 1: return "1 saved place"
-        default: return "\(count) saved places"
+        case 0: return L10n.text("No places saved")
+        default: return L10n.count("%lld saved places", count)
         }
     }
 

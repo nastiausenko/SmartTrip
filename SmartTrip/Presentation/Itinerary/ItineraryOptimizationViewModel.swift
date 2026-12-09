@@ -27,7 +27,7 @@ import Observation
     var canApply: Bool { state == .preview && proposal != nil && !isStale && repository != nil }
     func generate(language: String) {
         guard state != .loading && state != .applied else { return }
-        guard let service else { state = .failed; errorMessage = "AI itinerary generation is unavailable."; return }
+        guard let service else { state = .failed; errorMessage = L10n.text("AI itinerary generation is unavailable."); return }
         revision = UUID(); let id = revision
         let settings = ItineraryGenerationSettings(scope: scope, selectedDate: scope == .selectedDay ? selectedDate : nil, language: language, options: options, placeSelection: placeSelection)
         proposal = nil; errorMessage = nil; isStale = false; state = .loading
@@ -40,7 +40,7 @@ import Observation
             } catch {
                 guard let self, revision == id, !Task.isCancelled else { return }
                 state = error is CancellationError ? .idle : .failed
-                errorMessage = error is CancellationError ? "Generation cancelled. You can retry manually." : error.localizedDescription
+                errorMessage = error is CancellationError ? L10n.text("Generation cancelled. You can retry manually.") : L10n.error(error)
                 task = nil
             }
         }
@@ -51,24 +51,24 @@ import Observation
     }
     func checkFreshness() {
         guard let proposal, state == .preview else { return }
-        guard let repository else { isStale = true; errorMessage = "Trip storage unavailable."; return }
+        guard let repository else { isStale = true; errorMessage = L10n.text("Trip storage unavailable."); return }
         do { try repository.validateItineraryProposal(proposal) }
-        catch { isStale = true; errorMessage = error is CancellationError ? "The session has changed. Close this preview." : "The trip has changed. Generate and review a new plan." }
+        catch { isStale = true; errorMessage = error is CancellationError ? L10n.text("The session has changed. Close this preview.") : L10n.text("The trip has changed. Generate and review a new plan.") }
     }
     func apply() -> Bool {
         guard canApply, let proposal, let repository else { return false }
         do { try repository.applyItineraryProposal(proposal); state = .applied; return true }
-        catch { errorMessage = error.localizedDescription; checkFreshness(); return false }
+        catch { errorMessage = L10n.error(error); checkFreshness(); return false }
     }
     func badges(for itemID: UUID) -> [String] {
-        let suggested = proposal?.days.flatMap(\.items).first { $0.id == itemID }?.isAISuggested == true ? ["AI suggested"] : []
+        let suggested = proposal?.days.flatMap(\.items).first { $0.id == itemID }?.isAISuggested == true ? [L10n.text("AI suggested")] : []
         return suggested + (proposal?.changes.filter { $0.activityID == itemID }.map { change in
             switch change.kind {
-            case .added: return "Added"
-            case .removed: return "Removed"
-            case .moved: return "Moved from \(change.fromDate.map { WeatherDisplay.date($0, weekday: false) } ?? "—")"
-            case .timeChanged: return "Time changed"
-            case .reordered: return "Order changed"
+            case .added: return L10n.text("Added")
+            case .removed: return L10n.text("Removed")
+            case .moved: return L10n.format("Moved from %@", String(describing: change.fromDate.map { WeatherDisplay.date($0, weekday: false) } ?? "—"))
+            case .timeChanged: return L10n.text("Time changed")
+            case .reordered: return L10n.text("Order changed")
             }
         } ?? [])
     }

@@ -133,7 +133,7 @@ final class LocalStoreFactory {
         case database(String, Int32), uncommittedGuest
 
         var errorDescription: String? {
-            "Couldn’t prepare local storage. Existing data has been preserved. Please try again."
+            L10n.text("Couldn’t prepare local storage. Existing data has been preserved. Please try again.")
         }
     }
 }

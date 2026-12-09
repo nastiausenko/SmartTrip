@@ -118,7 +118,7 @@ final class DestinationEditorViewModel {
         } catch {
             guard !Task.isCancelled, !task.isCancelled, activeSelectionID == requestID else { return }
             confirmedName = nil
-            resolutionErrorMessage = error.localizedDescription
+            resolutionErrorMessage = L10n.error(error)
         }
     }
 
@@ -146,7 +146,7 @@ final class DestinationEditorViewModel {
         } catch {
             guard !Task.isCancelled, activeSearchID == requestID else { return }
             results = []
-            searchErrorMessage = "Couldn't search for places. Try again."
+            searchErrorMessage = L10n.text("Couldn't search for places. Try again.")
         }
     }
 
@@ -160,7 +160,7 @@ final class DestinationEditorViewModel {
             saveErrorMessage = nil
             return draft
         } catch {
-            saveErrorMessage = error.localizedDescription
+            saveErrorMessage = L10n.error(error)
             return nil
         }
     }

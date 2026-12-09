@@ -12,7 +12,7 @@ struct TripReviewStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Review your trip")
+            Text(L10n.text("Review your trip"))
                 .font(.system(size: 20, weight: .bold))
 
             if let data = trip.coverPhotoData, let image = UIImage(data: data) {
@@ -31,9 +31,9 @@ struct TripReviewStepView: View {
                         .foregroundStyle(TripStyle.secondary)
                 }
                 Label(TripDateFormatting.range(start: TripSchedule().availableRange(for: trip).start, end: TripSchedule().availableRange(for: trip).end), systemImage: "calendar")
-                Label("\(trip.travelersCount) travelers", systemImage: "person.2")
+                Label(L10n.count("%lld travelers", trip.travelersCount), systemImage: "person.2")
                 if let days = TripSchedule().days(for: trip) {
-                    Label("\(days) days", systemImage: "clock")
+                    Label(L10n.count("%lld days", days), systemImage: "clock")
                 }
             }
             .font(.system(size: 15))
@@ -41,10 +41,10 @@ struct TripReviewStepView: View {
             .padding(18)
             .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 20))
 
-            Text("Destinations")
+            Text(L10n.text("Destinations"))
                 .font(.system(size: 18, weight: .semibold))
             if trip.destinations.isEmpty {
-                Text("No destinations yet. You can add them later.")
+                Text(L10n.text("No destinations yet. You can add them later."))
                     .font(.system(size: 15))
                     .foregroundStyle(TripStyle.secondary)
             } else {
@@ -52,7 +52,7 @@ struct TripReviewStepView: View {
                     DestinationCard(destination: destination, number: index + 1)
                 }
             }
-            Text("You can continue planning and update these details after creating your trip.")
+            Text(L10n.text("You can continue planning and update these details after creating your trip."))
                 .font(.system(size: 14))
                 .foregroundStyle(TripStyle.secondary)
         }

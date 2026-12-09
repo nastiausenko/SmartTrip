@@ -16,7 +16,7 @@ struct DestinationCard: View {
                 if onRemove != nil || onMoveUp != nil || onMoveDown != nil {
                     Button(action: onEdit) { content }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Edit \(destination.name)")
+                        .accessibilityLabel(L10n.format("Edit %@", String(describing: destination.name)))
                     actionsMenu(onEdit: onEdit)
                 } else {
                     if let onOpen { Button(action: onOpen) { content }.buttonStyle(.plain) }
@@ -28,7 +28,7 @@ struct DestinationCard: View {
                             .frame(width: 44, height: 44)
                     }
                     .buttonStyle(.borderless)
-                    .accessibilityLabel("Edit \(destination.name)")
+                    .accessibilityLabel(L10n.format("Edit %@", String(describing: destination.name)))
                 }
             } else {
                 content
@@ -40,11 +40,11 @@ struct DestinationCard: View {
 
     private func actionsMenu(onEdit: @escaping () -> Void) -> some View {
         Menu {
-            Button("Edit", systemImage: "pencil", action: onEdit)
-            if let onMoveUp { Button("Move up", systemImage: "arrow.up", action: onMoveUp) }
-            if let onMoveDown { Button("Move down", systemImage: "arrow.down", action: onMoveDown) }
+            Button(L10n.text("Edit"), systemImage: "pencil", action: onEdit)
+            if let onMoveUp { Button(L10n.text("Move up"), systemImage: "arrow.up", action: onMoveUp) }
+            if let onMoveDown { Button(L10n.text("Move down"), systemImage: "arrow.down", action: onMoveDown) }
             if let onRemove {
-                Button("Remove", systemImage: "trash", role: .destructive, action: onRemove).foregroundStyle(.red).tint(.red)
+                Button(L10n.text("Remove"), systemImage: "trash", role: .destructive, action: onRemove).foregroundStyle(.red).tint(.red)
             }
         } label: {
             Image(systemName: "line.3.horizontal")
@@ -52,12 +52,12 @@ struct DestinationCard: View {
                 .foregroundStyle(TripStyle.secondary)
                 .frame(width: 44, height: 44)
         }
-        .accessibilityLabel("Actions for \(destination.name)")
+        .accessibilityLabel(L10n.format("Actions for %@", String(describing: destination.name)))
     }
 
     private var content: some View {
         HStack(spacing: 12) {
-            Text(number.formatted())
+            Text(number.formatted(.number.locale(L10n.locale)))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 28, height: 28)
@@ -67,13 +67,13 @@ struct DestinationCard: View {
 
 
             VStack(alignment: .leading, spacing: 5) {
-                Text(displayName ?? destination.name)
+                GeographicName(query: .destinationName(destination))
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(TripStyle.ink)
                     .lineLimit(1)
 
                 if let country = destination.country, !country.isEmpty {
-                    Text(country)
+                    Text(L10n.countryName(country))
                         .font(.system(size: 14))
                         .lineLimit(1)
                 }
@@ -94,13 +94,13 @@ struct DestinationCard: View {
 
     private var dateText: String {
         if let arrival = destination.arrivalDate, let departure = destination.departureDate {
-            return "\(arrival.formatted(.dateTime.day().month(.abbreviated))) – \(departure.formatted(.dateTime.day().month(.abbreviated)))"
+            return "\(arrival.formatted(.dateTime.day().month(.abbreviated).locale(L10n.locale))) – \(departure.formatted(.dateTime.day().month(.abbreviated).locale(L10n.locale)))"
         } else if let arrival = destination.arrivalDate {
-            return arrival.formatted(.dateTime.day().month(.abbreviated))
+            return arrival.formatted(.dateTime.day().month(.abbreviated).locale(L10n.locale))
         } else if let departure = destination.departureDate {
-            return departure.formatted(.dateTime.day().month(.abbreviated))
+            return departure.formatted(.dateTime.day().month(.abbreviated).locale(L10n.locale))
         } else {
-            return "Dates not set"
+            return L10n.text("Dates not set")
         }
     }
 }

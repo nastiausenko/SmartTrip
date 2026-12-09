@@ -7,7 +7,7 @@ struct PlaceCard: View {
 
 
     var distance: Double? = nil
-    var distanceReference: String = "city center"
+    var distanceReference: String = L10n.text("city center")
     var priority: PlacePriority? = nil
     var tags: [String] = []
 
@@ -17,6 +17,8 @@ struct PlaceCard: View {
     var onOpen: (() -> Void)? = nil
     var onAdd: (() -> Void)? = nil
     var onPriorityChange: ((PlacePriority) -> Void)? = nil
+
+    var nameQuery: PlaceEnrichmentQuery? = nil
 
     @State private var showsPriorityOptions = false
 
@@ -35,7 +37,10 @@ struct PlaceCard: View {
             categoryImage
 
             VStack(alignment: .leading, spacing: 5) {
-                Text(name)
+                Group {
+                    if let nameQuery { GeographicName(query: nameQuery) }
+                    else { Text(name) }
+                }
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(TripStyle.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -96,7 +101,7 @@ struct PlaceCard: View {
             .buttonStyle(.plain)
             .disabled(isSaved)
             .accessibilityLabel(
-                isSaved ? "Already saved" : "Save place"
+                isSaved ? L10n.text("Already saved") : L10n.text("Save place")
             )
         } else if let onOpen {
             Button(action: onOpen) {
@@ -106,7 +111,7 @@ struct PlaceCard: View {
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Edit place")
+            .accessibilityLabel(L10n.text("Edit place"))
         }
     }
 
@@ -162,9 +167,8 @@ struct PlaceCard: View {
             .measurement(
                 width: .abbreviated,
                 usage: .road
-            )
-        )
+            ).locale(L10n.locale))
 
-        return "\(formatted) from \(distanceReference)"
+        return L10n.format("%@ from %@", String(describing: formatted), String(describing: distanceReference))
     }
 }

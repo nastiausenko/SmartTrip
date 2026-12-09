@@ -32,19 +32,19 @@ struct AccommodationEditorView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text(model.accommodation == nil ? "Add Accommodation" : "Edit Accommodation")
+                    Text(model.accommodation == nil ? L10n.text("Add Accommodation") : L10n.text("Edit Accommodation"))
                         .font(.system(size: 26, weight: .bold))
-                    Text("Search for accommodation within 30 km of this destination, then confirm its details.")
+                    Text(L10n.text("Search for accommodation within 30 km of this destination, then confirm its details."))
                         .font(.system(size: 15)).foregroundStyle(TripStyle.secondary)
-                    SearchBar(placeholder: "Search accommodation", text: $model.query, background: TripStyle.panel)
+                    SearchBar(placeholder: L10n.text("Search accommodation"), text: $model.query, background: TripStyle.panel)
                         .onSubmit { retry += 1 }
                     if model.isSearching {
-                        ProgressView("Searching…")
+                        ProgressView(L10n.text("Searching…"))
                     } else if let error = model.searchError {
                         Text(error).font(.callout).foregroundStyle(TripStyle.secondary)
-                        Button("Retry") { retry += 1 }
+                        Button(L10n.text("Retry")) { retry += 1 }
                     } else if model.hasSearched && model.results.isEmpty {
-                        Text("No accommodation found. Try another name.")
+                        Text(L10n.text("No accommodation found. Try another name."))
                             .font(.callout).foregroundStyle(TripStyle.secondary)
                     }
                     ForEach(model.results) { candidate in
@@ -64,8 +64,8 @@ struct AccommodationEditorView: View {
                             .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
                         }.buttonStyle(.plain)
                     }
-                    field("Name", text: $model.name, icon: "bed.double")
-                    field("Address", text: $model.address, icon: "mappin.and.ellipse")
+                    field(L10n.text("Name"), text: $model.name, icon: "bed.double")
+                    field(L10n.text("Address"), text: $model.address, icon: "mappin.and.ellipse")
                     if let error = model.errorMessage {
                         Text(error).font(.callout).foregroundStyle(.red)
                     }
@@ -76,7 +76,7 @@ struct AccommodationEditorView: View {
             .background(TripStyle.background.ignoresSafeArea())
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(L10n.text("Cancel")) { dismiss() }
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -86,7 +86,7 @@ struct AccommodationEditorView: View {
                         dismiss()
                     }
                 } label: {
-                    Text("Save Accommodation")
+                    Text(L10n.text("Save Accommodation"))
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity).frame(height: 54)

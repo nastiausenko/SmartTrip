@@ -17,7 +17,7 @@ struct ItineraryTimelineRow: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 6) {
                 Text(item.title).font(.headline).fixedSize(horizontal: false, vertical: true)
-                Text(category?.title ?? "Custom activity").font(.caption).foregroundStyle(TripStyle.secondary)
+                Text(category?.title ?? L10n.text("Custom activity")).font(.caption).foregroundStyle(TripStyle.secondary)
                 if item.startMinute != nil || item.durationMinutes != nil {
                     HStack(spacing: 10) {
                         if let minute = item.startMinute { Label(formatting.startTime(minute), systemImage: "clock") }

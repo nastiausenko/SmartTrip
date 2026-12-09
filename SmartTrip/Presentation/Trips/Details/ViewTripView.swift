@@ -69,13 +69,13 @@ struct ViewTripView: View {
         .navigationDestination(item: $destinationToViewID) { id in
             DestinationDetailsView(trip: trip, destinationID: id, repository: repository, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip, onChange: onChecklistChange)
         }
-        .alert("Are you sure?", isPresented: $showDeleteConfirmation) {
-            Button("Delete", role: .destructive, action: removeTrip).foregroundStyle(.red).tint(.red)
-            Button("Cancel", role: .cancel) { }
+        .alert(L10n.text("Are you sure?"), isPresented: $showDeleteConfirmation) {
+            Button(L10n.text("Delete"), role: .destructive, action: removeTrip).foregroundStyle(.red).tint(.red)
+            Button(L10n.text("Cancel"), role: .cancel) { }
         } message: {
-            Text("Delete \"\(tripNameToDelete)\"? This action cannot be undone.")
+            Text(L10n.format("Delete \"%@\"? This action cannot be undone.", String(describing: tripNameToDelete)))
         }
-        .alert("Couldn't delete trip", isPresented: $showDeleteError) {
+        .alert(L10n.text("Couldn't delete trip"), isPresented: $showDeleteError) {
             Button("OK", role: .cancel) { }
         } message: {
             Text(deleteErrorMessage)
@@ -89,7 +89,7 @@ struct ViewTripView: View {
                     .frame(width: 44, height: 44)
                     .foregroundStyle(TripStyle.ink)
             }
-            .accessibilityLabel("Back")
+            .accessibilityLabel(L10n.text("Back"))
 
             Spacer()
 
@@ -116,7 +116,7 @@ struct ViewTripView: View {
             try onDeleteTrip(trip.id)
             dismiss()
         } catch {
-            deleteErrorMessage = error.localizedDescription
+            deleteErrorMessage = L10n.error(error)
             showDeleteError = true
         }
     }
@@ -160,26 +160,25 @@ struct ViewTripView: View {
         }
         .frame(height: 210)
         .overlay(alignment: .topLeading) {
-            Label(status, systemImage: statusIcon)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(TripSchedule().status(for: trip, now: Date()).color)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(TripSchedule().status(for: trip, now: Date()).color.opacity(0.18), in: Capsule())
-                .padding(16)
+            TripStatusBadge(
+                status: TripSchedule().status(for: trip, now: Date()),
+                title: status,
+                icon: statusIcon
+            )
+            .padding(16)
         }
         .clipShape(RoundedRectangle(cornerRadius: 22))
     }
 
     private var tripSummary: some View {
         HStack(spacing: 0) {
-            summaryItem("person.2", value: trip.travelersCount.formatted(), title: "Travelers")
+            summaryItem("person.2", value: trip.travelersCount.formatted(.number.locale(L10n.locale)), title: L10n.text("Travelers"))
             summaryDivider
-            summaryItem("mappin.and.ellipse", value: trip.destinations.count.formatted(), title: "Destinations")
+            summaryItem("mappin.and.ellipse", value: trip.destinations.count.formatted(.number.locale(L10n.locale)), title: L10n.text("Destinations"))
             summaryDivider
-            summaryItem("bed.double", value: tripNights.map { $0.formatted() } ?? "—", title: "Nights")
+            summaryItem("bed.double", value: tripNights.map { $0.formatted(.number.locale(L10n.locale)) } ?? "—", title: L10n.text("Nights"))
             summaryDivider
-            summaryItem("wallet.bifold", value: budgetText ?? "—", title: "Budget")
+            summaryItem("wallet.bifold", value: budgetText ?? "—", title: L10n.text("Budget"))
         }
         .padding(.vertical, 14)
         .padding(.horizontal, 6)
@@ -211,16 +210,16 @@ struct ViewTripView: View {
     private var destinationsSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Destinations")
+                Text(L10n.text("Destinations"))
                     .font(.system(size: 18, weight: .bold))
                 Spacer()
-                Button("See all") { showDestinations = true }
+                Button(L10n.text("See all")) { showDestinations = true }
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(TripStyle.blue)
             }
 
             if destinationDetails.isEmpty {
-                Label("No destinations yet", systemImage: "mappin.and.ellipse")
+                Label(L10n.text("No destinations yet"), systemImage: "mappin.and.ellipse")
                     .font(.system(size: 14))
                     .foregroundStyle(TripStyle.secondary)
                     .frame(maxWidth: .infinity, minHeight: 90)
@@ -282,51 +281,32 @@ struct ViewTripView: View {
 
     private var additionalDetails: some View {
         VStack(spacing: 1) {
-            detailRow("Notes", subtitle: "Trip ideas, important info, links", icon: "note.text")
-            Button { showChecklists = true } label: {
-                detailRow("Checklists", subtitle: "\(trip.checklists.count) checklists", icon: "checklist")
-            }.buttonStyle(.plain)
+            TripDetailRow(
+                title: L10n.text("Notes"),
+                subtitle: L10n.text("Trip ideas, important info, links"),
+                icon: "note.text"
+            )
 
-            VStack(spacing: 8) {
-                BudgetNavigationCard(trip: trip)
-
-                HStack(spacing: 12) {
-                    ProgressView(value: 0)
-                        .tint(TripStyle.blue)
-                    Text("0%")
-                        .font(.system(size: 12))
-                        .foregroundStyle(TripStyle.secondary)
-                }
-                .padding(.leading, 52)
-                .padding(.trailing, 16)
-                .padding(.bottom, 14)
+            Button {
+                showChecklists = true
+            } label: {
+                TripDetailRow(
+                    title: L10n.text("Checklists"),
+                    subtitle: L10n.count(
+                        "%lld checklists",
+                        trip.checklists.count
+                    ),
+                    icon: "checklist"
+                )
             }
+            .buttonStyle(.plain)
+
+            BudgetNavigationCard(trip: trip)
         }
-        .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 20))
-    }
-
-    private func detailRow(_ title: String, subtitle: String, icon: String) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 23))
-                .foregroundStyle(TripStyle.blue)
-                .frame(width: 26)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.system(size: 15, weight: .semibold))
-                Text(subtitle)
-                    .font(.system(size: 12))
-                    .foregroundStyle(TripStyle.secondary)
-            }
-
-            Spacer(minLength: 0)
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(TripStyle.secondary)
-        }
-        .padding(16)
+        .background(
+            .white.opacity(0.85),
+            in: RoundedRectangle(cornerRadius: 20)
+        )
     }
 
     private var tripNights: Int? {
@@ -336,26 +316,26 @@ struct ViewTripView: View {
     private var tripDateSummary: String {
         let dates = TripDateFormatting.range(start: TripSchedule().availableRange(for: trip).start, end: TripSchedule().availableRange(for: trip).end)
         guard let days = TripSchedule().days(for: trip) else { return dates }
-        return "\(dates) · \(days) days"
+        return L10n.format("%@ · %@ days", String(describing: dates), String(describing: days))
     }
 
     private var budgetText: String? {
         trip.budgetAmount.map {
-            $0.formatted(.currency(code: trip.budgetCurrencyCode ?? Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0)))
+            $0.formatted(.currency(code: trip.budgetCurrencyCode ?? Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0)).locale(L10n.locale))
         }
     }
 
     private var status: String {
         switch TripSchedule().status(for: trip, now: Date()) {
-        case .planning: "Planning"
-        case .upcoming: "Upcoming"
-        case .inProgress: "In progress"
-        case .completed: "Completed"
+        case .planning: L10n.text("Planning")
+        case .upcoming: L10n.text("Upcoming")
+        case .inProgress: L10n.text("In progress")
+        case .completed: L10n.text("Completed")
         }
     }
 
     private var statusIcon: String {
-        status == "Completed" ? "checkmark.circle" : "calendar"
+        status == L10n.text("Completed") ? "checkmark.circle" : "calendar"
     }
 
     private var destinationDetails: [DestinationDetails] {
@@ -363,13 +343,13 @@ struct ViewTripView: View {
             let dates: String
             if let arrival = destination.arrivalDate, let departure = destination.departureDate {
                 let arrivalText = Calendar.current.isDate(arrival, equalTo: departure, toGranularity: .month)
-                    ? arrival.formatted(.dateTime.day())
-                    : arrival.formatted(.dateTime.day().month(.abbreviated))
-                dates = "\(arrivalText)–\(departure.formatted(.dateTime.day().month(.abbreviated)))"
+                    ? arrival.formatted(.dateTime.day().locale(L10n.locale))
+                    : arrival.formatted(.dateTime.day().month(.abbreviated).locale(L10n.locale))
+                dates = "\(arrivalText)–\(departure.formatted(.dateTime.day().month(.abbreviated).locale(L10n.locale)))"
             } else if let date = destination.arrivalDate ?? destination.departureDate {
-                dates = date.formatted(.dateTime.day().month(.abbreviated))
+                dates = date.formatted(.dateTime.day().month(.abbreviated).locale(L10n.locale))
             } else {
-                dates = "Dates not set"
+                dates = L10n.text("Dates not set")
             }
             return DestinationDetails(
                 id: destination.id,

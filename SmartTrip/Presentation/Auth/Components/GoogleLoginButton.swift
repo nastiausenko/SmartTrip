@@ -12,7 +12,7 @@ struct GoogleLoginButton: View {
                     .scaledToFit()
                     .frame(width: 22, height: 22)
 
-                Text("Sign in with Google")
+                Text(L10n.text("Sign in with Google"))
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(
                         Color(red: 0.12, green: 0.12, blue: 0.12)

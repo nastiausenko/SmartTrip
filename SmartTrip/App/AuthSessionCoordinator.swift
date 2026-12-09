@@ -50,7 +50,7 @@ final class AuthSessionCoordinator {
         defer { isBusy = false }
         do { activate(.authenticated(try await auth.signInWithGoogle())) }
         catch is CancellationError { }
-        catch { self.error = error.localizedDescription }
+        catch { self.error = L10n.error(error) }
     }
 
     func signOut() {
@@ -66,7 +66,7 @@ final class AuthSessionCoordinator {
             activate(.guest)
         } catch {
             activate(current)
-            self.error = "Couldn't sign out. Please try again."
+            self.error = L10n.text("Couldn't sign out. Please try again.")
         }
     }
 

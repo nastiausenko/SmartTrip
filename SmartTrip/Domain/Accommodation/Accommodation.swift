@@ -42,9 +42,9 @@ enum AccommodationError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidDetails: "Enter a name, address and valid accommodation location."
-        case .destinationNotFound: "This destination is no longer available in this trip."
-        case .identityConflict: "This accommodation belongs to another destination."
+        case .invalidDetails: L10n.text("Enter a name, address and valid accommodation location.")
+        case .destinationNotFound: L10n.text("This destination is no longer available in this trip.")
+        case .identityConflict: L10n.text("This accommodation belongs to another destination.")
         }
     }
 }

@@ -397,6 +397,46 @@ final class PlaceEnrichmentRepositoryTests: XCTestCase {
         return try JSONSerialization.data(withJSONObject: response)
     }
 
+    func testDisplayLanguageSwitchReusesIdentityAndKeepsBothLanguageCaches() async throws {
+        let repository = repository()
+        var request = query
+        request.reference = .destination(UUID())
+        var calls = 0
+        let resolution = try JSONSerialization.jsonObject(with: resolutionJSON()) as? [String: Any]
+        let photos = try JSONSerialization.jsonObject(with: photosJSON())
+        EnrichmentTestProtocol.handler = { incoming, stub in
+            calls += 1
+            let body = try? JSONSerialization.jsonObject(with: EnrichmentTestProtocol.body(incoming)) as? [String: Any]
+            let language = body?["language"] as? String
+            XCTAssertNil(body?["identificationLanguage"], "Display language must not become identification language")
+            XCTAssertEqual(body?["name"] as? String, "paris")
+            if calls == 2 {
+                XCTAssertEqual(body?["entityId"] as? String, self.entityID.uuidString)
+            }
+            var response = resolution ?? [:]
+            response["enrichment"] = photos
+            response["localizedName"] = language == "uk" ? "Париж" : "Paris"
+            response["description"] = ["description": language == "uk" ? "Столиця Франції" : "Capital of France",
+                                       "url": "https://\(language ?? "en").wikipedia.org/wiki/Paris", "language": language ?? "en"]
+            do { stub.finish(data: try JSONSerialization.data(withJSONObject: response)) }
+            catch { XCTFail("Invalid fixture: \(error)") }
+        }
+        request.language = "uk"
+        let ukrainian = try await repository.details(for: request)
+        request.language = "en"
+        let english = try await repository.details(for: request)
+        request.language = "uk"
+        let cached = try await repository.details(for: request)
+        XCTAssertEqual(calls, 2)
+        XCTAssertEqual(ukrainian?.localizedName, "Париж")
+        XCTAssertEqual(english?.localizedName, "Paris")
+        XCTAssertEqual(cached?.description, "Столиця Франції")
+        XCTAssertEqual(repository.cachedName(for: request, language: "en"), "Paris")
+        XCTAssertEqual(repository.cachedName(for: request, language: "uk"), "Париж")
+        XCTAssertEqual(ukrainian?.identity, english?.identity)
+        repository.invalidate()
+    }
+
     private func resolutionJSON(status: String = "resolved") throws -> Data {
         let candidate: [String: Any] = ["entityId": entityID.uuidString, "qid": "Q90", "name": "Paris", "kind": "city", "countryCode": "FR", "adminQids": [], "adminNames": []]
         var resolution: [String: Any] = ["status": status, "candidates": status == "notFound" ? [] : [candidate]]

@@ -8,25 +8,25 @@ struct ChecklistForm: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Name", text: $draft.name)
-                TextField("Description", text: $draft.description, axis: .vertical)
-                Picker("Type", selection: $draft.type) {
+                TextField(L10n.text("Name"), text: $draft.name)
+                TextField(L10n.text("Description"), text: $draft.description, axis: .vertical)
+                Picker(L10n.text("Type"), selection: $draft.type) {
                     ForEach(ChecklistType.allCases) { type in Label(type.title, systemImage: type.icon).tag(type) }
                 }
             }
-            .navigationTitle("Checklist")
+            .navigationTitle(L10n.text("Checklist"))
             .navigationBarTitleDisplayMode(.inline)
             .scrollContentBackground(.hidden)
             .background(TripStyle.background)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L10n.text("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        do { try onSave(draft); dismiss() } catch { self.error = error.localizedDescription }
+                    Button(L10n.text("Save")) {
+                        do { try onSave(draft); dismiss() } catch { self.error = L10n.error(error) }
                     }.disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
-            .alert("Couldn't save checklist", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            .alert(L10n.text("Couldn't save checklist"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) { }
             } message: { Text(error ?? "") }
         }.tint(TripStyle.blue)
@@ -51,16 +51,16 @@ struct ChecklistItemForm: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Item name", text: $draft.name)
-                    TextField("Category", text: $draft.category)
-                    Toggle("Quantity", isOn: Binding(get: { draft.quantity != nil }, set: { draft.quantity = $0 ? 1 : nil }))
+                    TextField(L10n.text("Item name"), text: $draft.name)
+                    TextField(L10n.text("Category"), text: $draft.category)
+                    Toggle(L10n.text("Quantity"), isOn: Binding(get: { draft.quantity != nil }, set: { draft.quantity = $0 ? 1 : nil }))
                     if let quantity = draft.quantity {
-                        Stepper("Quantity: \(quantity)", value: Binding(get: { draft.quantity ?? 1 }, set: { draft.quantity = $0 }), in: 1...Int.max)
+                        Stepper(L10n.format("Quantity: %@", String(describing: quantity)), value: Binding(get: { draft.quantity ?? 1 }, set: { draft.quantity = $0 }), in: 1...Int.max)
                     }
-                    TextField("Note", text: $draft.note, axis: .vertical)
+                    TextField(L10n.text("Note"), text: $draft.note, axis: .vertical)
                 }
-                Section("Applies to") {
-                    Toggle("General", isOn: Binding(get: { draft.isGeneral }, set: {
+                Section(L10n.text("Applies to")) {
+                    Toggle(L10n.text("General"), isOn: Binding(get: { draft.isGeneral }, set: {
                         draft.isGeneral = $0
                         if $0 { draft.destinationIDs = [] }
                     }))
@@ -72,25 +72,25 @@ struct ChecklistItemForm: View {
                             }))
                         }
                         if draft.destinationIDs.isEmpty {
-                            Text(allowsDetachedScope ? "Destination removed" : "Choose at least one destination").foregroundStyle(TripStyle.secondary)
+                            Text(allowsDetachedScope ? L10n.text("Destination removed") : L10n.text("Choose at least one destination")).foregroundStyle(TripStyle.secondary)
                         }
                     }
                 }
             }
             .scrollContentBackground(.hidden)
             .background(TripStyle.background)
-            .navigationTitle("Checklist item")
+            .navigationTitle(L10n.text("Checklist item"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L10n.text("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        do { try onSave(draft); dismiss() } catch { self.error = error.localizedDescription }
+                    Button(L10n.text("Save")) {
+                        do { try onSave(draft); dismiss() } catch { self.error = L10n.error(error) }
                     }.disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         || (!draft.isGeneral && draft.destinationIDs.isEmpty && !allowsDetachedScope))
                 }
             }
-            .alert("Couldn't save item", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            .alert(L10n.text("Couldn't save item"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) { }
             } message: { Text(error ?? "") }
         }.tint(TripStyle.blue)

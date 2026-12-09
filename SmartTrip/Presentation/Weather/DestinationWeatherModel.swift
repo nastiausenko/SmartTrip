@@ -15,12 +15,12 @@ final class DestinationWeatherModel {
         requestID = id
         weather = nil; message = nil; canRetry = false; isLoading = false
         guard let coordinate = destination.coordinate, coordinate.isValid else {
-            message = "Location not set"; return
+            message = L10n.text("Location not set"); return
         }
         guard destination.arrivalDate != nil, destination.departureDate != nil else {
-            message = "Stay dates not set"; return
+            message = L10n.text("Stay dates not set"); return
         }
-        guard let service else { message = "Weather unavailable"; return }
+        guard let service else { message = L10n.text("Weather unavailable"); return }
         isLoading = true
         defer { if requestID == id { isLoading = false } }
         do {
@@ -29,7 +29,7 @@ final class DestinationWeatherModel {
             weather = result
         } catch {
             guard requestID == id, !Task.isCancelled else { return }
-            message = error.localizedDescription; canRetry = true
+            message = L10n.error(error); canRetry = true
         }
     }
 }

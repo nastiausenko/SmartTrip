@@ -31,11 +31,11 @@ enum AuthenticationError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .configuration: "Google sign-in isn't configured. You can continue as a guest."
-        case .unavailablePresenter: "Couldn't open Google sign-in. Please try again."
-        case .missingCredential, .failed: "Couldn't sign in. Please try again."
-        case .sessionChanged: "Your session has changed. Please sign in again."
-        case .network: "Couldn't connect. Check your internet connection and try again."
+        case .configuration: L10n.text("Google sign-in isn't configured. You can continue as a guest.")
+        case .unavailablePresenter: L10n.text("Couldn't open Google sign-in. Please try again.")
+        case .missingCredential, .failed: L10n.text("Couldn't sign in. Please try again.")
+        case .sessionChanged: L10n.text("Your session has changed. Please sign in again.")
+        case .network: L10n.text("Couldn't connect. Check your internet connection and try again.")
         }
     }
 }

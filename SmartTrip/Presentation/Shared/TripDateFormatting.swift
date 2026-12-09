@@ -4,13 +4,13 @@ enum TripDateFormatting {
     static func range(start: Date?, end: Date?) -> String {
         switch (start, end) {
         case let (start?, end?):
-            "\(start.formatted(.dateTime.day().month(.abbreviated))) – \(end.formatted(.dateTime.day().month(.abbreviated).year()))"
+            "\(start.formatted(.dateTime.day().month(.abbreviated).locale(L10n.locale))) – \(end.formatted(.dateTime.day().month(.abbreviated).year().locale(L10n.locale)))"
         case let (start?, nil):
-            "From \(start.formatted(.dateTime.day().month(.abbreviated).year()))"
+            L10n.format("From %@", String(describing: start.formatted(.dateTime.day().month(.abbreviated).year().locale(L10n.locale))))
         case let (nil, end?):
-            "Until \(end.formatted(.dateTime.day().month(.abbreviated).year()))"
+            L10n.format("Until %@", String(describing: end.formatted(.dateTime.day().month(.abbreviated).year().locale(L10n.locale))))
         case (nil, nil):
-            "Dates not set"
+            L10n.text("Dates not set")
         }
     }
 }

@@ -79,7 +79,7 @@ final class BackendPackingListGenerationService: PackingListGenerationService {
                 isGeneral: item.destinationRefs.isEmpty, destinationIDs: item.destinationRefs.compactMap { refs[$0] }
             )
         }
-        return Checklist(name: String(localized: "Packing list"), type: .packing, items: items)
+        return Checklist(name: L10n.text("Packing list"), type: .packing, items: items)
     }
 
     private func invalidDraft(_ reason: String) -> PackingListGenerationError {

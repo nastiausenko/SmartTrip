@@ -25,7 +25,7 @@ struct TripSchedule {
     func validateEditedDate(_ date: Date?, original: Date?, now: Date = Date()) throws {
         guard let date, original.map({ calendar.isDate($0, inSameDayAs: date) }) != true else { return }
         guard calendar.startOfDay(for: date) >= calendar.startOfDay(for: now) else {
-            throw Conflict(destinationIDs: [], message: "Dates cannot be before today.")
+            throw Conflict(destinationIDs: [], message: L10n.text("Dates cannot be before today."))
         }
     }
 
@@ -39,23 +39,23 @@ struct TripSchedule {
         let start = trip.startDate.map(calendar.startOfDay)
         let end = trip.endDate.map(calendar.startOfDay)
         if !isValid(startDate: start, endDate: end) {
-            result.append(Conflict(destinationIDs: [], message: "The trip end date cannot be before its start date."))
+            result.append(Conflict(destinationIDs: [], message: L10n.text("The trip end date cannot be before its start date.")))
         }
         var previous: (date: Date, name: String, id: UUID, label: String)?
         for destination in trip.destinations {
-            for (label, value) in [("arrival", destination.arrivalDate), ("departure", destination.departureDate)] {
+            for (label, value) in [(L10n.text("arrival"), destination.arrivalDate), (L10n.text("departure"), destination.departureDate)] {
                 guard let value else { continue }
                 let day = calendar.startOfDay(for: value)
                 if let start, day < start {
-                    result.append(Conflict(destinationIDs: [destination.id], message: "\(destination.name): \(label) \(formatted(day)) is before the trip start \(formatted(start))."))
+                    result.append(Conflict(destinationIDs: [destination.id], message: L10n.format("%@: %@ %@ is before the trip start %@.", String(describing: destination.name), String(describing: label), String(describing: formatted(day)), String(describing: formatted(start)))))
                 }
                 if let end, day > end {
-                    result.append(Conflict(destinationIDs: [destination.id], message: "\(destination.name): \(label) \(formatted(day)) is after the trip end \(formatted(end))."))
+                    result.append(Conflict(destinationIDs: [destination.id], message: L10n.format("%@: %@ %@ is after the trip end %@.", String(describing: destination.name), String(describing: label), String(describing: formatted(day)), String(describing: formatted(end)))))
                 }
                 if let previous, day < previous.date {
                     let message = previous.id == destination.id
-                        ? "\(destination.name): departure cannot be before arrival \(formatted(previous.date))."
-                        : "\(destination.name): \(label) \(formatted(day)) is before \(previous.name)'s \(previous.label) on \(formatted(previous.date)). Stays may share only the transfer day."
+                        ? L10n.format("%@: departure cannot be before arrival %@.", String(describing: destination.name), String(describing: formatted(previous.date)))
+                        : L10n.format("%@: %@ %@ is before %@'s %@ on %@. Stays may share only the transfer day.", String(describing: destination.name), String(describing: label), String(describing: formatted(day)), String(describing: previous.name), String(describing: previous.label), String(describing: formatted(previous.date)))
                     result.append(Conflict(destinationIDs: [previous.id, destination.id], message: message))
                 }
                 if previous == nil || day >= (previous?.date ?? day) {
@@ -137,6 +137,7 @@ struct TripSchedule {
 
     private func formatted(_ date: Date) -> String {
         let formatter = DateFormatter()
+        formatter.locale = L10n.locale
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         formatter.dateStyle = .medium

@@ -94,6 +94,13 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
             return cached.value
         }
         EnrichmentDiagnostics.event("repository", "enrichment_cache", detail: "source=backend kind=\(body.kind) language=\(body.language)")
+        var identifiedQuery = query
+        if identifiedQuery.knownIdentity == nil,
+           let reference = query.reference, let binding = bindings[reference],
+           binding.signature == body.associationKey, binding.expiresAt > now() {
+            identifiedQuery.knownIdentity = binding.identity
+        }
+        let requestBody = try PlaceResolveRequestDTO(identifiedQuery)
         let key = Key.details(body)
         try checkCooldown(key)
         let payload = try await requests.value(for: key) { [self] in
@@ -107,7 +114,7 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
             do {
                 try checkActive()
                 try checkCooldown(key)
-                let dto = try await client.json(Response.self, path: "/api/v1/place-enrichment/enrich", method: .post, body: body)
+                let dto = try await client.json(Response.self, path: "/api/v1/place-enrichment/enrich", method: .post, body: requestBody)
                 try checkActive()
                 let resolution = try PlaceResolveResponseDTO(resolution: dto.resolution).domain()
                 EnrichmentDiagnostics.event("repository", "enrichment_response", detail: "resolution=\(dto.resolution.status) entity_id=\(dto.resolution.entityId?.uuidString ?? "none") localized_name=\(dto.localizedName != nil) photos=\((dto.enrichment?.photos.additional.count ?? 0) + (dto.enrichment?.photos.primary == nil ? 0 : 1))")

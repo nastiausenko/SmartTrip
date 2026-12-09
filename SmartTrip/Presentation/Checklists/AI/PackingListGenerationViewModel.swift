@@ -61,7 +61,7 @@ final class PackingListGenerationViewModel: Identifiable {
                 self.task = nil
             } catch {
                 guard let self, self.requestID == id, !Task.isCancelled else { return }
-                self.state = error is CancellationError ? .idle : .failure(error.localizedDescription)
+                self.state = error is CancellationError ? .idle : .failure(L10n.error(error))
                 self.task = nil
             }
         }
@@ -92,7 +92,7 @@ final class PackingListGenerationViewModel: Identifiable {
             guard let current = try repository.fetchTrip(id: trip.id) else { throw TripRepositoryError.tripNotFound }
             currentDestinations = current.destinations
             updateInvalidDestinations()
-        } catch { saveError = error.localizedDescription }
+        } catch { saveError = L10n.error(error) }
     }
 
     func updateDraftItem(_ item: ChecklistItem) throws {
@@ -111,7 +111,7 @@ final class PackingListGenerationViewModel: Identifiable {
 
     func addSelectedItems(createIfMissing: Bool = false) {
         guard !isSaving, !isLoading, saveResult == nil, !selectedItemIDs.isEmpty, let draft else { return }
-        guard let repository else { saveError = "Couldn't access the trip storage."; return }
+        guard let repository else { saveError = L10n.text("Couldn't access the trip storage."); return }
         isSaving = true
         saveError = nil
         needsCreationConfirmation = false
@@ -131,7 +131,7 @@ final class PackingListGenerationViewModel: Identifiable {
         } catch let PackingListAdditionError.invalidDestinations(ids) {
             invalidDestinationItemIDs.formUnion(ids)
             saveError = PackingListAdditionError.invalidDestinations(ids).localizedDescription
-        } catch { saveError = error.localizedDescription }
+        } catch { saveError = L10n.error(error) }
     }
 
     private func updateInvalidDestinations() {

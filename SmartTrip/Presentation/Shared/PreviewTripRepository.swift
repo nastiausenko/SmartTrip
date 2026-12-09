@@ -16,7 +16,7 @@ final class PreviewTripRepository: TripRepository {
             ?? trip.checklists.first { $0.type == .packing }
         let plan = try PackingListAdditionPlan(items: items, existingNames: checklist?.items.map(\.name) ?? [], destinationIDs: Set(trip.destinations.map(\.id)))
         guard checklist != nil || createIfMissing else { throw PackingListAdditionError.packingListMissing }
-        if checklist == nil { checklist = Checklist(name: "Packing list", type: .packing) }
+        if checklist == nil { checklist = Checklist(name: L10n.text("Packing list"), type: .packing) }
         guard var checklist else { throw ChecklistError.notFound }
         checklist.items.append(contentsOf: plan.items)
         try saveChecklist(checklist, tripID: tripID)

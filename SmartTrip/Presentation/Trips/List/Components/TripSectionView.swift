@@ -34,7 +34,7 @@ struct TripSectionView: View {
                     }
                 } label: {
                     if !trips.isEmpty {
-                        Text("See all")
+                        Text(L10n.text("See all"))
                             .font(.system(size: 14))
                     }
                 }

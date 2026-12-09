@@ -31,7 +31,7 @@ final class DestinationsViewModel {
             try persist(updated)
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = L10n.error(error)
             return false
         }
     }
@@ -42,7 +42,7 @@ final class DestinationsViewModel {
             trip = updated
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = L10n.error(error)
         }
     }
 
@@ -59,7 +59,7 @@ final class DestinationsViewModel {
             try persist(updated)
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = L10n.error(error)
             return false
         }
     }

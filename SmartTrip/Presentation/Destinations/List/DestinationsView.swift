@@ -49,7 +49,7 @@ struct DestinationsView: View {
                         Button {
                             destinationToDelete = destination
                         } label: {
-                            Label("Delete", systemImage: "trash")
+                            Label(L10n.text("Delete"), systemImage: "trash")
                         }
                         .tint(.red)
                     }
@@ -62,7 +62,7 @@ struct DestinationsView: View {
                 }
             } footer: {
                 if !model.trip.destinations.isEmpty {
-                    Text("Touch and hold a stop to drag it to a new position. Swipe left to delete. Changes are saved automatically.")
+                    Text(L10n.text("Touch and hold a stop to drag it to a new position. Swipe left to delete. Changes are saved automatically."))
                         .font(.system(size: 13))
                         .foregroundStyle(TripStyle.secondary)
                 }
@@ -76,11 +76,11 @@ struct DestinationsView: View {
         .overlay {
             if model.trip.destinations.isEmpty {
                 ContentUnavailableView {
-                    Label("No destinations yet", systemImage: "mappin.and.ellipse")
+                    Label(L10n.text("No destinations yet"), systemImage: "mappin.and.ellipse")
                 } description: {
-                    Text("Plan your route, one stop at a time.")
+                    Text(L10n.text("Plan your route, one stop at a time."))
                 } actions: {
-                    Button("Add destination") { showAddDestination = true }
+                    Button(L10n.text("Add destination")) { showAddDestination = true }
                 }
             }
         }
@@ -90,8 +90,8 @@ struct DestinationsView: View {
                     Image(systemName: "arrow.left")
                         .frame(width: 44, height: 44)
                 }
-                .accessibilityLabel("Back")
-                Text("Destinations")
+                .accessibilityLabel(L10n.text("Back"))
+                Text(L10n.text("Destinations"))
                     .font(.system(size: 26, weight: .bold))
                     .foregroundStyle(TripStyle.ink)
                 Spacer()
@@ -99,7 +99,7 @@ struct DestinationsView: View {
                     Image(systemName: "plus")
                         .frame(width: 44, height: 44)
                 }
-                .accessibilityLabel("Add destination")
+                .accessibilityLabel(L10n.text("Add destination"))
             }
             .font(.system(size: 20))
             .buttonStyle(.plain)
@@ -126,19 +126,19 @@ struct DestinationsView: View {
                 onSaveDestination: model.saveDestination
             )
         }
-        .confirmationDialog("Delete destination?", isPresented: Binding(
+        .confirmationDialog(L10n.text("Delete destination?"), isPresented: Binding(
             get: { destinationToDelete != nil },
             set: { if !$0 { destinationToDelete = nil } }
         ), titleVisibility: .visible, presenting: destinationToDelete) { destination in
-            Button("Delete \(destination.name)", role: .destructive) {
+            Button(L10n.format("Delete %@", String(describing: destination.name)), role: .destructive) {
                 model.deleteDestination(id: destination.id)
                 destinationToDelete = nil
             }.foregroundStyle(.red).tint(.red)
-            Button("Cancel", role: .cancel) { destinationToDelete = nil }
+            Button(L10n.text("Cancel"), role: .cancel) { destinationToDelete = nil }
         } message: { destination in
-            Text("Delete \(destination.name) from this trip? Its saved places will also be deleted.")
+            Text(L10n.format("Delete %@ from this trip? Its saved places will also be deleted.", String(describing: destination.name)))
         }
-        .alert("Couldn't save changes", isPresented: Binding(
+        .alert(L10n.text("Couldn't save changes"), isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } }
         )) {

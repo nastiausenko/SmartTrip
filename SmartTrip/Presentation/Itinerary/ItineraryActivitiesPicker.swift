@@ -39,14 +39,14 @@ struct ItineraryActivitiesPicker: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
-                    Text("Add activities").font(.title2.bold())
+                    Text(L10n.text("Add activities")).font(.title2.bold())
                     Text(WeatherDisplay.date(day.date, weekday: true) + ", " + WeatherDisplay.date(day.date, weekday: false)).foregroundStyle(TripStyle.secondary)
-                    TripSegmentedControl(options: ActivitiesTab.allCases, selection: $tab) { $0.rawValue }
-                    SearchBar(placeholder: "Search places", text: tab == .saved ? $places.savedSearchText : $places.searchText, background: TripStyle.panel)
+                    TripSegmentedControl(options: ActivitiesTab.allCases, selection: $tab) { L10n.text($0.rawValue) }
+                    SearchBar(placeholder: L10n.text("Search places"), text: tab == .saved ? $places.savedSearchText : $places.searchText, background: TripStyle.panel)
                     if tab == .saved {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
-                                PlaceFilterChip(title: "All", usesSoftSelection: true, isSelected: places.savedPriorities.isEmpty) { places.savedPriorities = [] }
+                                PlaceFilterChip(title: L10n.text("All"), usesSoftSelection: true, isSelected: places.savedPriorities.isEmpty) { places.savedPriorities = [] }
                                 ForEach(PlacePriority.allCases) { priority in
                                     PlaceFilterChip(title: priority.title, systemImage: priority.systemImage, accentColor: priority.color, usesSoftSelection: true, isSelected: places.savedPriorities.contains(priority)) {
                                         places.savedPriorities = [priority]
@@ -57,31 +57,31 @@ struct ItineraryActivitiesPicker: View {
                         ForEach(places.filteredSavedPlaces) { place in
                             let item = selection.item(for: place)
                             Button { selection.toggle(item) } label: {
-                                PlaceCard(name: place.name, address: place.address, category: place.category, priority: place.priority, isSelected: selection.isSelected(item))
+                                PlaceCard(name: place.name, address: place.address, category: place.category, priority: place.priority, isSelected: selection.isSelected(item), nameQuery: .savedPlace(place))
                             }.buttonStyle(.plain).accessibilityAddTraits(selection.isSelected(item) ? .isSelected : [])
                         }
-                        if places.filteredSavedPlaces.isEmpty { Text("No matching saved places").foregroundStyle(TripStyle.secondary) }
+                        if places.filteredSavedPlaces.isEmpty { Text(L10n.text("No matching saved places")).foregroundStyle(TripStyle.secondary) }
                     } else {
-                        if places.isSearching { ProgressView("Finding places…") }
-                        if let message = places.searchError { Text(message); Button("Retry") { retry += 1 } }
-                        if searchService == nil { Text("Search unavailable") }
+                        if places.isSearching { ProgressView(L10n.text("Finding places…")) }
+                        if let message = places.searchError { Text(message); Button(L10n.text("Retry")) { retry += 1 } }
+                        if searchService == nil { Text(L10n.text("Search unavailable")) }
                         ForEach(places.results) { candidate in
                             let saved = places.savedPlace(matching: candidate)
                             let item = selection.item(for: candidate, saved: saved)
                             Button { selection.toggle(item) } label: {
-                                PlaceCard(name: candidate.name, address: candidate.address, category: candidate.category, priority: saved?.priority, isSelected: selection.isSelected(item))
+                                PlaceCard(name: candidate.name, address: candidate.address, category: candidate.category, priority: saved?.priority, isSelected: selection.isSelected(item), nameQuery: PlaceEnrichmentQuery(name: candidate.name, kind: .place, coordinate: candidate.coordinate, reference: candidate.providerPlaceID.map { .mapKitPlace($0) }))
                             }.buttonStyle(.plain).accessibilityAddTraits(selection.isSelected(item) ? .isSelected : [])
                         }
-                        if places.hasSearched && places.results.isEmpty { Text("No places found").foregroundStyle(TripStyle.secondary) }
+                        if places.hasSearched && places.results.isEmpty { Text(L10n.text("No places found")).foregroundStyle(TripStyle.secondary) }
                     }
                     if let message = error ?? places.errorMessage { Text(message).foregroundStyle(.orange).font(.caption) }
                 }.padding(24)
             }.background(TripStyle.background.ignoresSafeArea()).foregroundStyle(TripStyle.ink).tint(TripStyle.blue)
-                .toolbar { Button("Cancel") { dismiss() } }
+                .toolbar { Button(L10n.text("Cancel")) { dismiss() } }
                 .safeAreaInset(edge: .bottom) {
-                    Button("Add activities (\(selection.selected.count))") {
+                    Button(L10n.format("Add activities (%@)", String(describing: selection.selected.count))) {
                         do { try repository.addItineraryItems(selection.selected, day: day, tripID: tripID); onSave(); dismiss() }
-                        catch { self.error = error.localizedDescription }
+                        catch { self.error = L10n.error(error) }
                     }.font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 54).background(TripStyle.blue, in: Capsule()).disabled(selection.selected.isEmpty).opacity(selection.selected.isEmpty ? 0.5 : 1).padding(.horizontal, 24).padding(.vertical, 12).background(TripStyle.background)
                 }
         }

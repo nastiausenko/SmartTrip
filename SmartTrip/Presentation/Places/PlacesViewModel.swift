@@ -64,7 +64,7 @@ final class PlacesViewModel {
             savedPlaces = try repository.fetchPlaces(tripID: tripID, destinationID: destinationID)
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = L10n.error(error)
         }
     }
     
@@ -76,7 +76,7 @@ final class PlacesViewModel {
         searchError = nil
         
         guard let center, center.isValid else {
-            searchError = "Set the destination's city location before searching for places."
+            searchError = L10n.text("Set the destination's city location before searching for places.")
             return
         }
         
@@ -119,7 +119,7 @@ final class PlacesViewModel {
                 return
             }
             
-            searchError = error.localizedDescription
+            searchError = L10n.error(error)
         }
     }
     
@@ -151,6 +151,7 @@ final class PlacesViewModel {
                 
                 let searchableValues = [
                     place.name,
+                    localized(place.name, coordinate: place.coordinate),
                     place.address ?? ""
                 ] + place.tags
                 
@@ -215,7 +216,7 @@ final class PlacesViewModel {
         text
             .folding(
                 options: [.caseInsensitive, .diacriticInsensitive],
-                locale: .current
+                locale: L10n.locale
             )
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -283,7 +284,7 @@ final class PlacesViewModel {
         do {
             try repository.savePlace(place, tripID: tripID)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = L10n.error(error)
             return false
         }
         
@@ -296,7 +297,7 @@ final class PlacesViewModel {
         do {
             try repository.deletePlace(id: place.id, tripID: tripID, destinationID: destinationID)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = L10n.error(error)
             return false
         }
         

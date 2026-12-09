@@ -51,11 +51,11 @@ enum ItineraryGenerationError: LocalizedError {
     case invalidContext, invalidResponse, staleProposal, accessDenied, recommendationsUnavailable
     var errorDescription: String? {
         switch self {
-        case .invalidContext: "Check destination dates, time zone and itinerary context."
-        case .invalidResponse: "The itinerary proposal couldn't be verified."
-        case .staleProposal: "The trip has changed. Generate and review a new proposal."
-        case .recommendationsUnavailable: "No suitable recommendations could be verified. Try again or use My places."
-        case .accessDenied: "Sign in to generate an itinerary."
+        case .invalidContext: L10n.text("Check destination dates, time zone and itinerary context.")
+        case .invalidResponse: L10n.text("The itinerary proposal couldn't be verified.")
+        case .staleProposal: L10n.text("The trip has changed. Generate and review a new proposal.")
+        case .recommendationsUnavailable: L10n.text("No suitable recommendations could be verified. Try again or use My places.")
+        case .accessDenied: L10n.text("Sign in to generate an itinerary.")
         }
     }
 }

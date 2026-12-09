@@ -18,7 +18,7 @@ extension SwiftDataTripRepository {
         let plan = try PackingListAdditionPlan(items: items, existingNames: (existing?.items ?? []).map(\.name), destinationIDs: destinationIDs)
         guard existing != nil || createIfMissing else { throw PackingListAdditionError.packingListMissing }
         let additions = plan.items
-        let record = existing ?? ChecklistRecord(id: UUID(), tripID: tripID, name: String(localized: "Packing list"),
+        let record = existing ?? ChecklistRecord(id: UUID(), tripID: tripID, name: L10n.text("Packing list"),
             description: "", type: ChecklistType.packing.rawValue, sortIndex: records.count)
         let result = PackingListAdditionResult(checklistID: record.stableID, addedCount: additions.count, skippedCount: plan.skippedCount)
         guard !additions.isEmpty else { return result }

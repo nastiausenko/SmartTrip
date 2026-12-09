@@ -7,7 +7,7 @@ struct PlaceCategoryFilter: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 PlaceFilterChip(
-                    title: "All",
+                    title: L10n.text("All"),
                     isSelected: selection.isEmpty
                 ) {
                     selection.removeAll()

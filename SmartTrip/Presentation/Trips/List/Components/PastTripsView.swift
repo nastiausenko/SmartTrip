@@ -6,11 +6,11 @@ struct PastTripsView: View {
 
     var body: some View {
         TripSectionView(
-            title: "Past trips",
+            title: L10n.text("Past trips"),
             trips: trips,
             emptyIcon: "photo",
-            emptyTitle: "No past trips yet",
-            emptyMessage: "Your travel memories will appear here.",
+            emptyTitle: L10n.text("No past trips yet"),
+            emptyMessage: L10n.text("Your travel memories will appear here."),
             onOpenTrip: onOpenTrip
         )
     }
