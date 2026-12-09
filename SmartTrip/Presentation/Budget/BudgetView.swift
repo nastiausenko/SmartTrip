@@ -580,6 +580,7 @@ struct ExpenseForm: View {
 struct BudgetNavigationCard: View {
     let trip: TripPlan
     var destinationID: UUID?
+    var isEmbedded = false
 
     @Environment(\.budgetRepository) private var repository
     @State private var state: BudgetState?
@@ -647,6 +648,7 @@ struct BudgetNavigationCard: View {
                     title: L10n.text("Budget"),
                     subtitle: subtitle,
                     icon: "wallet.bifold",
+                    contentPadding: isEmbedded ? 0 : 16,
                 )
 
                 if let progress {
@@ -680,9 +682,10 @@ struct BudgetNavigationCard: View {
                     : TripStyle.secondary,
             )
         }
-        .padding(.leading, 56)
-        .padding(.trailing, 16)
-        .padding(.bottom, 16)
+        .padding(.leading, isEmbedded ? 40 : 56)
+        .padding(.trailing, isEmbedded ? 0 : 16)
+        .padding(.top, isEmbedded ? 12 : 0)
+        .padding(.bottom, isEmbedded ? 0 : 16)
     }
 
     private func loadBudget() {

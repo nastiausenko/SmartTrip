@@ -65,6 +65,8 @@ struct DestinationDetailsView: View {
                         showsRoute: false,
                         accommodation: accommodationModel.accommodation,
                         places: savedPlaces,
+                        showsFrame: false,
+                        height: 148,
                     )
                     DestinationItineraryCard(
                         destination: destination,
@@ -91,7 +93,6 @@ struct DestinationDetailsView: View {
                             service: weatherService,
                         )
                     }
-                    placesCard(destination)
                     planningCard
                 }
                 .padding(.horizontal, 16)
@@ -131,6 +132,8 @@ struct DestinationDetailsView: View {
                     searchService: accommodationSearchService,
                     destinationCoordinate: destination?.coordinate,
                     onSave: onChange,
+                    destination: destination,
+                    fallbackImage: tripCoverImage,
                 )
             }
         }
@@ -211,6 +214,9 @@ struct DestinationDetailsView: View {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     cityName(geographicNames.name(.destinationName(destination))).fixedSize()
+                    if let country = destination.country, !country.isEmpty {
+                        Text("·").font(TripStyle.pageSubtitleFont).foregroundStyle(TripStyle.ink)
+                    }
                     country(destination.country).fixedSize()
                 }
                 VStack(alignment: .leading, spacing: 6) {
@@ -220,7 +226,7 @@ struct DestinationDetailsView: View {
             }
             if destination.arrivalDate != nil || destination.departureDate != nil {
                 Label(staySummary(destination), systemImage: "calendar")
-                    .font(.system(size: 14))
+                    .font(TripStyle.pageMetadataFont)
                     .foregroundStyle(TripStyle.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -228,15 +234,15 @@ struct DestinationDetailsView: View {
     }
 
     private func cityName(_ name: String) -> some View {
-        Text(name).font(.system(size: 27, weight: .bold))
+        Text(name).font(TripStyle.pageTitleFont)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
     private func country(_ country: String?) -> some View {
         if let country, !country.isEmpty {
-            Label(country, systemImage: "mappin.circle")
-                .font(.system(size: 14)).foregroundStyle(TripStyle.secondary)
+            Text(L10n.countryName(country))
+                .font(TripStyle.pageSubtitleFont).foregroundStyle(TripStyle.ink)
         }
     }
 
@@ -262,6 +268,10 @@ struct DestinationDetailsView: View {
 
     private var planningCard: some View {
         VStack(spacing: 0) {
+            if let destination {
+                placesCard(destination).padding(.vertical, 16)
+                Divider().overlay(TripStyle.panel)
+            }
             HStack(spacing: 14) {
                 sectionIcon("bed.double")
                 VStack(alignment: .leading, spacing: 4) {
@@ -289,6 +299,11 @@ struct DestinationDetailsView: View {
                     }.accessibilityLabel(L10n.text("Add accommodation"))
                 }
             }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard accommodationRepository != nil, accommodationSearchService != nil else { return }
+                editAccommodation()
+            }
             .disabled(accommodationRepository == nil || accommodationSearchService == nil)
             .padding(.vertical, 16)
             Divider().overlay(TripStyle.panel)
@@ -301,7 +316,7 @@ struct DestinationDetailsView: View {
                 .buttonStyle(.plain)
                 .padding(.vertical, 16)
             Divider().overlay(TripStyle.panel)
-            BudgetNavigationCard(trip: model.trip, destinationID: destinationID)
+            BudgetNavigationCard(trip: model.trip, destinationID: destinationID, isEmbedded: true)
                 .padding(.vertical, 16)
             Divider().overlay(TripStyle.panel)
             placeholderRow(L10n.text("Notes"), subtitle: L10n.text("No notes yet"), icon: "note.text")
@@ -391,8 +406,6 @@ struct DestinationDetailsView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(TripStyle.secondary)
         }
-        .padding(16)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
     }
 
     private var placesSubtitle: String {

@@ -10,6 +10,8 @@ struct TripRouteMap: View {
     var itineraryStops: [ItineraryMapStop] = []
     var routePaths: [[GeographicCoordinate]] = []
     var alwaysShowsMap = false
+    var showsFrame = true
+    var height: CGFloat = 170
 
     @Environment(\.locale) private var locale
     @Environment(\.placeEnrichmentRepository) private var enrichment
@@ -20,7 +22,7 @@ struct TripRouteMap: View {
     var body: some View {
         VStack(spacing: 8) {
             routeMap
-                .frame(height: 170)
+                .frame(height: height)
                 .overlay(alignment: .bottomTrailing) {
                     Button { updateCamera(); showFullMap = true } label: {
                         Image(systemName: "map")
@@ -49,8 +51,8 @@ struct TripRouteMap: View {
                 .padding(.bottom, 6)
             }
         }
-        .padding(4)
-        .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 22)).tripShadow()
+        .padding(showsFrame ? 4 : 0)
+        .background(showsFrame ? Color.white.opacity(0.85) : .clear, in: RoundedRectangle(cornerRadius: 22)).tripShadow()
         .task(id: "\(destinations.hashValue):\(places.hashValue):\(locale.identifier)") {
             await geographicNames.load(
                 destinations.map { .destinationName($0) } + places.map { .savedPlace($0) },

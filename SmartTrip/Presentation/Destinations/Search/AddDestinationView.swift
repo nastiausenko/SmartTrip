@@ -35,18 +35,7 @@ struct AddDestinationView: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 20, weight: .regular))
-                        .foregroundStyle(TripStyle.secondary)
-                        .frame(width: 44, height: 44, alignment: .leading)
-                }
-                .accessibilityLabel(L10n.text("Close"))
-                .padding(.horizontal, 24)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
+                SheetCloseHeader()
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
@@ -181,15 +170,7 @@ struct AddDestinationView: View {
             )
             .accessibilityLabel(L10n.text("Destination"))
             .onSubmit { searchRetry += 1 }
-            .overlay(alignment: .topLeading) {
-                GeometryReader { field in
-                    if showsSearchPopup {
-                        searchPopup
-                            .frame(width: field.size.width, alignment: .leading)
-                            .offset(y: field.size.height + 4)
-                    }
-                }
-            }
+            .modifier(SearchDropdown(isPresented: showsSearchPopup) { searchPopup })
         }
     }
 
@@ -199,33 +180,16 @@ struct AddDestinationView: View {
     }
 
     private var searchPopup: some View {
-        VStack(spacing: 0) {
-            if let message = editor.searchErrorMessage {
-                HStack(alignment: .top, spacing: 12) {
-                    Text(message)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    Button(L10n.text("Retry")) { searchRetry += 1 }
-                }
-                .font(.system(size: 14))
-                .padding(14)
-            } else if editor.results.isEmpty {
-                Text(L10n.text("No places found."))
-                    .font(.system(size: 14))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
-            } else {
-                searchSuggestions
+        LocationSearchSuggestions(
+            results: editor.results,
+            error: editor.searchErrorMessage,
+            emptyMessage: L10n.text("No places found."),
+            retry: { searchRetry += 1 },
+            select: { item in
+                destinationFocused = false
+                Task { await editor.select(item) }
             }
-        }
-        .frame(maxWidth: .infinity)
-        .background(Color(uiColor: .systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay {
-            RoundedRectangle(cornerRadius: 14)
-                .stroke(TripStyle.secondary.opacity(0.2), lineWidth: 1)
-        }
-        .tripShadow()
+        )
     }
 
     private var stayDates: some View {
@@ -309,42 +273,7 @@ struct AddDestinationView: View {
         .font(.system(size: 16))
     }
 
-    private var searchSuggestions: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(editor.results) { item in
-                    Button {
-                        destinationFocused = false
-                        Task { await editor.select(item) }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.name)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(TripStyle.ink)
-                                .lineLimit(1)
 
-                            if let address = item.address ?? item.country {
-                                Text(address)
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(TripStyle.secondary)
-                                    .lineLimit(2)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-                        .frame(minHeight: 64)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    Divider()
-                }
-            }
-        }
-        .frame(height: min(CGFloat(editor.results.count) * 76, 240))
-        .scrollDismissesKeyboard(.never)
-    }
 }
 
 #if DEBUG

@@ -4,6 +4,7 @@ struct TripDetailRow: View {
     let title: String
     let subtitle: String
     let icon: String
+    var contentPadding: CGFloat = 16
 
     var body: some View {
         HStack(spacing: 14) {
@@ -28,7 +29,7 @@ struct TripDetailRow: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(TripStyle.secondary)
         }
-        .padding(16)
+        .padding(contentPadding)
         .contentShape(Rectangle())
     }
 }

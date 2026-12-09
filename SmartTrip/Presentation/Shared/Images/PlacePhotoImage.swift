@@ -21,10 +21,14 @@ struct PlacePhotoImage<Placeholder: View, Fallback: View>: View {
         scale: scale,
     ) }
     private var currentImage: UIImage? {
-        if loadedRequest == request, let image {
+        if isSamePhoto, let image {
             return image
         }
         return photo.flatMap { loader.cachedImage(for: $0, size: size, scale: scale) }
+    }
+
+    private var isSamePhoto: Bool {
+        loadedRequest?.id == request.id && loadedRequest?.url == request.url
     }
 
     private struct Request: Hashable {
@@ -52,10 +56,11 @@ struct PlacePhotoImage<Placeholder: View, Fallback: View>: View {
                 return
             }
             EnrichmentDiagnostics.event("photo_image", "start", detail: "photo_present=\(photo != nil)")
-            if loadedRequest != request {
+            // Keep the displayed photo while adapting to layout or keyboard size changes.
+            if !isSamePhoto {
                 image = nil
-                loadedRequest = request
             }
+            loadedRequest = request
             failed = false
             guard let photo else {
                 EnrichmentDiagnostics.event("photo_image", "fallback", detail: "reason=no_photo")

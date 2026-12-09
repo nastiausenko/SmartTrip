@@ -1,10 +1,17 @@
 import SwiftUI
 
 enum TripStyle {
+    static let pageTitleFont = Font.system(size: 27, weight: .bold)
+    static let pageSubtitleFont = Font.system(size: 14, weight: .medium)
+    static let pageMetadataFont = Font.system(size: 14)
+
     static let background = Color(red: 0.96, green: 0.98, blue: 1)
     static let panel = Color(red: 0.92, green: 0.96, blue: 1)
     static let ink = Color(red: 0.04, green: 0.07, blue: 0.18)
     static let secondary = Color(red: 0.44, green: 0.52, blue: 0.67)
+    static let selectedDayBackground = Color(red: 227.0 / 255, green: 242.0 / 255, blue: 253.0 / 255)
+    static let selectedDayText = Color(red: 0.02, green: 0.39, blue: 0.61)
+    static let selectedDayAccent = Color(red: 0, green: 159.0 / 255, blue: 232.0 / 255)
     static let blue = Color(red: 0.16, green: 0.58, blue: 0.94)
 
     static let aiGradient = LinearGradient(

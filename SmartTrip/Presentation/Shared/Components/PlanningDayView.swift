@@ -4,6 +4,7 @@ struct PlanningDayView: View {
     let date: String
     let weather: DailyWeather?
 
+    var isCompact = false
     var isSelected = false
     var activityCount = 0
     var outsideStay = false
@@ -30,7 +31,7 @@ struct PlanningDayView: View {
         VStack(spacing: 6) {
             Text(dateTitle)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(TripStyle.ink)
+                .foregroundStyle(isSelected ? TripStyle.selectedDayText : TripStyle.ink)
                 .lineLimit(1)
 
             weatherContent
@@ -38,12 +39,12 @@ struct PlanningDayView: View {
             activityStatus
         }
         .frame(width: 94)
-        .padding(.vertical, 12)
+        .padding(.vertical, isCompact ? 6 : 8)
         .background {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .fill(
                     isSelected
-                        ? TripStyle.panel
+                        ? TripStyle.selectedDayBackground
                         : Color.white,
                 )
         }
@@ -51,7 +52,7 @@ struct PlanningDayView: View {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .strokeBorder(
                     isSelected
-                        ? Color.white.opacity(0.95)
+                        ? TripStyle.selectedDayAccent.opacity(0.4)
                         : TripStyle.secondary.opacity(0.12),
                     lineWidth: 1,
                 )
@@ -107,10 +108,10 @@ struct PlanningDayView: View {
                 Text(
                     L10n.count("%lld activities", activityCount),
                 )
-                .foregroundStyle(TripStyle.blue)
+                .foregroundStyle(TripStyle.selectedDayText)
             } else {
-                Text("—")
-                    .foregroundStyle(TripStyle.secondary)
+                Text(L10n.count("%lld activities", 0))
+                    .foregroundStyle(TripStyle.secondary.opacity(0.7))
                     .accessibilityLabel(L10n.text("No activities planned"))
             }
         }
@@ -126,6 +127,7 @@ struct PlanningDayView: View {
 struct PlanningDayStrip: View {
     let model: ItineraryViewModel
     let weather: StayWeather?
+    var isCompact = false
     let select: (String) -> Void
 
     var body: some View {
@@ -141,6 +143,7 @@ struct PlanningDayStrip: View {
                                 weather: weather?.days.first {
                                     $0.date == date
                                 },
+                                isCompact: isCompact,
                                 isSelected: date == model.selectedDate,
                                 activityCount: activityCount(for: date),
                                 outsideStay: !model.dates.contains(date),

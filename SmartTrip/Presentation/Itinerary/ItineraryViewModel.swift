@@ -54,7 +54,7 @@ final class ItineraryViewModel {
     func duration(_ minutes: Int) -> String {
         let formatter = DateComponentsFormatter(); formatter
             .calendar = { var calendar = Calendar.current; calendar.locale = L10n.locale; return calendar }(); formatter
-            .unitsStyle = .abbreviated; formatter.allowedUnits = [
+            .unitsStyle = .short; formatter.allowedUnits = [
                 .hour,
                 .minute,
             ]

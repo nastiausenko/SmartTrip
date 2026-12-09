@@ -48,6 +48,7 @@ struct DestinationItineraryCard: View {
                 PlanningDayStrip(
                     model: model,
                     weather: weatherModel.weather,
+                    isCompact: true,
                 ) { date in
                     model.selectedDate = date
                     route = ItineraryCardRoute(date: date)
@@ -98,41 +99,20 @@ struct DestinationItineraryCard: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Label(L10n.text("Itinerary"), systemImage: "calendar")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(TripStyle.ink)
-
-            if hasStayDates {
-                plannedDaysBadge
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L10n.text("Itinerary"))
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(TripStyle.ink)
+                if hasStayDates {
+                    Text(L10n.format("%@ of %@ days planned", String(model.plannedDays), String(model.dates.count)))
+                        .font(.system(size: 12))
+                        .foregroundStyle(TripStyle.secondary)
+                }
             }
-
             Spacer(minLength: 4)
-
             weatherButton
-
             aiButton
         }
-    }
-
-    private var plannedDaysBadge: some View {
-        Text("\(model.plannedDays)/\(model.dates.count)")
-            .font(.system(size: 12, weight: .semibold))
-            .monospacedDigit()
-            .foregroundStyle(
-                model.plannedDays == model.dates.count
-                    ? TripStyle.blue
-                    : TripStyle.secondary,
-            )
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .background(TripStyle.panel, in: Capsule())
-            .accessibilityLabel(
-                L10n.format(
-                    "%@ of %@ days planned",
-                    String(describing: model.plannedDays),
-                    String(describing: model.dates.count),
-                ),
-            )
     }
 
     // MARK: - Weather button
@@ -149,17 +129,16 @@ struct DestinationItineraryCard: View {
                 if weatherModel.isLoading {
                     ProgressView()
                         .controlSize(.small)
-                } else if weatherModel.weather != nil {
-                    WeatherIcon(condition: 1, size: 23)
                 } else {
                     Image(systemName: "cloud.sun")
+                        .symbolRenderingMode(.monochrome)
                         .font(.system(size: 23))
-                        .foregroundStyle(TripStyle.secondary)
+                        .foregroundStyle(TripStyle.blue)
                 }
             }
-            .frame(width: 44, height: 44)
+            .frame(width: 40, height: 40)
             .background(
-                TripStyle.weatherGradient,
+                TripStyle.panel,
                 in: RoundedRectangle(cornerRadius: 12),
             )
             .contentShape(
@@ -187,7 +166,7 @@ struct DestinationItineraryCard: View {
     }
 
     private var aiButton: some View {
-        AIButton(accessibilityTitle: L10n.text("Plan with AI"), action: openOptimization)
+        AIButton(accessibilityTitle: L10n.text("Plan with AI"), action: openOptimization, size: 40)
             .disabled(!canOptimize)
             .opacity(canOptimize ? 1 : 0.45)
     }
@@ -302,15 +281,22 @@ struct ItineraryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text(L10n.text("Itinerary")).font(.system(size: 27, weight: .bold))
-                Label { GeographicName(query: .destinationName(destination)) } icon: {
-                    Image(systemName: "mappin.circle")
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(L10n.text("Itinerary"))
+                        .font(TripStyle.pageTitleFont)
+                        .fixedSize()
+                    Text("·").font(TripStyle.pageSubtitleFont).foregroundStyle(TripStyle.ink)
+                    GeographicName(query: .destinationName(destination))
+                    .font(TripStyle.pageSubtitleFont)
+                    .foregroundStyle(TripStyle.ink)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 }
                 Label(
                     TripDateFormatting.range(start: destination.arrivalDate, end: destination.departureDate),
                     systemImage: "calendar",
                 )
-                .font(.subheadline).foregroundStyle(TripStyle.secondary)
+                .font(TripStyle.pageMetadataFont).foregroundStyle(TripStyle.secondary)
                 if let error = model.error {
                     Text(error).foregroundStyle(.orange)
                     Button(L10n.text("Retry itinerary")) { load() }
@@ -324,7 +310,7 @@ struct ItineraryView: View {
                     )
                 } else {
                     PlanningDayStrip(model: model, weather: weatherModel.weather) { model.selectedDate = $0 }
-                        .padding(8).background(.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow(.weather)
+
                     itineraryMap
                     PlanningWeatherStatus(model: weatherModel) { Task { await weatherModel.load(
                         destination: destination,
@@ -338,7 +324,7 @@ struct ItineraryView: View {
                     }
                     timeline
                     VStack(alignment: .leading, spacing: 12) {
-                        Label(L10n.text("Day notes"), systemImage: "note.text").font(.headline)
+                        Text(L10n.text("Day notes")).font(.headline)
                         Text(
                             model.selectedDay?.notes.isEmpty == false ? model.selectedDay?.notes ?? "" : L10n
                                 .text("No notes for this day"),
@@ -350,7 +336,7 @@ struct ItineraryView: View {
                             in: RoundedRectangle(cornerRadius: 20),
                         ).tripShadow()
                 }
-            }.padding(16).padding(.bottom, 20)
+            }.padding(.horizontal, 16).padding(.bottom, 36)
         }
         .background(alignment: .top) {
             CornerPhotoBackground(photo: destinationPhoto, fallbackImage: fallbackImage)
@@ -477,20 +463,20 @@ struct ItineraryView: View {
                 itineraryStops: planning.stops(for: model.selectedDay),
                 routePaths: planning.route?.paths ?? [],
                 alwaysShowsMap: true,
+                showsFrame: false,
             )
-            HStack {
-                Label(
-                    planning.route
-                        .map { Measurement(value: $0.distanceMeters, unit: UnitLength.meters).formatted(.measurement(
-                            width: .abbreviated,
-                            usage: .road,
-                        ).locale(L10n.locale)) } ?? "—",
-                    systemImage: "figure.walk",
-                )
-                Spacer()
+            if model.selectedDay?.items.isEmpty == false {
+            HStack(spacing: 0) {
+                Label(planning.route.map { route in
+                    let unit: UnitLength = route.distanceMeters >= 1000 ? .kilometers : .meters
+                    return Measurement(value: route.distanceMeters, unit: UnitLength.meters).converted(to: unit)
+                        .formatted(.measurement(width: .abbreviated, usage: .asProvided).locale(L10n.locale))
+                } ?? "—", systemImage: "figure.walk")
+                .frame(maxWidth: .infinity)
                 Label(planning.route.map { model.duration(Int($0.travelSeconds / 60)) } ?? "—", systemImage: "clock")
-                Spacer()
+                    .frame(maxWidth: .infinity)
                 Label(planning.route == nil ? "—" : "\(model.selectedDay?.items.count ?? 0)", systemImage: "mappin")
+                    .frame(maxWidth: .infinity)
             }
             .font(.caption)
             .foregroundStyle(TripStyle.secondary)
@@ -498,6 +484,7 @@ struct ItineraryView: View {
             .background(TripStyle.panel, in: Capsule())
             .overlay { Capsule().strokeBorder(.white.opacity(0.95), lineWidth: 1) }
             .tripShadow(.raised)
+            }
             if planning.stops(for: model.selectedDay)
                 .count <
                 (model.selectedDay?.items.count ?? 0)
@@ -520,17 +507,17 @@ struct ItineraryView: View {
                     .disabled(!canOptimize)
                     .opacity(canOptimize ? 1 : 0.45)
             }
-            .padding(.bottom, 12)
+            .padding(.bottom, 6)
             let items = model.selectedDay?.items.sorted { $0.sortIndex < $1.sortIndex } ?? []
             if items.isEmpty {
                 Text(L10n.text("No activities planned for this day")).font(.callout)
                     .foregroundStyle(TripStyle.secondary).frame(maxWidth: .infinity).padding(
                         .vertical,
-                        20,
+                        12,
                     )
             }
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                HStack(alignment: .top, spacing: 14) {
+                HStack(alignment: .center, spacing: 14) {
                     ItineraryTimelineRow(
                         item: item,
                         category: planning.places.first { $0.id == item.savedPlaceID }?.category ?? item.placeCategory,
@@ -592,10 +579,11 @@ struct ItineraryView: View {
             Button { activityDraft = ItineraryActivityDraft(item: nil) } label: { Label(
                 L10n.text("Add activities"),
                 systemImage: "plus",
-            ).font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity).padding(14)
-                .background(TripStyle.blue, in: Capsule()).tripShadow() }
+            ).font(.headline)
+                .foregroundStyle(repository == nil || currentDay == nil ? TripStyle.secondary : .white)
+                .frame(maxWidth: .infinity).padding(14)
+                .background(repository == nil || currentDay == nil ? TripStyle.panel : TripStyle.blue, in: Capsule()) }
                 .buttonStyle(.plain).disabled(repository == nil || currentDay == nil)
-                .opacity(repository == nil || currentDay == nil ? 0.45 : 1)
         }.padding(16).frame(maxWidth: .infinity).background(.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
     }
 }
