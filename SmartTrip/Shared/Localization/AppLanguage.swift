@@ -12,7 +12,7 @@ nonisolated enum AppLanguage: String, CaseIterable, Identifiable {
 }
 
 @Observable
-nonisolated final class AppLocalization: @unchecked Sendable {
+final nonisolated class AppLocalization: @unchecked Sendable {
     static let shared = AppLocalization()
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let storedLanguage: OSAllocatedUnfairLock<AppLanguage>
@@ -30,6 +30,7 @@ nonisolated final class AppLocalization: @unchecked Sendable {
             }
         }
     }
+
     static let preferenceKey = "appLanguage"
     var locale: Locale { language.locale }
 
@@ -41,7 +42,7 @@ nonisolated final class AppLocalization: @unchecked Sendable {
     }
 }
 
-// SwiftUI and Foundation strings resolve through the same observable language state.
+/// SwiftUI and Foundation strings resolve through the same observable language state.
 nonisolated enum L10n {
     static var locale: Locale { AppLocalization.shared.locale }
     static var languageCode: String { AppLocalization.shared.language.rawValue }
@@ -50,13 +51,18 @@ nonisolated enum L10n {
             .flatMap(Bundle.init(path:)) ?? .main
         return bundle.localizedString(forKey: key, value: key, table: "Localizable")
     }
+
     static func format(_ key: String, _ arguments: String...) -> String {
         String(format: text(key), locale: locale, arguments: arguments.map { $0 as NSString })
     }
+
     static func countryName(_ name: String) -> String {
-        guard let code = countryCodes[name.lowercased()] else { return name }
+        guard let code = countryCodes[name.lowercased()] else {
+            return name
+        }
         return locale.localizedString(forRegionCode: code) ?? name
     }
+
     private static let countryCodes: [String: String] = {
         var result: [String: String] = [:]
         for region in Locale.Region.isoRegions {
@@ -68,15 +74,21 @@ nonisolated enum L10n {
         }
         return result
     }()
+
     static func error(_ error: Error) -> String {
         if let error = error as? URLError {
-            return text(error.code == .timedOut ? "The request timed out. Please try again." : "Couldn't connect. Check your internet connection and try again.")
+            return text(
+                error
+                    .code == .timedOut ? "The request timed out. Please try again." :
+                    "Couldn't connect. Check your internet connection and try again.",
+            )
         }
         if let error = error as? LocalizedError, let description = error.errorDescription {
             return description
         }
         return text("Something went wrong. Please try again.")
     }
+
     static func count(_ key: String, _ count: Int) -> String {
         String(format: text(key), locale: locale, arguments: [Int64(count)])
     }

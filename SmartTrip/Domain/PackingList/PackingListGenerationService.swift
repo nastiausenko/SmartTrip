@@ -6,7 +6,7 @@ protocol PackingListGenerationService {
         for trip: TripPlan,
         language: String,
         activities: [PackingActivity],
-        calendar: Calendar
+        calendar: Calendar,
     ) async throws -> Checklist
 }
 
@@ -28,7 +28,8 @@ enum PackingListGenerationError: Error, LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .invalidContext: L10n.text("Check the trip's destinations, dates and duration before generating a packing list.")
+        case .invalidContext: L10n
+            .text("Check the trip's destinations, dates and duration before generating a packing list.")
         case .incompleteResponse: L10n.text("Packing list generation ended before completion. Please try again.")
         case .invalidResponse: L10n.text("The generated packing list couldn't be verified. Please try again.")
         case .notConfigured: L10n.text("AI packing list generation is not configured.")

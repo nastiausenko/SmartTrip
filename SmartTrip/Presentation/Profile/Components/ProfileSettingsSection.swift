@@ -10,14 +10,14 @@ struct ProfileSettingsSection<Content: View>: View {
         .background {
             RoundedRectangle(
                 cornerRadius: 22,
-                style: .continuous
+                style: .continuous,
             )
             .fill(.white)
             .shadow(
                 color: TripStyle.ink.opacity(0.04),
                 radius: 12,
                 x: 0,
-                y: 4
+                y: 4,
             )
         }
     }

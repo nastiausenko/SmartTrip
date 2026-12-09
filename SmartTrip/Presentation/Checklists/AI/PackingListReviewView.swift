@@ -16,7 +16,7 @@ struct PackingListReviewView: View {
                         Button(L10n.text("Select all"), action: model.selectAll)
                         Button(L10n.text("Deselect all"), action: model.deselectAll)
                     } label: { Image(systemName: "ellipsis.circle").frame(width: 44, height: 44) }
-                    .accessibilityLabel(L10n.text("Item selection"))
+                        .accessibilityLabel(L10n.text("Item selection"))
                 }
                 if let message = model.saveError {
                     Label(message, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(.orange)
@@ -29,7 +29,8 @@ struct PackingListReviewView: View {
                             itemRow(item)
                             if model.invalidDestinationItemIDs.contains(item.id) {
                                 HStack {
-                                    Label(L10n.text("Destinations changed"), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                                    Label(L10n.text("Destinations changed"), systemImage: "exclamationmark.triangle")
+                                        .foregroundStyle(.orange)
                                     Spacer()
                                     Button(L10n.text("Fix destinations")) {
                                         var repair = item
@@ -39,12 +40,16 @@ struct PackingListReviewView: View {
                                     }
                                 }.font(.caption)
                             }
-                            if item.id != items.last?.id { Divider().padding(.leading, 36) }
+                            if item.id != items.last?.id {
+                                Divider().padding(.leading, 36)
+                            }
                         }
                     }
                     .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : .white,
-                                in: RoundedRectangle(cornerRadius: 20))
+                    .background(
+                        colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : .white,
+                        in: RoundedRectangle(cornerRadius: 20),
+                    )
                 }
             }.padding(20)
         }
@@ -55,12 +60,16 @@ struct PackingListReviewView: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
                 if !model.invalidDestinationItemIDs.isDisjoint(with: model.selectedItemIDs) {
-                    Text(L10n.text("Fix destinations or deselect the highlighted items.")).font(.caption).foregroundStyle(.orange)
+                    Text(L10n.text("Fix destinations or deselect the highlighted items.")).font(.caption)
+                        .foregroundStyle(.orange)
                 }
                 Button { model.addSelectedItems() } label: {
                     HStack {
-                        if model.isSaving { ProgressView().tint(.white) }
-                        Text(L10n.format("Add selected items (%@)", String(describing: model.selectedItemIDs.count))).font(.headline)
+                        if model.isSaving {
+                            ProgressView().tint(.white)
+                        }
+                        Text(L10n.format("Add selected items (%@)", String(describing: model.selectedItemIDs.count)))
+                            .font(.headline)
                     }.frame(maxWidth: .infinity).padding(.vertical, 10)
                 }
                 .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
@@ -71,9 +80,13 @@ struct PackingListReviewView: View {
         .sheet(item: $repairing) { item in
             ChecklistItemForm(draft: item, destinations: model.currentDestinations, onSave: model.updateDraftItem)
         }
-        .confirmationDialog(L10n.text("Create packing list?"), isPresented: $model.needsCreationConfirmation, titleVisibility: .visible) {
+        .confirmationDialog(
+            L10n.text("Create packing list?"),
+            isPresented: $model.needsCreationConfirmation,
+            titleVisibility: .visible,
+        ) {
             Button(L10n.text("Create packing list and add items")) { model.addSelectedItems(createIfMissing: true) }
-            Button(L10n.text("Cancel"), role: .cancel) { }
+            Button(L10n.text("Cancel"), role: .cancel) {}
         } message: { Text(L10n.text("This trip doesn't have a packing list. Create one for the selected items?")) }
     }
 
@@ -98,8 +111,13 @@ struct PackingListReviewView: View {
                     if item.isGeneral {
                         Label(L10n.text("General"), systemImage: "globe").font(.caption).foregroundStyle(.secondary)
                     } else {
-                        ForEach(model.currentDestinations.filter { item.destinationIDs.contains($0.id) }) { destination in
-                            Label { GeographicName(query: .destinationName(destination)) } icon: { Image(systemName: "mappin") }.font(.caption).foregroundStyle(TripStyle.blue)
+                        ForEach(
+                            model.currentDestinations
+                                .filter { item.destinationIDs.contains($0.id) },
+                        ) { destination in
+                            Label { GeographicName(query: .destinationName(destination)) } icon: {
+                                Image(systemName: "mappin")
+                            }.font(.caption).foregroundStyle(TripStyle.blue)
                         }
                     }
                 }

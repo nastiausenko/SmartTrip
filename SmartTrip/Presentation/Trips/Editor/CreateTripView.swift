@@ -1,5 +1,5 @@
 //
-//  NewTrip.swift
+//  CreateTripView.swift
 //  SmartTrip
 //
 //  Created by Анастасія on 18.09.2026.
@@ -19,7 +19,7 @@ struct CreateTripView: View {
         self.locationSearchService = locationSearchService
         _editor = State(initialValue: TripEditorViewModel(
             trip: TripPlan(name: "", travelersCount: 2),
-            onSave: onCreateTrip
+            onSave: onCreateTrip,
         ))
     }
 
@@ -35,9 +35,12 @@ struct CreateTripView: View {
                                 .font(.system(size: 26, weight: .bold))
                                 .foregroundStyle(TripStyle.ink)
 
-                            Text(currentStep == 1 ? L10n.text("Let's plan your next adventure") : L10n.text("What's the plan?"))
-                                .font(.system(size: 16))
-                                .foregroundStyle(TripStyle.secondary)
+                            Text(
+                                currentStep == 1 ? L10n.text("Let's plan your next adventure") : L10n
+                                    .text("What's the plan?"),
+                            )
+                            .font(.system(size: 16))
+                            .foregroundStyle(TripStyle.secondary)
                         }
 
                         if currentStep == 1 {
@@ -63,9 +66,13 @@ struct CreateTripView: View {
             .toolbar(.hidden, for: .navigationBar)
             .alert(L10n.text("Couldn't save trip"), isPresented: Binding(
                 get: { editor.errorMessage != nil },
-                set: { if !$0 { editor.errorMessage = nil } }
+                set: {
+                    if !$0 {
+                        editor.errorMessage = nil
+                    }
+                },
             )) {
-                Button("OK", role: .cancel) { }
+                Button("OK", role: .cancel) {}
             } message: {
                 Text(editor.errorMessage ?? "")
             }
@@ -123,7 +130,7 @@ struct CreateTripView: View {
 }
 
 #if DEBUG
-#Preview {
-    CreateTripView(locationSearchService: PreviewLocationSearchService(), onCreateTrip: { _ in })
-}
+    #Preview {
+        CreateTripView(locationSearchService: PreviewLocationSearchService(), onCreateTrip: { _ in })
+    }
 #endif

@@ -20,12 +20,16 @@ struct AddDestinationView: View {
         searchService: any LocationSearchService,
         destination: DestinationPlan? = nil,
         trip: TripPlan? = nil,
-        onSaveDestination: @escaping (DestinationPlan) throws -> Void
+        onSaveDestination: @escaping (DestinationPlan) throws -> Void,
     ) {
         self.searchService = searchService
         self.onSaveDestination = onSaveDestination
         isEditing = destination != nil
-        _editor = State(initialValue: DestinationEditorViewModel(destination: destination, searchService: searchService, trip: trip))
+        _editor = State(initialValue: DestinationEditorViewModel(
+            destination: destination,
+            searchService: searchService,
+            trip: trip,
+        ))
     }
 
     var body: some View {
@@ -70,11 +74,16 @@ struct AddDestinationView: View {
                                 .frame(width: 34)
                                 .padding(.top, 3)
 
-                            Text(L10n.text("You can always add transportation, accommodation, places to visit and more details after creating your trip."))
-                                .font(.system(size: 15))
-                                .foregroundStyle(TripStyle.secondary)
-                                .lineSpacing(4)
-                                .fixedSize(horizontal: false, vertical: true)
+                            Text(
+                                L10n
+                                    .text(
+                                        "You can always add transportation, accommodation, places to visit and more details after creating your trip.",
+                                    ),
+                            )
+                            .font(.system(size: 15))
+                            .foregroundStyle(TripStyle.secondary)
+                            .lineSpacing(4)
+                            .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(18)
@@ -123,25 +132,37 @@ struct AddDestinationView: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(TripStyle.background)
         .task(id: "\(destinationFocused):\(searchRetry):\(editor.searchText)") {
-            if destinationFocused { await editor.search() }
+            if destinationFocused {
+                await editor.search()
+            }
         }
         .onChange(of: destinationFocused) {
-            if !destinationFocused { editor.dismissSuggestions() }
+            if !destinationFocused {
+                editor.dismissSuggestions()
+            }
         }
         .onDisappear { editor.cancel() }
         .alert(L10n.text("Couldn't get location"), isPresented: Binding(
             get: { editor.resolutionErrorMessage != nil },
-            set: { if !$0 { editor.resolutionErrorMessage = nil } }
+            set: {
+                if !$0 {
+                    editor.resolutionErrorMessage = nil
+                }
+            },
         )) {
-            Button("OK", role: .cancel) { }
+            Button("OK", role: .cancel) {}
         } message: {
             Text(editor.resolutionErrorMessage ?? "")
         }
         .alert(L10n.text("Couldn't save destination"), isPresented: Binding(
             get: { editor.saveErrorMessage != nil },
-            set: { if !$0 { editor.saveErrorMessage = nil } }
+            set: {
+                if !$0 {
+                    editor.saveErrorMessage = nil
+                }
+            },
         )) {
-            Button("OK", role: .cancel) { }
+            Button("OK", role: .cancel) {}
         } message: {
             Text(editor.saveErrorMessage ?? "")
         }
@@ -151,13 +172,15 @@ struct AddDestinationView: View {
         VStack(alignment: .leading, spacing: 10) {
             fieldLabel(L10n.text("Destination"))
 
-            SearchBar(placeholder: L10n.text("Search city or town"),
-                      text: Binding(get: { editor.searchText }, set: editor.updateQuery),
-                      focus: $destinationFocused,
-                      isLoading: editor.isSearching || editor.isResolving,
-                      background: TripStyle.panel)
-                .accessibilityLabel(L10n.text("Destination"))
-                .onSubmit { searchRetry += 1 }
+            SearchBar(
+                placeholder: L10n.text("Search city or town"),
+                text: Binding(get: { editor.searchText }, set: editor.updateQuery),
+                focus: $destinationFocused,
+                isLoading: editor.isSearching || editor.isResolving,
+                background: TripStyle.panel,
+            )
+            .accessibilityLabel(L10n.text("Destination"))
+            .onSubmit { searchRetry += 1 }
             .overlay(alignment: .topLeading) {
                 GeometryReader { field in
                     if showsSearchPopup {
@@ -222,13 +245,24 @@ struct AddDestinationView: View {
             }
 
             HStack(alignment: .top, spacing: 16) {
-                OptionalDateField(L10n.text("Arrival date"), date: $editor.draft.arrivalDate, earliestDate: max(Calendar.current.startOfDay(for: Date()), editor.arrivalLimits.earliest ?? .distantPast), latestDate: editor.arrivalLimits.latest ?? .distantFuture)
+                OptionalDateField(
+                    L10n.text("Arrival date"),
+                    date: $editor.draft.arrivalDate,
+                    earliestDate: max(
+                        Calendar.current.startOfDay(for: Date()),
+                        editor.arrivalLimits.earliest ?? .distantPast,
+                    ),
+                    latestDate: editor.arrivalLimits.latest ?? .distantFuture,
+                )
 
                 OptionalDateField(
                     L10n.text("Departure date"),
                     date: $editor.draft.departureDate,
-                    earliestDate: max(Calendar.current.startOfDay(for: Date()), editor.departureLimits.earliest ?? .distantPast),
-                    latestDate: editor.departureLimits.latest ?? .distantFuture
+                    earliestDate: max(
+                        Calendar.current.startOfDay(for: Date()),
+                        editor.departureLimits.earliest ?? .distantPast,
+                    ),
+                    latestDate: editor.departureLimits.latest ?? .distantFuture,
                 )
             }
             if let message = editor.dateConflictMessage {
@@ -311,11 +345,10 @@ struct AddDestinationView: View {
         .frame(height: min(CGFloat(editor.results.count) * 76, 240))
         .scrollDismissesKeyboard(.never)
     }
-
 }
 
 #if DEBUG
-#Preview {
-    AddDestinationView(searchService: PreviewLocationSearchService(), onSaveDestination: { _ in })
-}
+    #Preview {
+        AddDestinationView(searchService: PreviewLocationSearchService(), onSaveDestination: { _ in })
+    }
 #endif

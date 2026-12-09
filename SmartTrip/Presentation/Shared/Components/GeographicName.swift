@@ -9,7 +9,11 @@ struct GeographicName: View {
     var body: some View {
         Text(names.name(query, language: locale.language.languageCode?.identifier ?? "en"))
             .task(id: "\(query.hashValue):\(locale.identifier)") {
-                await names.load([query], language: locale.language.languageCode?.identifier ?? "en", repository: repository)
+                await names.load(
+                    [query],
+                    language: locale.language.languageCode?.identifier ?? "en",
+                    repository: repository,
+                )
             }
     }
 }

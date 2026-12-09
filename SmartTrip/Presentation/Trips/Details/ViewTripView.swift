@@ -38,7 +38,12 @@ struct ViewTripView: View {
                         tripSummary
                         destinationsSection
 
-                        TripRouteMap(destinations: trip.destinations.map { var copy = $0; copy.name = geographicNames.name(.destinationName($0)); return copy })
+                        TripRouteMap(
+                            destinations: trip.destinations
+                                .map {
+                                    var copy = $0; copy.name = geographicNames.name(.destinationName($0)); return copy
+                                },
+                        )
 
                         additionalDetails
                     }
@@ -54,29 +59,46 @@ struct ViewTripView: View {
         .tint(TripStyle.blue)
         .toolbar(.hidden, for: .navigationBar)
         .task(id: "\(trip.destinations.hashValue):\(locale.identifier)") {
-            await geographicNames.load(trip.destinations.map { .destinationName($0) }, language: locale.language.languageCode?.identifier ?? "en", repository: enrichment)
+            await geographicNames.load(
+                trip.destinations.map { .destinationName($0) },
+                language: locale.language.languageCode?.identifier ?? "en",
+                repository: enrichment,
+            )
         }
         .preference(key: TripTabBarHiddenKey.self, value: true)
         .navigationDestination(isPresented: $showEditTrip) {
             EditView(trip: trip, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip)
         }
         .navigationDestination(isPresented: $showDestinations) {
-            DestinationsView(trip: trip, repository: repository, onChecklistChange: onChecklistChange, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip)
+            DestinationsView(
+                trip: trip,
+                repository: repository,
+                onChecklistChange: onChecklistChange,
+                locationSearchService: locationSearchService,
+                onSaveTrip: onSaveTrip,
+            )
         }
         .navigationDestination(isPresented: $showChecklists) {
             ChecklistsView(tripID: trip.id, repository: repository, onChange: onChecklistChange)
         }
         .navigationDestination(item: $destinationToViewID) { id in
-            DestinationDetailsView(trip: trip, destinationID: id, repository: repository, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip, onChange: onChecklistChange)
+            DestinationDetailsView(
+                trip: trip,
+                destinationID: id,
+                repository: repository,
+                locationSearchService: locationSearchService,
+                onSaveTrip: onSaveTrip,
+                onChange: onChecklistChange,
+            )
         }
         .alert(L10n.text("Are you sure?"), isPresented: $showDeleteConfirmation) {
             Button(L10n.text("Delete"), role: .destructive, action: removeTrip).foregroundStyle(.red).tint(.red)
-            Button(L10n.text("Cancel"), role: .cancel) { }
+            Button(L10n.text("Cancel"), role: .cancel) {}
         } message: {
             Text(L10n.format("Delete \"%@\"? This action cannot be undone.", String(describing: tripNameToDelete)))
         }
         .alert(L10n.text("Couldn't delete trip"), isPresented: $showDeleteError) {
-            Button("OK", role: .cancel) { }
+            Button("OK", role: .cancel) {}
         } message: {
             Text(deleteErrorMessage)
         }
@@ -101,7 +123,7 @@ struct ViewTripView: View {
                 onDelete: {
                     tripNameToDelete = trip.name
                     showDeleteConfirmation = true
-                }
+                },
             )
         }
         .font(.system(size: 21))
@@ -141,7 +163,7 @@ struct ViewTripView: View {
                     LinearGradient(
                         colors: [.clear, .black.opacity(0.08), .black.opacity(0.75)],
                         startPoint: .top,
-                        endPoint: .bottom
+                        endPoint: .bottom,
                     )
                 }
             }
@@ -163,7 +185,7 @@ struct ViewTripView: View {
             TripStatusBadge(
                 status: TripSchedule().status(for: trip, now: Date()),
                 title: status,
-                icon: statusIcon
+                icon: statusIcon,
             )
             .padding(16)
         }
@@ -172,11 +194,23 @@ struct ViewTripView: View {
 
     private var tripSummary: some View {
         HStack(spacing: 0) {
-            summaryItem("person.2", value: trip.travelersCount.formatted(.number.locale(L10n.locale)), title: L10n.text("Travelers"))
+            summaryItem(
+                "person.2",
+                value: trip.travelersCount.formatted(.number.locale(L10n.locale)),
+                title: L10n.text("Travelers"),
+            )
             summaryDivider
-            summaryItem("mappin.and.ellipse", value: trip.destinations.count.formatted(.number.locale(L10n.locale)), title: L10n.text("Destinations"))
+            summaryItem(
+                "mappin.and.ellipse",
+                value: trip.destinations.count.formatted(.number.locale(L10n.locale)),
+                title: L10n.text("Destinations"),
+            )
             summaryDivider
-            summaryItem("bed.double", value: tripNights.map { $0.formatted(.number.locale(L10n.locale)) } ?? "—", title: L10n.text("Nights"))
+            summaryItem(
+                "bed.double",
+                value: tripNights.map { $0.formatted(.number.locale(L10n.locale)) } ?? "—",
+                title: L10n.text("Nights"),
+            )
             summaryDivider
             summaryItem("wallet.bifold", value: budgetText ?? "—", title: L10n.text("Budget"))
         }
@@ -261,9 +295,12 @@ struct ViewTripView: View {
             .clipShape(RoundedRectangle(cornerRadius: 15))
 
             HStack(spacing: 4) {
-                Text(trip.destinations.first { $0.id == destination.id }.map { geographicNames.name(.destinationName($0)) } ?? destination.name)
-                    .font(.system(size: 14, weight: .semibold))
-                    .lineLimit(1)
+                Text(
+                    trip.destinations.first { $0.id == destination.id }
+                        .map { geographicNames.name(.destinationName($0)) } ?? destination.name,
+                )
+                .font(.system(size: 14, weight: .semibold))
+                .lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 10, weight: .semibold))
@@ -284,7 +321,7 @@ struct ViewTripView: View {
             TripDetailRow(
                 title: L10n.text("Notes"),
                 subtitle: L10n.text("Trip ideas, important info, links"),
-                icon: "note.text"
+                icon: "note.text",
             )
 
             Button {
@@ -294,9 +331,9 @@ struct ViewTripView: View {
                     title: L10n.text("Checklists"),
                     subtitle: L10n.count(
                         "%lld checklists",
-                        trip.checklists.count
+                        trip.checklists.count,
                     ),
-                    icon: "checklist"
+                    icon: "checklist",
                 )
             }
             .buttonStyle(.plain)
@@ -305,7 +342,7 @@ struct ViewTripView: View {
         }
         .background(
             .white.opacity(0.85),
-            in: RoundedRectangle(cornerRadius: 20)
+            in: RoundedRectangle(cornerRadius: 20),
         )
     }
 
@@ -314,14 +351,23 @@ struct ViewTripView: View {
     }
 
     private var tripDateSummary: String {
-        let dates = TripDateFormatting.range(start: TripSchedule().availableRange(for: trip).start, end: TripSchedule().availableRange(for: trip).end)
-        guard let days = TripSchedule().days(for: trip) else { return dates }
+        let dates = TripDateFormatting.range(
+            start: TripSchedule().availableRange(for: trip).start,
+            end: TripSchedule().availableRange(for: trip).end,
+        )
+        guard let days = TripSchedule().days(for: trip) else {
+            return dates
+        }
         return L10n.format("%@ · %@ days", String(describing: dates), String(describing: days))
     }
 
     private var budgetText: String? {
         trip.budgetAmount.map {
-            $0.formatted(.currency(code: trip.budgetCurrencyCode ?? Locale.current.currency?.identifier ?? "USD").precision(.fractionLength(0)).locale(L10n.locale))
+            $0
+                .formatted(
+                    .currency(code: trip.budgetCurrencyCode ?? Locale.current.currency?.identifier ?? "USD")
+                        .precision(.fractionLength(0)).locale(L10n.locale),
+                )
         }
     }
 
@@ -355,7 +401,7 @@ struct ViewTripView: View {
                 id: destination.id,
                 name: destination.name,
                 dates: dates,
-                coverAssetName: destination.coverAssetName
+                coverAssetName: destination.coverAssetName,
             )
         }
     }
@@ -369,27 +415,46 @@ struct ViewTripView: View {
 }
 
 #if DEBUG
-#Preview("Trip overview") {
-    let date: (Int) -> Date? = {
-        Calendar.current.date(from: DateComponents(year: 2027, month: 6, day: $0))
+    #Preview("Trip overview") {
+        let date: (Int) -> Date? = {
+            Calendar.current.date(from: DateComponents(year: 2027, month: 6, day: $0))
+        }
+        let trip = TripPlan(
+            name: "Summer Europe",
+            tripDescription: nil,
+            destinations: [
+                DestinationPlan(
+                    name: "Rome",
+                    country: "Italy",
+                    arrivalDate: date(10),
+                    departureDate: date(14),
+                    coverAssetName: "Image 2",
+                ),
+                DestinationPlan(
+                    name: "Santorini",
+                    country: "Greece",
+                    arrivalDate: date(14),
+                    departureDate: date(17),
+                    coverAssetName: "Image 1",
+                ),
+                DestinationPlan(name: "Paris", country: "France", arrivalDate: date(17), departureDate: date(20)),
+            ],
+            startDate: date(10),
+            endDate: date(20),
+            travelersCount: 2,
+            coverAssetName: "Image 1",
+            budgetAmount: 2400,
+            budgetCurrencyCode: "EUR",
+        )
+        return NavigationStack {
+            ViewTripView(
+                trip: trip,
+                repository: PreviewTripRepository(trips: [trip]),
+                onChecklistChange: {},
+                locationSearchService: PreviewLocationSearchService(),
+                onSaveTrip: { _ in },
+                onDeleteTrip: { _ in },
+            )
+        }
     }
-    let trip = TripPlan(
-        name: "Summer Europe",
-        tripDescription: nil,
-        destinations: [
-            DestinationPlan(name: "Rome", country: "Italy", arrivalDate: date(10), departureDate: date(14), coverAssetName: "Image 2"),
-            DestinationPlan(name: "Santorini", country: "Greece", arrivalDate: date(14), departureDate: date(17), coverAssetName: "Image 1"),
-            DestinationPlan(name: "Paris", country: "France", arrivalDate: date(17), departureDate: date(20))
-        ],
-        startDate: date(10),
-        endDate: date(20),
-        travelersCount: 2,
-        coverAssetName: "Image 1",
-        budgetAmount: 2400,
-        budgetCurrencyCode: "EUR"
-    )
-    return NavigationStack {
-        ViewTripView(trip: trip, repository: PreviewTripRepository(trips: [trip]), onChecklistChange: { }, locationSearchService: PreviewLocationSearchService(), onSaveTrip: { _ in }, onDeleteTrip: { _ in })
-    }
-}
 #endif

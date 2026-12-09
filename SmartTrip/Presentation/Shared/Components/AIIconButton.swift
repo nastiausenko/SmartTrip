@@ -11,10 +11,10 @@ struct AIIconButton: View {
             colors: [
                 TripStyle.blue,
                 Color(red: 0.35, green: 0.35, blue: 0.95),
-                Color(red: 0.72, green: 0.35, blue: 0.92)
+                Color(red: 0.72, green: 0.35, blue: 0.92),
             ],
             startPoint: .topLeading,
-            endPoint: .bottomTrailing
+            endPoint: .bottomTrailing,
         )
     }
 
@@ -32,7 +32,7 @@ struct AIIconButton: View {
                     RoundedRectangle(cornerRadius: 12)
                         .strokeBorder(
                             gradient.opacity(0.18),
-                            lineWidth: 1
+                            lineWidth: 1,
                         )
                 }
                 .opacity(isEnabled ? 1 : 0.4)

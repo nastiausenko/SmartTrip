@@ -8,7 +8,7 @@ struct PlaceCategoryFilter: View {
             HStack(spacing: 8) {
                 PlaceFilterChip(
                     title: L10n.text("All"),
-                    isSelected: selection.isEmpty
+                    isSelected: selection.isEmpty,
                 ) {
                     selection.removeAll()
                 }
@@ -16,7 +16,7 @@ struct PlaceCategoryFilter: View {
                 ForEach(PlaceCategory.allCases) { category in
                     PlaceFilterChip(
                         title: category.title,
-                        isSelected: selection.contains(category)
+                        isSelected: selection.contains(category),
                     ) {
                         selection = [category]
                     }
@@ -25,5 +25,4 @@ struct PlaceCategoryFilter: View {
         }
         .scrollIndicators(.hidden)
     }
-
 }

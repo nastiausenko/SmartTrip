@@ -1,5 +1,5 @@
-import SwiftUI
 import MapKit
+import SwiftUI
 
 struct PlaceDetailsSelection: Identifiable {
     let id = UUID()
@@ -7,7 +7,7 @@ struct PlaceDetailsSelection: Identifiable {
     let address: String?
     let category: PlaceCategory
     var save: (() -> Void)?
-    var displayName: String? = nil
+    var displayName: String?
 }
 
 struct PlaceDetailsSheet: View {
@@ -41,13 +41,14 @@ struct PlaceDetailsSheet: View {
 
     private var coordinate: CLLocationCoordinate2D? {
         guard let coordinate = selection.query.coordinate,
-              coordinate.isValid else {
+              coordinate.isValid
+        else {
             return nil
         }
 
         return CLLocationCoordinate2D(
             latitude: coordinate.latitude,
-            longitude: coordinate.longitude
+            longitude: coordinate.longitude,
         )
     }
 
@@ -71,7 +72,7 @@ struct PlaceDetailsSheet: View {
                 .background {
                     UnevenRoundedRectangle(
                         topLeadingRadius: 28,
-                        topTrailingRadius: 28
+                        topTrailingRadius: 28,
                     )
                     .fill(TripStyle.background)
                 }
@@ -87,7 +88,7 @@ struct PlaceDetailsSheet: View {
                 PlaceAreaMapSheet(
                     title: title,
                     coordinate: coordinate,
-                    systemImage: selection.category.systemImage
+                    systemImage: selection.category.systemImage,
                 )
             }
         }
@@ -100,7 +101,6 @@ struct PlaceDetailsSheet: View {
 // MARK: - Photo Header
 
 private extension PlaceDetailsSheet {
-
     var photoHeader: some View {
         GeometryReader { geometry in
             ZStack(alignment: .topTrailing) {
@@ -109,10 +109,10 @@ private extension PlaceDetailsSheet {
                 LinearGradient(
                     colors: [
                         .black.opacity(0.16),
-                        .clear
+                        .clear,
                     ],
                     startPoint: .top,
-                    endPoint: .center
+                    endPoint: .center,
                 )
                 .allowsHitTesting(false)
 
@@ -136,7 +136,7 @@ private extension PlaceDetailsSheet {
                 },
                 fallback: {
                     photoPlaceholder
-                }
+                },
             )
         } else if isLoading {
             photoLoadingPlaceholder
@@ -185,7 +185,6 @@ private extension PlaceDetailsSheet {
 // MARK: - Place Information
 
 private extension PlaceDetailsSheet {
-
     var placeInformation: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(title)
@@ -194,7 +193,8 @@ private extension PlaceDetailsSheet {
                 .fixedSize(horizontal: false, vertical: true)
 
             if let address = selection.address,
-               !address.isEmpty {
+               !address.isEmpty
+            {
                 addressRow(address)
             }
 
@@ -233,12 +233,13 @@ private extension PlaceDetailsSheet {
 // MARK: - Actions
 
 private extension PlaceDetailsSheet {
-
     var actionButtons: some View {
         HStack(spacing: 8) {
             if let save = selection.save {
                 Button {
-                    guard !isSaved else { return }
+                    guard !isSaved else {
+                        return
+                    }
 
                     save()
 
@@ -251,7 +252,7 @@ private extension PlaceDetailsSheet {
                         systemImage: isSaved
                             ? "checkmark"
                             : "bookmark",
-                        prominent: !isSaved
+                        prominent: !isSaved,
                     )
                 }
                 .buttonStyle(.plain)
@@ -264,7 +265,7 @@ private extension PlaceDetailsSheet {
                 } label: {
                     actionLabel(
                         L10n.text("Directions"),
-                        systemImage: "location"
+                        systemImage: "location",
                     )
                 }
                 .buttonStyle(.plain)
@@ -274,7 +275,7 @@ private extension PlaceDetailsSheet {
                 } label: {
                     actionLabel(
                         L10n.text("View area"),
-                        systemImage: "map"
+                        systemImage: "map",
                     )
                 }
                 .buttonStyle(.plain)
@@ -285,7 +286,7 @@ private extension PlaceDetailsSheet {
     func actionLabel(
         _ title: String,
         systemImage: String,
-        prominent: Bool = false
+        prominent: Bool = false,
     ) -> some View {
         HStack(spacing: 6) {
             Image(systemName: systemImage)
@@ -302,18 +303,20 @@ private extension PlaceDetailsSheet {
         .padding(.horizontal, 6)
         .background(
             prominent ? TripStyle.blue : Color.white,
-            in: Capsule()
+            in: Capsule(),
         )
         .shadow(
             color: TripStyle.blue.opacity(prominent ? 0.18 : 0.06),
             radius: 7,
             x: 0,
-            y: 3
+            y: 3,
         )
     }
 
     func openDirections() {
-        guard let coordinate else { return }
+        guard let coordinate else {
+            return
+        }
 
         let placemark = MKPlacemark(coordinate: coordinate)
         let mapItem = MKMapItem(placemark: placemark)
@@ -324,7 +327,7 @@ private extension PlaceDetailsSheet {
             launchOptions: [
                 MKLaunchOptionsDirectionsModeKey:
                     MKLaunchOptionsDirectionsModeWalking
-            ]
+            ],
         )
     }
 }
@@ -332,11 +335,11 @@ private extension PlaceDetailsSheet {
 // MARK: - About
 
 private extension PlaceDetailsSheet {
-
     @ViewBuilder
     var aboutSection: some View {
         if let description = details?.description,
-           !description.isEmpty {
+           !description.isEmpty
+        {
             aboutCard {
                 Text(description)
                     .font(.system(size: 15))
@@ -359,8 +362,8 @@ private extension PlaceDetailsSheet {
         }
     }
 
-    func aboutCard<Content: View>(
-        @ViewBuilder content: () -> Content
+    func aboutCard(
+        @ViewBuilder content: () -> some View,
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.text("About"))
@@ -373,7 +376,7 @@ private extension PlaceDetailsSheet {
         .padding(18)
         .background(
             .white.opacity(0.9),
-            in: RoundedRectangle(cornerRadius: 22)
+            in: RoundedRectangle(cornerRadius: 22),
         )
     }
 
@@ -411,8 +414,8 @@ private extension PlaceDetailsSheet {
             Link(
                 L10n.text("Wikipedia · CC BY-SA 4.0"),
                 destination: URL(
-                    string: "https://creativecommons.org/licenses/by-sa/4.0/"
-                )!
+                    string: "https://creativecommons.org/licenses/by-sa/4.0/",
+                )!,
             )
             .font(.system(size: 10))
             .foregroundStyle(TripStyle.secondary)
@@ -423,7 +426,6 @@ private extension PlaceDetailsSheet {
 // MARK: - Photo Credits
 
 private extension PlaceDetailsSheet {
-
     func photoCredits(_ photo: PlacePhoto) -> some View {
         HStack(alignment: .top, spacing: 6) {
             Image(systemName: "camera")
@@ -444,14 +446,14 @@ private extension PlaceDetailsSheet {
                 HStack(spacing: 4) {
                     Link(
                         L10n.text("Wikimedia Commons"),
-                        destination: photo.sourceURL
+                        destination: photo.sourceURL,
                     )
 
                     Text("·")
 
                     Link(
                         photo.license,
-                        destination: photo.licenseURL
+                        destination: photo.licenseURL,
                     )
                 }
             }
@@ -465,9 +467,8 @@ private extension PlaceDetailsSheet {
 
 // MARK: - Data Loading
 
+@MainActor
 private extension PlaceDetailsSheet {
-
-    @MainActor
     func loadDetails() async {
         isLoading = true
         details = nil
@@ -484,7 +485,7 @@ private extension PlaceDetailsSheet {
 
         cachedName = repository.cachedName(
             for: query,
-            language: query.language
+            language: query.language,
         )
 
         cachedPhotos = repository.cachedPhotos(for: query)
@@ -499,7 +500,9 @@ private extension PlaceDetailsSheet {
                 isLoading = false
             }
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else {
+                return
+            }
 
             withAnimation(.easeInOut(duration: 0.2)) {
                 isLoading = false
@@ -521,7 +524,7 @@ private struct PlaceAreaMapSheet: View {
     init(
         title: String,
         coordinate: CLLocationCoordinate2D,
-        systemImage: String
+        systemImage: String,
     ) {
         self.title = title
         self.coordinate = coordinate
@@ -532,9 +535,9 @@ private struct PlaceAreaMapSheet: View {
                 MKCoordinateRegion(
                     center: coordinate,
                     latitudinalMeters: 1200,
-                    longitudinalMeters: 1200
-                )
-            )
+                    longitudinalMeters: 1200,
+                ),
+            ),
         )
     }
 
@@ -544,15 +547,15 @@ private struct PlaceAreaMapSheet: View {
                 Marker(
                     title,
                     systemImage: systemImage,
-                    coordinate: coordinate
+                    coordinate: coordinate,
                 )
                 .tint(TripStyle.blue)
             }
             .mapStyle(
                 .standard(
                     elevation: .flat,
-                    emphasis: .muted
-                )
+                    emphasis: .muted,
+                ),
             )
             .mapControls {
                 MapCompass()

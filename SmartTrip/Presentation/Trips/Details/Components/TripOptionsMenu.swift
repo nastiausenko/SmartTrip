@@ -97,7 +97,7 @@ private struct TripMenuPopover<Content: View>: UIViewControllerRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    func makeUIViewController(context: Context) -> UIViewController {
+    func makeUIViewController(context _: Context) -> UIViewController {
         let controller = UIViewController()
         controller.view.backgroundColor = .clear
         return controller
@@ -127,7 +127,7 @@ private struct TripMenuPopover<Content: View>: UIViewControllerRepresentable {
                     x: controller.view.bounds.midX,
                     y: controller.view.bounds.midY + host.preferredContentSize.height / 2 + 15,
                     width: 0,
-                    height: 0
+                    height: 0,
                 )
             }
             coordinator.host = host
@@ -145,17 +145,19 @@ private struct TripMenuPopover<Content: View>: UIViewControllerRepresentable {
         init(_ parent: TripMenuPopover) { self.parent = parent }
 
         func close(action: @escaping () -> Void) {
-            guard let host else { return }
+            guard let host else {
+                return
+            }
             self.host = nil
             parent.isPresented = false
             host.dismiss(animated: true, completion: action)
         }
 
-        func adaptivePresentationStyle(for controller: UIPresentationController) -> UIModalPresentationStyle {
+        func adaptivePresentationStyle(for _: UIPresentationController) -> UIModalPresentationStyle {
             .none
         }
 
-        func popoverPresentationControllerDidDismissPopover(_ controller: UIPopoverPresentationController) {
+        func popoverPresentationControllerDidDismissPopover(_: UIPopoverPresentationController) {
             host = nil
             parent.isPresented = false
         }
@@ -165,12 +167,12 @@ private struct TripMenuPopover<Content: View>: UIViewControllerRepresentable {
 private final class TripPopoverBackground: UIPopoverBackgroundView {
     override var arrowOffset: CGFloat {
         get { 0 }
-        set { }
+        set {}
     }
 
     override var arrowDirection: UIPopoverArrowDirection {
         get { [] }
-        set { }
+        set {}
     }
 
     override class func arrowBase() -> CGFloat { 0 }
@@ -191,9 +193,9 @@ private final class TripPopoverBackground: UIPopoverBackgroundView {
 private struct TripShareSheet: UIViewControllerRepresentable {
     let text: String
 
-    func makeUIViewController(context: Context) -> UIActivityViewController {
+    func makeUIViewController(context _: Context) -> UIActivityViewController {
         UIActivityViewController(activityItems: [text], applicationActivities: nil)
     }
 
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) { }
+    func updateUIViewController(_: UIActivityViewController, context _: Context) {}
 }

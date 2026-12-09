@@ -1,10 +1,10 @@
-import XCTest
-import SwiftData
 @testable import SmartTrip
+import SwiftData
+import XCTest
 
 @MainActor
 final class TripRepositoryTests: XCTestCase {
-    func testMinimalTripAndOrderedCoordinatesRoundTrip() async throws {
+    func testMinimalTripAndOrderedCoordinatesRoundTrip() throws {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let repository = SwiftDataTripRepository(container: container)
         var minimal = TripPlan(name: "Idea")
@@ -16,22 +16,33 @@ final class TripRepositoryTests: XCTestCase {
         trip.destinations = [
             DestinationPlan(name: "Rome", coordinate: GeographicCoordinate(latitude: 41.9, longitude: 12.5)),
             DestinationPlan(name: "Paris", coordinate: GeographicCoordinate(latitude: 48.86, longitude: 2.35)),
-            DestinationPlan(name: "Rome")
+            DestinationPlan(name: "Rome"),
         ]
         try repository.save(trip)
         XCTAssertEqual(try repository.fetchTrip(id: trip.id), trip)
         let context = ModelContext(container)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<TripRecord>()), 1)
-        let stops = try context.fetch(FetchDescriptor<DestinationRecord>()).sorted { ($0.sortIndex ?? -1) < ($1.sortIndex ?? -1) }
+        let stops = try context.fetch(FetchDescriptor<DestinationRecord>())
+            .sorted { ($0.sortIndex ?? -1) < ($1.sortIndex ?? -1) }
         XCTAssertEqual(stops.map(\.sortIndex), [0, 1, 2])
         XCTAssertEqual(stops.map(\.stableID), trip.destinations.map(\.id))
     }
 
-    func testUpdatePreservesNotesPlacesAndDoesNotWriteDraftChanges() async throws {
+    func testUpdatePreservesNotesPlacesAndDoesNotWriteDraftChanges() throws {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let context = ModelContext(container)
-        let stop = DestinationRecord(name: "Rome", places: [PlaceRecord(name: "Museum", latitude: 1, longitude: 2, category: .museum)], sortIndex: 0)
-        let record = TripRecord(name: "Original", tripDescription: nil, destinations: [stop], travelersCount: 1, notes: [NoteRecord(text: "Keep me")])
+        let stop = DestinationRecord(
+            name: "Rome",
+            places: [PlaceRecord(name: "Museum", latitude: 1, longitude: 2, category: .museum)],
+            sortIndex: 0,
+        )
+        let record = TripRecord(
+            name: "Original",
+            tripDescription: nil,
+            destinations: [stop],
+            travelersCount: 1,
+            notes: [NoteRecord(text: "Keep me")],
+        )
         context.insert(record)
         try context.save()
         let repository = SwiftDataTripRepository(container: container)
@@ -47,11 +58,15 @@ final class TripRepositoryTests: XCTestCase {
         XCTAssertEqual(try saved.fetch(FetchDescriptor<PlaceRecord>()).map(\.name), ["Museum"])
     }
 
-    func testReorderAndRemoveStopCascadesOnlyItsPlaces() async throws {
+    func testReorderAndRemoveStopCascadesOnlyItsPlaces() throws {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let context = ModelContext(container)
         let stops = ["First", "Second", "Third"].enumerated().map { index, name in
-            DestinationRecord(name: name, places: [PlaceRecord(name: name, latitude: 0, longitude: 0, category: .landmark)], sortIndex: index)
+            DestinationRecord(
+                name: name,
+                places: [PlaceRecord(name: name, latitude: 0, longitude: 0, category: .landmark)],
+                sortIndex: index,
+            )
         }
         let record = TripRecord(name: "Route", tripDescription: nil, destinations: stops, travelersCount: 1)
         context.insert(record)
@@ -62,11 +77,11 @@ final class TripRepositoryTests: XCTestCase {
         try repository.save(trip)
         XCTAssertEqual(try repository.fetchTrip(id: trip.id)?.destinations.map(\.name), ["Third", "First"])
         let saved = ModelContext(container)
-        XCTAssertEqual(Set(try saved.fetch(FetchDescriptor<PlaceRecord>()).map(\.name)), ["First", "Third"])
+        XCTAssertEqual(try Set(saved.fetch(FetchDescriptor<PlaceRecord>()).map(\.name)), ["First", "Third"])
         XCTAssertEqual(try saved.fetchCount(FetchDescriptor<DestinationRecord>()), 2)
     }
 
-    func testFailureRollsBackOnlyItsOwnContext() async throws {
+    func testFailureRollsBackOnlyItsOwnContext() throws {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let repository = SwiftDataTripRepository(container: container)
         var first = TripPlan(name: "First", destinations: [DestinationPlan(name: "First stop")])
@@ -95,18 +110,21 @@ final class TripRepositoryTests: XCTestCase {
         XCTAssertEqual(try repository.fetchTrips().count, 3)
     }
 
-    func testInvalidInputDoesNotCreateRecords() async throws {
+    func testInvalidInputDoesNotCreateRecords() throws {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let repository = SwiftDataTripRepository(container: container)
         XCTAssertThrowsError(try repository.save(TripPlan(name: " \n ")))
         let stop = DestinationPlan(name: "Stop")
         XCTAssertThrowsError(try repository.save(TripPlan(name: "Duplicate", destinations: [stop, stop])))
-        let invalidCoordinate = DestinationPlan(name: "Stop", coordinate: GeographicCoordinate(latitude: 91, longitude: 0))
+        let invalidCoordinate = DestinationPlan(
+            name: "Stop",
+            coordinate: GeographicCoordinate(latitude: 91, longitude: 0),
+        )
         XCTAssertThrowsError(try repository.save(TripPlan(name: "Invalid", destinations: [invalidCoordinate])))
         XCTAssertTrue(try repository.fetchTrips().isEmpty)
     }
 
-    func testRepositoryDeleteCascadesAndKeepsOtherTrip() async throws {
+    func testRepositoryDeleteCascadesAndKeepsOtherTrip() throws {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let repository = SwiftDataTripRepository(container: container)
         var first = TripPlan(name: "Delete", destinations: [DestinationPlan(name: "Delete stop")])
@@ -118,7 +136,10 @@ final class TripRepositoryTests: XCTestCase {
         try repository.deleteTrip(id: first.id)
         XCTAssertNil(try repository.fetchTrip(id: first.id))
         XCTAssertEqual(try repository.fetchTrips(), [other])
-        XCTAssertEqual(try ModelContext(container).fetch(FetchDescriptor<DestinationRecord>()).map(\.name), ["Keep stop"])
+        XCTAssertEqual(
+            try ModelContext(container).fetch(FetchDescriptor<DestinationRecord>()).map(\.name),
+            ["Keep stop"],
+        )
         XCTAssertThrowsError(try repository.deleteTrip(id: first.id)) {
             XCTAssertEqual($0 as? TripRepositoryError, .tripNotFound)
         }

@@ -16,27 +16,49 @@ struct ChecklistContentView: View {
     @State private var editChecklist = false
     @State private var deleteChecklist = false
 
-    init(model: ChecklistsViewModel, checklistID: UUID, initialDestinationID: UUID?, makePackingListModel: (() -> PackingListGenerationViewModel?)? = nil, additionResult: PackingListAdditionResult? = nil) {
+    init(
+        model: ChecklistsViewModel,
+        checklistID: UUID,
+        initialDestinationID: UUID?,
+        makePackingListModel: (() -> PackingListGenerationViewModel?)? = nil,
+        additionResult: PackingListAdditionResult? = nil,
+    ) {
         _additionNotice = State(initialValue: additionResult)
         self.makePackingListModel = makePackingListModel
         self.model = model; self.checklistID = checklistID
         _filter = State(initialValue: initialDestinationID.map(ChecklistFilter.destination) ?? .all)
     }
+
     private var checklist: Checklist? { model.trip?.checklists.first { $0.id == checklistID } }
     private var destinations: [DestinationPlan] { model.trip?.destinations ?? [] }
     private var items: [ChecklistItem] { checklist?.visibleItems(filter) ?? [] }
     private var categories: [String] {
-        items.reduce(into: []) { result, item in if !result.contains(item.category) { result.append(item.category) } }
+        items.reduce(into: []) {
+            result, item in if !result.contains(item.category) {
+                result.append(item.category)
+            }
+        }
     }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
                 if let result = additionNotice {
-                    Label(L10n.format("Added: %@ · Skipped: %@", String(describing: result.addedCount), String(describing: result.skippedCount)), systemImage: "checkmark.circle.fill")
-                        .font(.subheadline).foregroundStyle(.green).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14).background(.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+                    Label(
+                        L10n
+                            .format(
+                                "Added: %@ · Skipped: %@",
+                                String(describing: result.addedCount),
+                                String(describing: result.skippedCount),
+                            ),
+                        systemImage: "checkmark.circle.fill",
+                    )
+                    .font(.subheadline).foregroundStyle(.green).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14).background(.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
                 }
-                if !items.isEmpty { progressCard }
+                if !items.isEmpty {
+                    progressCard
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         filterButton(L10n.text("All"), value: .all)
@@ -44,7 +66,9 @@ struct ChecklistContentView: View {
                         ForEach(destinations) { filterButton($0.name, value: .destination($0.id)) }
                     }
                 }
-                if items.isEmpty { ContentUnavailableView(L10n.text("No items"), systemImage: "checklist") }
+                if items.isEmpty {
+                    ContentUnavailableView(L10n.text("No items"), systemImage: "checklist")
+                }
                 ForEach(categories, id: \.self) { category in categoryCard(category) }
                 Button { editing = newItem() } label: {
                     Label(L10n.text("Add item"), systemImage: "plus")
@@ -64,19 +88,29 @@ struct ChecklistContentView: View {
                 }
                 Menu {
                     Button(L10n.text("Edit checklist"), systemImage: "pencil") { editChecklist = true }
-                    Button(L10n.text("Delete checklist"), systemImage: "trash", role: .destructive) { deleteChecklist = true }.foregroundStyle(.red).tint(.red)
+                    Button(L10n.text("Delete checklist"), systemImage: "trash", role: .destructive) {
+                        deleteChecklist = true
+                    }.foregroundStyle(.red).tint(.red)
                 } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
             }
         }
         .navigationDestination(item: $savedAddition) { result in
-            ChecklistContentView(model: model, checklistID: result.checklistID, initialDestinationID: nil,
-                makePackingListModel: makePackingListModel, additionResult: result)
+            ChecklistContentView(
+                model: model,
+                checklistID: result.checklistID,
+                initialDestinationID: nil,
+                makePackingListModel: makePackingListModel,
+                additionResult: result,
+            )
         }
         .sheet(item: $presentedGeneration, onDismiss: {
             if let result = pendingAddition {
                 model.packingItemsAdded()
-                if result.checklistID == checklistID { additionNotice = result; filter = .all }
-                else { savedAddition = result }
+                if result.checklistID == checklistID {
+                    additionNotice = result; filter = .all
+                } else {
+                    savedAddition = result
+                }
                 pendingAddition = nil
             }
         }) { generation in
@@ -86,37 +120,87 @@ struct ChecklistContentView: View {
             }
         }
         .sheet(item: $editing) { item in
-            ChecklistItemForm(draft: item, destinations: destinations) { try model.updateItem($0, checklistID: checklistID) }
+            ChecklistItemForm(draft: item, destinations: destinations) { try model.updateItem(
+                $0,
+                checklistID: checklistID,
+            ) }
         }
         .sheet(isPresented: $editChecklist) {
-            if let checklist { ChecklistForm(draft: checklist, onSave: model.save) }
+            if let checklist {
+                ChecklistForm(draft: checklist, onSave: model.save)
+            }
         }
-        .confirmationDialog(L10n.text("Delete item?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-            if let deleting { Button(L10n.format("Delete %@", String(describing: deleting.name)), role: .destructive) { model.removeItem(id: deleting.id, checklistID: checklistID); self.deleting = nil }.foregroundStyle(.red).tint(.red) }
+        .confirmationDialog(
+            L10n.text("Delete item?"),
+            isPresented: Binding(get: { deleting != nil }, set: {
+                if !$0 {
+                    deleting = nil
+                }
+            }),
+            titleVisibility: .visible,
+        ) {
+            if let deleting {
+                Button(L10n.format("Delete %@", String(describing: deleting.name)), role: .destructive) {
+                    model.removeItem(
+                        id: deleting.id,
+                        checklistID: checklistID,
+                    ); self.deleting = nil
+                }.foregroundStyle(.red).tint(.red)
+            }
             Button(L10n.text("Cancel"), role: .cancel) { deleting = nil }
         }
-        .confirmationDialog(L10n.text("Delete checklist and all its items?"), isPresented: $deleteChecklist, titleVisibility: .visible) {
-            Button(L10n.text("Delete"), role: .destructive) { if let checklist { if model.delete(checklist) { dismiss() } } }.foregroundStyle(.red).tint(.red)
-            Button(L10n.text("Cancel"), role: .cancel) { }
+        .confirmationDialog(
+            L10n.text("Delete checklist and all its items?"),
+            isPresented: $deleteChecklist,
+            titleVisibility: .visible,
+        ) {
+            Button(L10n.text("Delete"), role: .destructive) {
+                if let checklist {
+                    if model.delete(checklist) {
+                        dismiss()
+                    }
+                }
+            }.foregroundStyle(.red).tint(.red)
+            Button(L10n.text("Cancel"), role: .cancel) {}
         }
-        .alert(L10n.text("Couldn't update checklist"), isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
-            Button("OK", role: .cancel) { }
+        .alert(
+            L10n.text("Couldn't update checklist"),
+            isPresented: Binding(get: { model.errorMessage != nil }, set: {
+                if !$0 {
+                    model.errorMessage = nil
+                }
+            }),
+        ) {
+            Button("OK", role: .cancel) {}
         } message: { Text(model.errorMessage ?? "") }
         .onChange(of: destinations.map(\.id), initial: true) {
-            if case .destination(let id) = filter, !destinations.contains(where: { $0.id == id }) { filter = .all }
+            if case let .destination(id) = filter, !destinations.contains(where: { $0.id == id }) {
+                filter = .all
+            }
         }
     }
+
     private var progressCard: some View {
         let done = items.filter(\.isCompleted).count
         let progress = items.isEmpty ? 0 : Double(done) / Double(items.count)
         return HStack(spacing: 14) {
             Image(systemName: "checkmark.circle").font(.system(size: 30)).foregroundStyle(TripStyle.blue)
             VStack(alignment: .leading, spacing: 10) {
-                Text(L10n.format("%@ of %@ items completed", String(describing: done), String(describing: items.count))).font(.system(size: 17, weight: .bold))
-                HStack { ProgressView(value: progress); Text(progress.formatted(.percent.precision(.fractionLength(0)).locale(L10n.locale))).font(.system(size: 14)) }
+                Text(L10n.format("%@ of %@ items completed", String(describing: done), String(describing: items.count)))
+                    .font(.system(
+                        size: 17,
+                        weight: .bold,
+                    ))
+                HStack {
+                    ProgressView(value: progress); Text(
+                        progress
+                            .formatted(.percent.precision(.fractionLength(0)).locale(L10n.locale)),
+                    ).font(.system(size: 14))
+                }
             }
         }.foregroundStyle(TripStyle.ink).padding(18).background(Color.white, in: RoundedRectangle(cornerRadius: 22))
     }
+
     private func filterButton(_ title: String, value: ChecklistFilter) -> some View {
         Button { filter = value } label: {
             Text(title).font(.system(size: 14)).lineLimit(1).padding(.horizontal, 18).padding(.vertical, 10)
@@ -124,18 +208,24 @@ struct ChecklistContentView: View {
                 .background(filter == value ? TripStyle.blue : Color.white, in: Capsule())
         }.buttonStyle(.plain)
     }
+
     private func categoryCard(_ category: String) -> some View {
         let group = items.filter { $0.category == category }
         return VStack(spacing: 0) {
             Button {
-                if collapsed.contains(category) { collapsed.remove(category) } else { collapsed.insert(category) }
+                if collapsed.contains(category) {
+                    collapsed.remove(category)
+                } else {
+                    collapsed.insert(category)
+                }
             } label: {
                 HStack {
                     Image(systemName: categoryIcon(category)).foregroundStyle(TripStyle.blue).frame(width: 28)
                     Text(category).font(.system(size: 17, weight: .bold)).multilineTextAlignment(.leading)
                     Spacer(minLength: 4)
                     Text("\(group.filter(\.isCompleted).count)/\(group.count)").foregroundStyle(TripStyle.secondary)
-                    Image(systemName: collapsed.contains(category) ? "chevron.down" : "chevron.up").font(.system(size: 13))
+                    Image(systemName: collapsed.contains(category) ? "chevron.down" : "chevron.up")
+                        .font(.system(size: 13))
                 }.foregroundStyle(TripStyle.ink).padding(.bottom, collapsed.contains(category) ? 0 : 10)
             }.buttonStyle(.plain)
             if !collapsed.contains(category) {
@@ -143,35 +233,74 @@ struct ChecklistContentView: View {
                     itemRow(item)
                         .contextMenu {
                             Button(L10n.text("Edit"), systemImage: "pencil") { editing = item }
-                            Button(L10n.text("Move up"), systemImage: "arrow.up") { model.moveItem(id: item.id, by: -1, checklistID: checklistID, filter: filter) }.disabled(item.id == group.first?.id)
-                            Button(L10n.text("Move down"), systemImage: "arrow.down") { model.moveItem(id: item.id, by: 1, checklistID: checklistID, filter: filter) }.disabled(item.id == group.last?.id)
-                            Button(L10n.text("Delete"), systemImage: "trash", role: .destructive) { deleting = item }.foregroundStyle(.red).tint(.red)
+                            Button(L10n.text("Move up"), systemImage: "arrow.up") { model.moveItem(
+                                id: item.id,
+                                by: -1,
+                                checklistID: checklistID,
+                                filter: filter,
+                            ) }.disabled(item.id == group.first?.id)
+                            Button(L10n.text("Move down"), systemImage: "arrow.down") { model.moveItem(
+                                id: item.id,
+                                by: 1,
+                                checklistID: checklistID,
+                                filter: filter,
+                            ) }.disabled(item.id == group.last?.id)
+                            Button(L10n.text("Delete"), systemImage: "trash", role: .destructive) { deleting = item }
+                                .foregroundStyle(.red).tint(.red)
                         }
-                    if item.id != group.last?.id { Divider().padding(.leading, 40).padding(.vertical, 8) }
+                    if item.id != group.last?.id {
+                        Divider().padding(.leading, 40).padding(.vertical, 8)
+                    }
                 }
             }
         }.padding(16).background(Color.white, in: RoundedRectangle(cornerRadius: 22))
     }
+
     private func itemRow(_ item: ChecklistItem) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Button { model.changeItem(item, checklistID: checklistID) { $0.isCompleted.toggle() } } label: {
                 ZStack {
                     Circle().fill(item.isCompleted ? TripStyle.blue : Color.white)
-                    Circle().stroke(item.isCompleted ? TripStyle.blue : TripStyle.secondary.opacity(0.6), lineWidth: 1.5)
-                    if item.isCompleted { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white) }
+                    Circle().stroke(
+                        item.isCompleted ? TripStyle.blue : TripStyle.secondary.opacity(0.6),
+                        lineWidth: 1.5,
+                    )
+                    if item
+                        .isCompleted
+                    {
+                        Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                    }
                 }.frame(width: 25, height: 25)
-            }.buttonStyle(.plain).accessibilityLabel(item.isCompleted ? L10n.format("Mark %@ incomplete", String(describing: item.name)) : L10n.format("Complete %@", String(describing: item.name)))
+            }.buttonStyle(.plain).accessibilityLabel(item.isCompleted ? L10n.format(
+                "Mark %@ incomplete",
+                String(describing: item.name),
+            ) : L10n.format("Complete %@", String(describing: item.name)))
             VStack(alignment: .leading, spacing: 5) {
-                Button { editing = item } label: { Text(item.name).font(.system(size: 15)).foregroundStyle(TripStyle.ink).multilineTextAlignment(.leading) }.buttonStyle(.plain)
-                if !item.note.isEmpty { Text(item.note).font(.system(size: 12)).foregroundStyle(TripStyle.secondary) }
+                Button { editing = item } label: {
+                    Text(item.name).font(.system(size: 15)).foregroundStyle(TripStyle.ink)
+                        .multilineTextAlignment(.leading)
+                }.buttonStyle(.plain)
+                if !item.note.isEmpty {
+                    Text(item.note).font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 5) {
-                        if item.isGeneral { badge(L10n.text("General"), color: TripStyle.secondary, icon: "globe") }
-                        else if item.destinationIDs.isEmpty { badge(L10n.text("Destination removed"), color: .orange, icon: "exclamationmark.circle") }
-                        else {
+                        if item.isGeneral {
+                            badge(L10n.text("General"), color: TripStyle.secondary, icon: "globe")
+                        } else if item.destinationIDs.isEmpty {
+                            badge(
+                                L10n.text("Destination removed"),
+                                color: .orange,
+                                icon: "exclamationmark.circle",
+                            )
+                        } else {
                             ForEach(Array(destinations.enumerated()), id: \.element.id) { index, destination in
                                 if item.destinationIDs.contains(destination.id) {
-                                    badge(destination.name, color: index.isMultiple(of: 2) ? TripStyle.blue : .pink, icon: "mappin")
+                                    badge(
+                                        destination.name,
+                                        color: index.isMultiple(of: 2) ? TripStyle.blue : .pink,
+                                        icon: "mappin",
+                                    )
                                 }
                             }
                         }
@@ -180,22 +309,47 @@ struct ChecklistContentView: View {
             }
             if let quantity = item.quantity {
                 HStack(spacing: 8) {
-                    Button { model.changeItem(item, checklistID: checklistID) { $0.quantity = max(1, ($0.quantity ?? 1) - 1) } } label: { Image(systemName: "minus") }.disabled(quantity <= 1)
-                    Text(quantity.formatted(.number.locale(L10n.locale))).foregroundStyle(TripStyle.ink).monospacedDigit()
-                    Button { model.changeItem(item, checklistID: checklistID) { if let count = $0.quantity, count < Int.max { $0.quantity = count + 1 } } } label: { Image(systemName: "plus") }.disabled(quantity == Int.max)
-                }.font(.system(size: 13, weight: .semibold)).padding(.horizontal, 8).padding(.vertical, 5).background(TripStyle.panel, in: Capsule()).buttonStyle(.plain)
+                    Button { model.changeItem(item, checklistID: checklistID) { $0.quantity = max(
+                        1,
+                        ($0.quantity ?? 1) - 1,
+                    ) } } label: { Image(systemName: "minus") }.disabled(quantity <= 1)
+                    Text(quantity.formatted(.number.locale(L10n.locale))).foregroundStyle(TripStyle.ink)
+                        .monospacedDigit()
+                    Button {
+                        model
+                            .changeItem(item, checklistID: checklistID) {
+                                if let count = $0.quantity,
+                                   count < Int.max
+                                {
+                                    $0.quantity = count + 1
+                                }
+                            }
+                    } label: { Image(systemName: "plus") }
+                        .disabled(quantity == Int.max)
+                }.font(.system(size: 13, weight: .semibold)).padding(.horizontal, 8).padding(.vertical, 5).background(
+                    TripStyle.panel,
+                    in: Capsule(),
+                ).buttonStyle(.plain)
             }
         }
     }
+
     private func badge(_ title: String, color: Color, icon: String) -> some View {
         Label(title, systemImage: icon).font(.system(size: 11)).lineLimit(1)
-            .foregroundStyle(color).padding(.horizontal, 7).padding(.vertical, 3).background(color.opacity(0.1), in: Capsule())
+            .foregroundStyle(color).padding(.horizontal, 7).padding(.vertical, 3).background(
+                color.opacity(0.1),
+                in: Capsule(),
+            )
     }
+
     private func newItem() -> ChecklistItem {
         var item = ChecklistItem(name: "")
-        if case .destination(let id) = filter { item.isGeneral = false; item.destinationIDs = [id] }
+        if case let .destination(id) = filter {
+            item.isGeneral = false; item.destinationIDs = [id]
+        }
         return item
     }
+
     private func categoryIcon(_ category: String) -> String {
         switch category.lowercased() {
         case "clothing": "tshirt"

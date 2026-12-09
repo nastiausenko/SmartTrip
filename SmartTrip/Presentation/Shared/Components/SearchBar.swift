@@ -3,7 +3,7 @@ import SwiftUI
 struct SearchBar: View {
     let placeholder: String
     @Binding var text: String
-    var focus: FocusState<Bool>.Binding? = nil
+    var focus: FocusState<Bool>.Binding?
     var isLoading = false
     @FocusState private var internalFocus: Bool
     var background: Color = .white
@@ -16,7 +16,9 @@ struct SearchBar: View {
                 .font(.system(size: 15)).autocorrectionDisabled()
                 .textInputAutocapitalization(.words).submitLabel(.search)
                 .focused(focus ?? $internalFocus)
-            if isLoading { ProgressView().controlSize(.small) }
+            if isLoading {
+                ProgressView().controlSize(.small)
+            }
             if !text.isEmpty {
                 Button { text = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(TripStyle.secondary)

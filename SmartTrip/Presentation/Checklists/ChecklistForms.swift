@@ -26,8 +26,15 @@ struct ChecklistForm: View {
                     }.disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
-            .alert(L10n.text("Couldn't save checklist"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK", role: .cancel) { }
+            .alert(
+                L10n.text("Couldn't save checklist"),
+                isPresented: Binding(get: { error != nil }, set: {
+                    if !$0 {
+                        error = nil
+                    }
+                }),
+            ) {
+                Button("OK", role: .cancel) {}
             } message: { Text(error ?? "") }
         }.tint(TripStyle.blue)
     }
@@ -47,32 +54,51 @@ struct ChecklistItemForm: View {
         self.onSave = onSave
         allowsDetachedScope = !draft.isGeneral && draft.destinationIDs.isEmpty
     }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     TextField(L10n.text("Item name"), text: $draft.name)
                     TextField(L10n.text("Category"), text: $draft.category)
-                    Toggle(L10n.text("Quantity"), isOn: Binding(get: { draft.quantity != nil }, set: { draft.quantity = $0 ? 1 : nil }))
+                    Toggle(
+                        L10n.text("Quantity"),
+                        isOn: Binding(get: { draft.quantity != nil }, set: { draft.quantity = $0 ? 1 : nil }),
+                    )
                     if let quantity = draft.quantity {
-                        Stepper(L10n.format("Quantity: %@", String(describing: quantity)), value: Binding(get: { draft.quantity ?? 1 }, set: { draft.quantity = $0 }), in: 1...Int.max)
+                        Stepper(
+                            L10n.format("Quantity: %@", String(describing: quantity)),
+                            value: Binding(get: { draft.quantity ?? 1 }, set: { draft.quantity = $0 }),
+                            in: 1 ... Int.max,
+                        )
                     }
                     TextField(L10n.text("Note"), text: $draft.note, axis: .vertical)
                 }
                 Section(L10n.text("Applies to")) {
                     Toggle(L10n.text("General"), isOn: Binding(get: { draft.isGeneral }, set: {
                         draft.isGeneral = $0
-                        if $0 { draft.destinationIDs = [] }
+                        if $0 {
+                            draft.destinationIDs = []
+                        }
                     }))
                     if !draft.isGeneral {
                         ForEach(destinations) { destination in
-                            Toggle(destination.name, isOn: Binding(get: { draft.destinationIDs.contains(destination.id) }, set: { selected in
-                                if selected { draft.destinationIDs.append(destination.id) }
-                                else { draft.destinationIDs.removeAll { $0 == destination.id } }
-                            }))
+                            Toggle(
+                                destination.name,
+                                isOn: Binding(get: { draft.destinationIDs.contains(destination.id) }, set: { selected in
+                                    if selected {
+                                        draft.destinationIDs.append(destination.id)
+                                    } else {
+                                        draft.destinationIDs.removeAll { $0 == destination.id }
+                                    }
+                                }),
+                            )
                         }
                         if draft.destinationIDs.isEmpty {
-                            Text(allowsDetachedScope ? L10n.text("Destination removed") : L10n.text("Choose at least one destination")).foregroundStyle(TripStyle.secondary)
+                            Text(
+                                allowsDetachedScope ? L10n.text("Destination removed") : L10n
+                                    .text("Choose at least one destination"),
+                            ).foregroundStyle(TripStyle.secondary)
                         }
                     }
                 }
@@ -86,12 +112,21 @@ struct ChecklistItemForm: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.text("Save")) {
                         do { try onSave(draft); dismiss() } catch { self.error = L10n.error(error) }
-                    }.disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        || (!draft.isGeneral && draft.destinationIDs.isEmpty && !allowsDetachedScope))
+                    }.disabled(
+                        draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            || (!draft.isGeneral && draft.destinationIDs.isEmpty && !allowsDetachedScope),
+                    )
                 }
             }
-            .alert(L10n.text("Couldn't save item"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK", role: .cancel) { }
+            .alert(
+                L10n.text("Couldn't save item"),
+                isPresented: Binding(get: { error != nil }, set: {
+                    if !$0 {
+                        error = nil
+                    }
+                }),
+            ) {
+                Button("OK", role: .cancel) {}
             } message: { Text(error ?? "") }
         }.tint(TripStyle.blue)
     }

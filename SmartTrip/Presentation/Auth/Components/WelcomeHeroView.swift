@@ -10,7 +10,7 @@ struct WelcomeHeroView: View {
                 .scaledToFill()
                 .frame(
                     width: geometry.size.width,
-                    height: geometry.size.height
+                    height: geometry.size.height,
                 )
                 .clipped()
         }

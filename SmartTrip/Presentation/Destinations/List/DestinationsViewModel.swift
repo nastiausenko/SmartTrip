@@ -1,5 +1,5 @@
-import SwiftUI
 import Observation
+import SwiftUI
 
 @MainActor
 @Observable
@@ -38,7 +38,9 @@ final class DestinationsViewModel {
 
     func reload(using repository: any TripRepository) {
         do {
-            guard let updated = try repository.fetchTrip(id: trip.id) else { throw TripRepositoryError.tripNotFound }
+            guard let updated = try repository.fetchTrip(id: trip.id) else {
+                throw TripRepositoryError.tripNotFound
+            }
             trip = updated
             errorMessage = nil
         } catch {

@@ -21,7 +21,7 @@ struct ProfileHeaderView: View {
 
                 Label(
                     L10n.text("Google account"),
-                    systemImage: "checkmark.seal.fill"
+                    systemImage: "checkmark.seal.fill",
                 )
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(TripStyle.blue)
@@ -34,14 +34,14 @@ struct ProfileHeaderView: View {
         .background {
             RoundedRectangle(
                 cornerRadius: 24,
-                style: .continuous
+                style: .continuous,
             )
             .fill(.white.opacity(0.92))
             .shadow(
                 color: TripStyle.ink.opacity(0.06),
                 radius: 14,
                 x: 0,
-                y: 5
+                y: 5,
             )
         }
     }

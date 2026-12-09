@@ -4,8 +4,8 @@ struct ProfileSettingsRow: View {
     let title: String
     let icon: String
 
-    var subtitle: String? = nil
-    var value: String? = nil
+    var subtitle: String?
+    var value: String?
     var tint: Color = TripStyle.blue
     var isDestructive = false
     var showsChevron = true
@@ -21,7 +21,7 @@ struct ProfileSettingsRow: View {
                 Text(title)
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(
-                        isDestructive ? tint : TripStyle.ink
+                        isDestructive ? tint : TripStyle.ink,
                     )
 
                 if let subtitle {

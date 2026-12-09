@@ -11,7 +11,7 @@ final class MyTripsViewModel {
 
     init(repository: any TripRepository, calendar: Calendar = .current) {
         self.repository = repository
-        self.schedule = TripSchedule(calendar: calendar)
+        schedule = TripSchedule(calendar: calendar)
     }
 
     func load() {

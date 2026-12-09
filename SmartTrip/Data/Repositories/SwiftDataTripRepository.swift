@@ -37,7 +37,7 @@ final class SwiftDataTripRepository: TripRepository {
             let storedTrip = try record(id: trip.id, in: context)
             let record = storedTrip ?? TripRecord(
                 id: trip.id, name: trip.name, tripDescription: trip.tripDescription,
-                travelersCount: trip.travelersCount
+                travelersCount: trip.travelersCount,
             )
             let allDestinations = try context.fetch(FetchDescriptor<DestinationRecord>())
             let oldDestinations = record.destinations
@@ -52,7 +52,9 @@ final class SwiftDataTripRepository: TripRepository {
 
             for (index, destination) in trip.destinations.enumerated() {
                 let matches = oldDestinations.filter { $0.stableID == destination.id }
-                guard matches.count <= 1 else { throw TripRepositoryError.invalidStoredIdentity }
+                guard matches.count <= 1 else {
+                    throw TripRepositoryError.invalidStoredIdentity
+                }
                 let storedDestination: DestinationRecord
                 if let existing = matches.first {
                     storedDestination = existing
@@ -73,13 +75,20 @@ final class SwiftDataTripRepository: TripRepository {
                 destinations.append(storedDestination)
             }
 
-            if storedTrip != nil, record.budgetAmount != trip.budgetAmount || record.budgetCurrencyCode != trip.budgetCurrencyCode {
+            if storedTrip != nil,
+               record.budgetAmount != trip.budgetAmount || record.budgetCurrencyCode != trip.budgetCurrencyCode
+            {
                 let budgetTripID = trip.id
-                let budgetRecords = try context.fetch(FetchDescriptor<BudgetRecord>(predicate: #Predicate { $0.tripID == budgetTripID }))
+                let budgetRecords = try context
+                    .fetch(FetchDescriptor<BudgetRecord>(predicate: #Predicate { $0.tripID == budgetTripID }))
                 for budgetRecord in budgetRecords {
                     var state = try JSONDecoder().decode(BudgetState.self, from: budgetRecord.payload)
                     let currency = trip.budgetCurrencyCode ?? state.currency
-                    if state.currency != currency && (!state.expenses.isEmpty || !state.destinationLimits.isEmpty) { throw BudgetError.currencyLocked }
+                    if state.currency != currency,
+                       !state.expenses.isEmpty || !state.destinationLimits.isEmpty
+                    {
+                        throw BudgetError.currencyLocked
+                    }
                     state.currency = currency
                     state.limit = trip.budgetAmount.flatMap { Decimal(string: String($0)) }
                     try state.validate()
@@ -102,9 +111,12 @@ final class SwiftDataTripRepository: TripRepository {
                 for (index, checklist) in Checklist.defaultsForNewTrip().enumerated() {
                     let record = ChecklistRecord(
                         id: checklist.id, tripID: trip.id, name: checklist.name,
-                        description: checklist.description, type: checklist.type.rawValue, sortIndex: index
+                        description: checklist.description, type: checklist.type.rawValue, sortIndex: index,
                     )
-                    record.items = checklist.items.enumerated().map { ChecklistItemRecord(item: $0.element, sortIndex: $0.offset) }
+                    record.items = checklist.items.enumerated().map { ChecklistItemRecord(
+                        item: $0.element,
+                        sortIndex: $0.offset,
+                    ) }
                     context.insert(record)
                 }
             }
@@ -112,7 +124,9 @@ final class SwiftDataTripRepository: TripRepository {
             // Reuse retained stops so their places and the trip's notes survive an edit.
             let retainedIDs = Set(trip.destinations.map(\.id))
             for destination in oldDestinations {
-                guard let id = destination.stableID else { throw TripRepositoryError.invalidStoredIdentity }
+                guard let id = destination.stableID else {
+                    throw TripRepositoryError.invalidStoredIdentity
+                }
                 if !retainedIDs.contains(id) {
                     context.delete(destination)
                 }
@@ -133,13 +147,23 @@ final class SwiftDataTripRepository: TripRepository {
 
     func deleteTrip(id: UUID) throws {
         let context = try makeContext()
-        guard let trip = try record(id: id, in: context) else { throw TripRepositoryError.tripNotFound }
+        guard let trip = try record(id: id, in: context) else {
+            throw TripRepositoryError.tripNotFound
+        }
         do {
-            for day in try context.fetch(FetchDescriptor<ItineraryDayRecord>(predicate: #Predicate { $0.tripID == id })) {
+            for day in try context
+                .fetch(FetchDescriptor<ItineraryDayRecord>(predicate: #Predicate { $0.tripID == id }))
+            {
                 context.delete(day)
             }
-            for checklist in try checklistRecords(tripID: id, in: context) { context.delete(checklist) }
-            for budget in try context.fetch(FetchDescriptor<BudgetRecord>(predicate: #Predicate { $0.tripID == id })) { context.delete(budget) }
+            for checklist in try checklistRecords(tripID: id, in: context) {
+                context.delete(checklist)
+            }
+            for budget in try context
+                .fetch(FetchDescriptor<BudgetRecord>(predicate: #Predicate { $0.tripID == id }))
+            {
+                context.delete(budget)
+            }
             context.delete(trip)
             try context.save()
             destinationPhotos?.deleted(id)
@@ -148,7 +172,7 @@ final class SwiftDataTripRepository: TripRepository {
             throw error
         }
     }
-    
+
     func destinationRecord(tripID: UUID, destinationID: UUID, in context: ModelContext) throws -> DestinationRecord {
         guard let trip = try record(id: tripID, in: context) else {
             throw TripRepositoryError.tripNotFound
@@ -170,7 +194,9 @@ final class SwiftDataTripRepository: TripRepository {
     }
 
     func makeContext() throws -> ModelContext {
-        guard isActive else { throw CancellationError() }
+        guard isActive else {
+            throw CancellationError()
+        }
         let context = ModelContext(container)
         context.autosaveEnabled = false
         return context
@@ -180,7 +206,9 @@ final class SwiftDataTripRepository: TripRepository {
         var descriptor = FetchDescriptor<TripRecord>(predicate: #Predicate { $0.stableID == id })
         descriptor.fetchLimit = 2
         let records = try context.fetch(descriptor)
-        guard records.count <= 1 else { throw TripRepositoryError.invalidStoredIdentity }
+        guard records.count <= 1 else {
+            throw TripRepositoryError.invalidStoredIdentity
+        }
         return records.first
     }
 }

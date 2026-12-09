@@ -1,10 +1,10 @@
-import XCTest
-import SwiftData
 @testable import SmartTrip
+import SwiftData
+import XCTest
 
 @MainActor
 final class ChecklistTests: XCTestCase {
-    func testNewTripDefaultsArePersistentEditableAndNeverRecreated() async throws {
+    func testNewTripDefaultsArePersistentEditableAndNeverRecreated() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -18,8 +18,11 @@ final class ChecklistTests: XCTestCase {
             let defaults = try XCTUnwrap(repository.fetchTrip(id: trip.id)).checklists
             XCTAssertEqual(defaults.map(\.name), ["Packing list", "Before departure", "Documents"])
             XCTAssertEqual(defaults.map(\.type), [.packing, .preparation, .documents])
-            XCTAssertTrue(defaults.filter { $0.type != .documents }.allSatisfy { $0.items.isEmpty })
-            XCTAssertEqual(defaults.first { $0.type == .documents }?.items.map(\.name), ["ID card", "Passport", "Tickets", "Booking confirmations", "Travel insurance"])
+            XCTAssertTrue(defaults.filter { $0.type != .documents }.allSatisfy(\.items.isEmpty))
+            XCTAssertEqual(
+                defaults.first { $0.type == .documents }?.items.map(\.name),
+                ["ID card", "Passport", "Tickets", "Booking confirmations", "Travel insurance"],
+            )
             var documents = try XCTUnwrap(defaults.first { $0.type == .documents })
             documents.items.removeAll()
             try repository.saveChecklist(documents, tripID: trip.id)
@@ -29,14 +32,19 @@ final class ChecklistTests: XCTestCase {
             editedTrip.destinations = [DestinationPlan(name: "City")]
             try repository.save(editedTrip)
             XCTAssertEqual(try repository.fetchTrip(id: trip.id)?.checklists.map(\.id), originalIDs)
-            XCTAssertTrue(try XCTUnwrap(repository.fetchTrip(id: trip.id)?.checklists.first { $0.type == .documents }).items.isEmpty)
+            XCTAssertTrue(
+                try XCTUnwrap(repository.fetchTrip(id: trip.id)?.checklists.first { $0.type == .documents })
+                    .items.isEmpty,
+            )
 
             var renamed = defaults[0]
             renamed.name = "My luggage"
             renamed.type = .custom
             try repository.saveChecklist(renamed, tripID: trip.id)
             XCTAssertEqual(try repository.fetchTrip(id: trip.id)?.checklists.first, renamed)
-            for checklist in defaults { try repository.deleteChecklist(id: checklist.id, tripID: trip.id) }
+            for checklist in defaults {
+                try repository.deleteChecklist(id: checklist.id, tripID: trip.id)
+            }
             try repository.save(editedTrip)
             XCTAssertTrue(try XCTUnwrap(repository.fetchTrip(id: trip.id)).checklists.isEmpty)
 
@@ -46,7 +54,7 @@ final class ChecklistTests: XCTestCase {
             XCTAssertEqual(try ModelContext(container).fetchCount(FetchDescriptor<ChecklistRecord>()), 0)
         }
         try autoreleasepool {
-            let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(url: url))
+            let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(url: url))
             var reopened = try XCTUnwrap(repository.fetchTrip(id: trip.id))
             XCTAssertTrue(reopened.checklists.isEmpty)
             reopened.tripDescription = "Saved after reopening"
@@ -60,7 +68,7 @@ final class ChecklistTests: XCTestCase {
         }
     }
 
-    func testSharedItemsStayConsistentAndDeletedDestinationDoesNotMakeThemGeneral() async throws {
+    func testSharedItemsStayConsistentAndDeletedDestinationDoesNotMakeThemGeneral() throws {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let repository = SwiftDataTripRepository(container: container)
         let a = DestinationPlan(name: "A"), b = DestinationPlan(name: "B")
@@ -71,13 +79,25 @@ final class ChecklistTests: XCTestCase {
         let specific = ChecklistItem(name: "Specific", isGeneral: false, destinationIDs: [a.id])
         let checklist = Checklist(name: "Packing", type: .packing, items: [general, shared, specific])
         try repository.saveChecklist(checklist, tripID: trip.id)
-        let model = ChecklistsViewModel(tripID: trip.id, repository: repository, onChange: { })
+        let model = ChecklistsViewModel(tripID: trip.id, repository: repository, onChange: {})
         model.load()
         XCTAssertEqual(model.trip?.checklists.first(where: { $0.id == checklist.id })?.visibleItems(.all).count, 3)
-        XCTAssertEqual(model.trip?.checklists.first(where: { $0.id == checklist.id })?.visibleItems(.general).map(\.id), [general.id])
-        XCTAssertEqual(model.trip?.checklists.first(where: { $0.id == checklist.id })?.visibleItems(.destination(a.id)).count, 2)
-        model.changeItem(shared, checklistID: checklist.id) { $0.isCompleted.toggle(); $0.quantity = ($0.quantity ?? 0) + 1 }
-        model.changeItem(shared, checklistID: checklist.id) { $0.isCompleted.toggle(); $0.quantity = ($0.quantity ?? 0) + 1 }
+        XCTAssertEqual(
+            model.trip?.checklists.first(where: { $0.id == checklist.id })?.visibleItems(.general).map(\.id),
+            [general.id],
+        )
+        XCTAssertEqual(
+            model.trip?.checklists.first(where: { $0.id == checklist.id })?.visibleItems(.destination(a.id)).count,
+            2,
+        )
+        model
+            .changeItem(shared, checklistID: checklist.id) {
+                $0.isCompleted.toggle(); $0.quantity = ($0.quantity ?? 0) + 1
+            }
+        model
+            .changeItem(shared, checklistID: checklist.id) {
+                $0.isCompleted.toggle(); $0.quantity = ($0.quantity ?? 0) + 1
+            }
         model.moveItem(id: shared.id, by: 1, checklistID: checklist.id, filter: .destination(a.id))
         var saved = try XCTUnwrap(repository.fetchTrip(id: trip.id)?.checklists.first(where: { $0.id == checklist.id }))
         XCTAssertEqual(saved.items.map(\.id), [general.id, specific.id, shared.id])
@@ -99,8 +119,8 @@ final class ChecklistTests: XCTestCase {
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<ChecklistItemRecord>()), 0)
     }
 
-    func testInvalidOrForeignChecklistItemsDoNotOverwriteSavedData() async throws {
-        let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(inMemory: true))
+    func testInvalidOrForeignChecklistItemsDoNotOverwriteSavedData() throws {
+        let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(inMemory: true))
         let trip = TripPlan(name: "Trip")
         try repository.save(trip)
         let item = ChecklistItem(name: "Item")
@@ -111,10 +131,13 @@ final class ChecklistTests: XCTestCase {
         invalid.items[0].destinationIDs = [UUID()]
         XCTAssertThrowsError(try repository.saveChecklist(invalid, tripID: trip.id))
         XCTAssertThrowsError(try repository.saveChecklist(Checklist(name: "Other", items: [item]), tripID: trip.id))
-        XCTAssertEqual(try repository.fetchTrip(id: trip.id)?.checklists.first(where: { $0.id == checklist.id }), checklist)
+        XCTAssertEqual(
+            try repository.fetchTrip(id: trip.id)?.checklists.first(where: { $0.id == checklist.id }),
+            checklist,
+        )
     }
 
-    func testVersionTwoStoreMigratesAndChecklistsSurviveReopening() async throws {
+    func testVersionTwoStoreMigratesAndChecklistsSurviveReopening() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -122,14 +145,21 @@ final class ChecklistTests: XCTestCase {
         let tripID = UUID()
         try autoreleasepool {
             let schema = Schema(versionedSchema: TripSchemaV2.self)
-            let container = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url)])
+            let container = try ModelContainer(
+                for: schema,
+                configurations: [ModelConfiguration(schema: schema, url: url)],
+            )
             let context = ModelContext(container)
             context.insert(TripRecord(id: tripID, name: "Legacy", tripDescription: "Keep me", travelersCount: 2))
             try context.save()
         }
-        let checklist = Checklist(name: "Packing", type: .packing, items: [ChecklistItem(name: "Coat", quantity: 2, note: "Warm")])
+        let checklist = Checklist(
+            name: "Packing",
+            type: .packing,
+            items: [ChecklistItem(name: "Coat", quantity: 2, note: "Warm")],
+        )
         try autoreleasepool {
-            let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(url: url))
+            let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(url: url))
             XCTAssertEqual(try repository.fetchTrip(id: tripID)?.tripDescription, "Keep me")
             var legacy = try XCTUnwrap(repository.fetchTrip(id: tripID))
             XCTAssertTrue(legacy.checklists.isEmpty)
@@ -139,7 +169,7 @@ final class ChecklistTests: XCTestCase {
             try repository.saveChecklist(checklist, tripID: tripID)
         }
         try autoreleasepool {
-            let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(url: url))
+            let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(url: url))
             XCTAssertEqual(try repository.fetchTrip(id: tripID)?.checklists, [checklist])
             XCTAssertEqual(try repository.fetchTrip(id: tripID)?.name, "Edited legacy")
         }

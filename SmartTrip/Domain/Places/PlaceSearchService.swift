@@ -15,13 +15,13 @@ struct PlaceSearchQuery {
     var categories: Set<PlaceCategory> = []
     var tags: Set<String> = []
     var center: GeographicCoordinate
-    var radiusMeters: Double = 10_000
+    var radiusMeters: Double = 10000
     var usesAutocomplete = true
 }
 
 @MainActor
 protocol PlaceSearchService {
     func search(
-        _ query: PlaceSearchQuery
+        _ query: PlaceSearchQuery,
     ) async throws -> [PlaceCandidate]
 }

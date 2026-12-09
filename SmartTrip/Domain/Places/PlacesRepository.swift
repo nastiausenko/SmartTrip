@@ -13,7 +13,7 @@ enum PlaceError: LocalizedError {
     case placeNotFound
     case identityConflict
     case duplicatePlace
-    
+
     var errorDescription: String? {
         switch self {
         case .invalidDetails: L10n.text("Enter a valid place name and location.")
@@ -23,5 +23,4 @@ enum PlaceError: LocalizedError {
         case .duplicatePlace: L10n.text("This place has already been saved.")
         }
     }
-    
 }

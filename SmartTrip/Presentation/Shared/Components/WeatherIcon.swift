@@ -7,7 +7,7 @@ struct WeatherIcon: View {
     private let sunColor = Color(
         red: 1.0,
         green: 0.72,
-        blue: 0.18
+        blue: 0.18,
     )
 
     var body: some View {
@@ -15,7 +15,7 @@ struct WeatherIcon: View {
             .symbolRenderingMode(.palette)
             .foregroundStyle(
                 condition == 0 ? sunColor : TripStyle.blue,
-                sunColor
+                sunColor,
             )
             .font(.system(size: size))
     }

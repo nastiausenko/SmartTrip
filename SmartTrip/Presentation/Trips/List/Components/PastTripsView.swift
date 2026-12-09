@@ -11,7 +11,7 @@ struct PastTripsView: View {
             emptyIcon: "photo",
             emptyTitle: L10n.text("No past trips yet"),
             emptyMessage: L10n.text("Your travel memories will appear here."),
-            onOpenTrip: onOpenTrip
+            onOpenTrip: onOpenTrip,
         )
     }
 }

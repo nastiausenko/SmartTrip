@@ -15,7 +15,7 @@ struct GoogleLoginButton: View {
                 Text(L10n.text("Sign in with Google"))
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(
-                        Color(red: 0.12, green: 0.12, blue: 0.12)
+                        Color(red: 0.12, green: 0.12, blue: 0.12),
                     )
             }
             .frame(maxWidth: .infinity)
@@ -25,7 +25,7 @@ struct GoogleLoginButton: View {
                 color: TripStyle.ink.opacity(0.06),
                 radius: 8,
                 x: 0,
-                y: 3
+                y: 3,
             )
         }
         .buttonStyle(.plain)

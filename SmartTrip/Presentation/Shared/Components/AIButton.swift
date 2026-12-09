@@ -9,7 +9,11 @@ struct AIButton: View {
             Image(systemName: "sparkles")
                 .font(.system(size: 22, weight: .medium))
                 .foregroundStyle(
-                    LinearGradient(colors: [TripStyle.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    LinearGradient(
+                        colors: [TripStyle.blue, .purple],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing,
+                    ),
                 )
                 .frame(width: 44, height: 44)
                 .background {
@@ -17,7 +21,7 @@ struct AIButton: View {
                         .fill(LinearGradient(
                             colors: [TripStyle.blue.opacity(0.08), Color.purple.opacity(0.08)],
                             startPoint: .topLeading,
-                            endPoint: .bottomTrailing
+                            endPoint: .bottomTrailing,
                         ))
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 12))

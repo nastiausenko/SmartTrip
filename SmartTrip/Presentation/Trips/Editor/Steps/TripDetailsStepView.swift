@@ -4,8 +4,8 @@
 //
 //  Created by Анастасія on 24.10.2026.
 //
-import SwiftUI
 import PhotosUI
+import SwiftUI
 
 struct TripDetailsStepView: View {
     @Binding var trip: TripPlan
@@ -25,7 +25,7 @@ struct TripDetailsStepView: View {
                     TextField(
                         "",
                         text: $trip.name,
-                        prompt: Text(L10n.text("e.g. Summer Europe")).foregroundStyle(TripStyle.secondary)
+                        prompt: Text(L10n.text("e.g. Summer Europe")).foregroundStyle(TripStyle.secondary),
                     )
                     .textInputAutocapitalization(.words)
                     .accessibilityLabel(L10n.text("Trip name"))
@@ -42,10 +42,10 @@ struct TripDetailsStepView: View {
                     "",
                     text: Binding(get: { trip.tripDescription ?? "" }, set: { trip.tripDescription = $0 }),
                     prompt: Text(L10n.text("A few words about your trip...")).foregroundStyle(TripStyle.secondary),
-                    axis: .vertical
+                    axis: .vertical,
                 )
                 .font(.system(size: 15))
-                .lineLimit(3...4)
+                .lineLimit(3 ... 4)
                 .frame(minHeight: 60, alignment: .topLeading)
                 .padding(14)
                 .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14))
@@ -53,12 +53,25 @@ struct TripDetailsStepView: View {
             }
 
             HStack(alignment: .top, spacing: 16) {
-                OptionalDateField(L10n.text("Start date"), date: $trip.startDate, earliestDate: Calendar.current.startOfDay(for: Date()), latestDate: TripSchedule().limits(for: .tripStart, in: trip).latest ?? .distantFuture)
-                OptionalDateField(L10n.text("End date"), date: $trip.endDate, earliestDate: max(Calendar.current.startOfDay(for: Date()), TripSchedule().limits(for: .tripEnd, in: trip).earliest ?? .distantPast))
+                OptionalDateField(
+                    L10n.text("Start date"),
+                    date: $trip.startDate,
+                    earliestDate: Calendar.current.startOfDay(for: Date()),
+                    latestDate: TripSchedule().limits(for: .tripStart, in: trip).latest ?? .distantFuture,
+                )
+                OptionalDateField(
+                    L10n.text("End date"),
+                    date: $trip.endDate,
+                    earliestDate: max(
+                        Calendar.current.startOfDay(for: Date()),
+                        TripSchedule().limits(for: .tripEnd, in: trip).earliest ?? .distantPast,
+                    ),
+                )
             }
 
             if let conflict = TripSchedule().conflicts(in: trip).first {
-                Label(L10n.error(conflict), systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(.orange)
+                Label(L10n.error(conflict), systemImage: "exclamationmark.circle").font(.caption)
+                    .foregroundStyle(.orange)
             }
 
             VStack(alignment: .leading, spacing: 12) {
@@ -86,7 +99,8 @@ struct TripDetailsStepView: View {
 
                         if trip.coverAssetName == nil,
                            let coverPhotoData = trip.coverPhotoData,
-                           let image = UIImage(data: coverPhotoData) {
+                           let image = UIImage(data: coverPhotoData)
+                        {
                             Button {
                                 trip.coverPhotoData = nil
                                 selectedPhoto = nil
@@ -157,7 +171,10 @@ struct TripDetailsStepView: View {
         .task(id: selectedPhoto) {
             guard let photo = selectedPhoto,
                   let data = try? await photo.loadTransferable(type: Data.self),
-                  !Task.isCancelled, selectedPhoto == photo else { return }
+                  !Task.isCancelled, selectedPhoto == photo
+            else {
+                return
+            }
 
             trip.coverPhotoData = data
             trip.coverAssetName = nil
@@ -206,7 +223,7 @@ struct TripDetailsStepView: View {
 }
 
 #if DEBUG
-#Preview {
-    CreateTripView(locationSearchService: PreviewLocationSearchService(), onCreateTrip: { _ in })
-}
+    #Preview {
+        CreateTripView(locationSearchService: PreviewLocationSearchService(), onCreateTrip: { _ in })
+    }
 #endif

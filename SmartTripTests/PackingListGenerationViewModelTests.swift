@@ -1,11 +1,11 @@
-import XCTest
 @testable import SmartTrip
+import XCTest
 
 @MainActor
 final class PackingListGenerationViewModelTests: XCTestCase {
     private let trip = TripPlan(name: "Trip", destinations: [DestinationPlan(name: "Kyiv", country: "Ukraine")])
 
-    func testSuccessBlocksDoubleSubmissionAndSelectionDoesNotRegenerateOrCompleteItems() async throws {
+    func testSuccessBlocksDoubleSubmissionAndSelectionDoesNotRegenerateOrCompleteItems() async {
         let service = ControlledService()
         let model = PackingListGenerationViewModel(trip: trip, service: service)
         model.activities = [.walking, .hiking]
@@ -18,7 +18,7 @@ final class PackingListGenerationViewModelTests: XCTestCase {
         XCTAssertEqual(Set(service.activities), [.walking, .hiking])
         let draft = Checklist(name: "Packing list", type: .packing, items: [
             ChecklistItem(name: "Shirt", category: "Clothing", quantity: 2),
-            ChecklistItem(name: "Cable", category: "Electronics")
+            ChecklistItem(name: "Cable", category: "Electronics"),
         ])
         service.pending.removeFirst().resume(returning: draft)
         await eventually { model.state == .success }
@@ -37,7 +37,7 @@ final class PackingListGenerationViewModelTests: XCTestCase {
         XCTAssertEqual(service.calls, 1)
     }
 
-    func testCancellationAndLateResponseCannotOverwriteANewRequest() async throws {
+    func testCancellationAndLateResponseCannotOverwriteANewRequest() async {
         let service = ControlledService()
         let model = PackingListGenerationViewModel(trip: trip, service: service)
         model.generate(language: "en", calendar: .current)
@@ -54,7 +54,7 @@ final class PackingListGenerationViewModelTests: XCTestCase {
         XCTAssertEqual(service.calls, 2)
     }
 
-    func testFailureRequiresManualRetryAndKeepsAnExistingDraft() async throws {
+    func testFailureRequiresManualRetryAndKeepsAnExistingDraft() async {
         let service = ControlledService()
         let model = PackingListGenerationViewModel(trip: trip, service: service)
         model.generate(language: "en", calendar: .current)
@@ -66,7 +66,11 @@ final class PackingListGenerationViewModelTests: XCTestCase {
         model.generate(language: "en", calendar: .current)
         await eventually { service.pending.count == 1 }
         service.pending.removeFirst().resume(throwing: PackingListGenerationError.rateLimited(retryAfter: "10"))
-        await eventually { if case .failure = model.state { return true }; return false }
+        await eventually {
+            if case .failure = model.state {
+                return true
+            }; return false
+        }
         XCTAssertEqual(service.calls, 2)
         XCTAssertEqual(model.draft?.id, draft.id)
         XCTAssertTrue(model.selectedItemIDs.isEmpty)
@@ -79,10 +83,13 @@ final class PackingListGenerationViewModelTests: XCTestCase {
         XCTAssertEqual(model.selectedItemIDs, Set(replacement.items.map(\.id)))
     }
 
-    func testCancellingRequestActuallyCancelsServiceTask() async throws {
+    func testCancellingRequestActuallyCancelsServiceTask() async {
         let started = expectation(description: "Generation started")
         let cancelled = expectation(description: "Generation cancelled")
-        let model = PackingListGenerationViewModel(trip: trip, service: CancellableService(started: started, cancelled: cancelled))
+        let model = PackingListGenerationViewModel(
+            trip: trip,
+            service: CancellableService(started: started, cancelled: cancelled),
+        )
         model.generate(language: "en", calendar: .current)
         await fulfillment(of: [started], timeout: 2)
         model.cancel()
@@ -94,7 +101,9 @@ final class PackingListGenerationViewModelTests: XCTestCase {
     private func eventually(_ predicate: () -> Bool) async {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: .seconds(2))
-        while !predicate(), clock.now < deadline { try? await Task.sleep(for: .milliseconds(5)) }
+        while !predicate(), clock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
         XCTAssertTrue(predicate())
     }
 
@@ -103,7 +112,12 @@ final class PackingListGenerationViewModelTests: XCTestCase {
         var language: String?
         var activities: [PackingActivity] = []
         var pending: [CheckedContinuation<Checklist, Error>] = []
-        func generate(for trip: TripPlan, language: String, activities: [PackingActivity], calendar: Calendar) async throws -> Checklist {
+        func generate(
+            for _: TripPlan,
+            language: String,
+            activities: [PackingActivity],
+            calendar _: Calendar,
+        ) async throws -> Checklist {
             calls += 1
             self.language = language
             self.activities = activities
@@ -115,8 +129,16 @@ final class PackingListGenerationViewModelTests: XCTestCase {
     private final class CancellableService: PackingListGenerationService {
         let started: XCTestExpectation
         let cancelled: XCTestExpectation
-        init(started: XCTestExpectation, cancelled: XCTestExpectation) { self.started = started; self.cancelled = cancelled }
-        func generate(for trip: TripPlan, language: String, activities: [PackingActivity], calendar: Calendar) async throws -> Checklist {
+        init(started: XCTestExpectation, cancelled: XCTestExpectation) {
+            self.started = started; self.cancelled = cancelled
+        }
+
+        func generate(
+            for _: TripPlan,
+            language _: String,
+            activities _: [PackingActivity],
+            calendar _: Calendar,
+        ) async throws -> Checklist {
             started.fulfill()
             do { try await Task.sleep(for: .seconds(30)) }
             catch { cancelled.fulfill(); throw error }

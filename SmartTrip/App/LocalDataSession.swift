@@ -7,13 +7,17 @@ final class SessionLifetime {
     private(set) var isActive = true
 
     func run<T>(_ operation: @escaping @MainActor () async throws -> T) async throws -> T {
-        guard isActive else { throw CancellationError() }
+        guard isActive else {
+            throw CancellationError()
+        }
         let id = UUID()
         let task = Task { try await operation() }
         cancellations[id] = { task.cancel() }
         defer { cancellations[id] = nil }
         let value = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
-        guard isActive, !Task.isCancelled else { throw CancellationError() }
+        guard isActive, !Task.isCancelled else {
+            throw CancellationError()
+        }
         return value
     }
 
@@ -21,7 +25,9 @@ final class SessionLifetime {
         isActive = false
         let callbacks = cancellations.values
         cancellations.removeAll()
-        for cancel in callbacks { cancel() }
+        for cancel in callbacks {
+            cancel()
+        }
     }
 }
 
@@ -33,9 +39,9 @@ final class LocalDataSession {
     private(set) var identity = UUID()
     private(set) var scope: LocalDataScope = .guest
     private var factory: LocalStoreFactory?
-    private let tokenProvider: (any IDTokenProvider)?
+    private let tokenProvider: any IDTokenProvider?
 
-    init(factory: LocalStoreFactory? = nil, tokenProvider: (any IDTokenProvider)? = nil) {
+    init(factory: LocalStoreFactory? = nil, tokenProvider: any IDTokenProvider? = nil) {
         self.factory = factory
         self.tokenProvider = tokenProvider
     }
@@ -46,7 +52,7 @@ final class LocalDataSession {
         identity = UUID()
     }
 
-    // Call only after the caller has resolved unsaved drafts; switching discards the old UI tree.
+    /// Call only after the caller has resolved unsaved drafts; switching discards the old UI tree.
     func switchStore(to scope: LocalDataScope) {
         close()
         error = nil
@@ -64,8 +70,18 @@ final class LocalDataSession {
 private struct SessionPackingService: PackingListGenerationService {
     let base: any PackingListGenerationService
     let lifetime: SessionLifetime
-    func generate(for trip: TripPlan, language: String, activities: [PackingActivity], calendar: Calendar) async throws -> Checklist {
-        try await lifetime.run { try await base.generate(for: trip, language: language, activities: activities, calendar: calendar) }
+    func generate(
+        for trip: TripPlan,
+        language: String,
+        activities: [PackingActivity],
+        calendar: Calendar,
+    ) async throws -> Checklist {
+        try await lifetime.run { try await base.generate(
+            for: trip,
+            language: language,
+            activities: activities,
+            calendar: calendar,
+        ) }
     }
 }
 
@@ -83,6 +99,7 @@ private struct SessionLocationService: LocationSearchService {
     func search(query: String) async throws -> [LocationCandidate] {
         try await lifetime.run { try await base.search(query: query) }
     }
+
     func resolve(_ candidate: LocationCandidate) async throws -> LocationCandidate {
         try await lifetime.run { try await base.resolve(candidate) }
     }
@@ -107,34 +124,78 @@ private struct SessionPlaceSearchService: PlaceSearchService {
 private struct SessionItineraryGenerationService: ItineraryGenerationService {
     let base: any ItineraryGenerationService
     let lifetime: SessionLifetime
-    func generate(tripID: UUID, destinationID: UUID, timeZoneID: String, settings: ItineraryGenerationSettings) async throws -> ItineraryProposal {
-        try await lifetime.run { try await base.generate(tripID: tripID, destinationID: destinationID, timeZoneID: timeZoneID, settings: settings) }
+    func generate(
+        tripID: UUID,
+        destinationID: UUID,
+        timeZoneID: String,
+        settings: ItineraryGenerationSettings,
+    ) async throws -> ItineraryProposal {
+        try await lifetime.run { try await base.generate(
+            tripID: tripID,
+            destinationID: destinationID,
+            timeZoneID: timeZoneID,
+            settings: settings,
+        ) }
     }
 }
 
 private struct SessionPlaceDiscoveryService: PlaceDiscoveryService {
     let base: any PlaceDiscoveryService
     let lifetime: SessionLifetime
-    func resolve(_ suggestions: [PlaceDiscoverySuggestion], center: GeographicCoordinate, radiusMeters: Double, limit: Int, excluding: [PlaceCandidate]) async throws -> [PlaceCandidate] {
-        try await lifetime.run { try await base.resolve(suggestions, center: center, radiusMeters: radiusMeters, limit: limit, excluding: excluding) }
+    func resolve(
+        _ suggestions: [PlaceDiscoverySuggestion],
+        center: GeographicCoordinate,
+        radiusMeters: Double,
+        limit: Int,
+        excluding: [PlaceCandidate],
+    ) async throws -> [PlaceCandidate] {
+        try await lifetime.run { try await base.resolve(
+            suggestions,
+            center: center,
+            radiusMeters: radiusMeters,
+            limit: limit,
+            excluding: excluding,
+        ) }
     }
 }
 
 extension AppDependencies {
     func scoped(to lifetime: SessionLifetime) -> AppDependencies {
-        AppDependencies(backendHTTPClient: backendHTTPClient,
-                        packingListGenerationService: SessionPackingService(base: packingListGenerationService, lifetime: lifetime),
-                        weatherService: SessionWeatherService(base: weatherService, lifetime: lifetime),
-                        tripRepository: tripRepository,
-                        locationSearchService: SessionLocationService(base: locationSearchService, lifetime: lifetime),
-                        accommodationRepository: accommodationRepository,
-                        accommodationSearchService: accommodationSearchService.map { SessionAccommodationSearchService(base: $0, lifetime: lifetime) },
-                        placeDiscoveryService: placeDiscoveryService.map { SessionPlaceDiscoveryService(base: $0, lifetime: lifetime) },
-                        placesRepository: placesRepository,
-                        placeSearchService: placeSearchService.map { SessionPlaceSearchService(base: $0, lifetime: lifetime) },
-                        itineraryGenerationService: itineraryGenerationService.map { SessionItineraryGenerationService(base: $0, lifetime: lifetime) },
-                        itineraryDirectionsService: itineraryDirectionsService, itineraryRepository: itineraryRepository, budgetRepository: budgetRepository, exchangeRateService: exchangeRateService,
-                        placeEnrichmentRepository: placeEnrichmentRepository, imageLoader: imageLoader, destinationPhotos: destinationPhotos,
-                        lifetime: lifetime)
+        AppDependencies(
+            backendHTTPClient: backendHTTPClient,
+            packingListGenerationService: SessionPackingService(
+                base: packingListGenerationService,
+                lifetime: lifetime,
+            ),
+            weatherService: SessionWeatherService(base: weatherService, lifetime: lifetime),
+            tripRepository: tripRepository,
+            locationSearchService: SessionLocationService(base: locationSearchService, lifetime: lifetime),
+            accommodationRepository: accommodationRepository,
+            accommodationSearchService: accommodationSearchService.map { SessionAccommodationSearchService(
+                base: $0,
+                lifetime: lifetime,
+            ) },
+            placeDiscoveryService: placeDiscoveryService.map { SessionPlaceDiscoveryService(
+                base: $0,
+                lifetime: lifetime,
+            ) },
+            placesRepository: placesRepository,
+            placeSearchService: placeSearchService.map { SessionPlaceSearchService(
+                base: $0,
+                lifetime: lifetime,
+            ) },
+            itineraryGenerationService: itineraryGenerationService.map { SessionItineraryGenerationService(
+                base: $0,
+                lifetime: lifetime,
+            ) },
+            itineraryDirectionsService: itineraryDirectionsService,
+            itineraryRepository: itineraryRepository,
+            budgetRepository: budgetRepository,
+            exchangeRateService: exchangeRateService,
+            placeEnrichmentRepository: placeEnrichmentRepository,
+            imageLoader: imageLoader,
+            destinationPhotos: destinationPhotos,
+            lifetime: lifetime,
+        )
     }
 }

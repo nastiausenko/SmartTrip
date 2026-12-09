@@ -1,14 +1,7 @@
 import SwiftUI
 
-private struct PackingListServiceKey: EnvironmentKey {
-    static let defaultValue: (any PackingListGenerationService)? = nil
-}
-
 extension EnvironmentValues {
-    var packingListGenerationService: (any PackingListGenerationService)? {
-        get { self[PackingListServiceKey.self] }
-        set { self[PackingListServiceKey.self] = newValue }
-    }
+    @Entry var packingListGenerationService: any PackingListGenerationService?
 }
 
 struct PackingListGenerationSheet: View {
@@ -28,7 +21,7 @@ struct PackingListGenerationSheet: View {
                 VStack(alignment: .leading, spacing: 24) {
                     tripContext
                     activities
-                    if case .failure(let message) = model.state {
+                    if case let .failure(message) = model.state {
                         Label(message, systemImage: "exclamationmark.circle")
                             .font(.subheadline).foregroundStyle(.secondary)
                             .accessibilityLabel(L10n.format("Generation failed. %@", String(describing: message)))
@@ -44,18 +37,27 @@ struct PackingListGenerationSheet: View {
                 }
             }
             .safeAreaInset(edge: .bottom) { generationActions }
-            .navigationDestination(isPresented: $showingReview) { PackingListReviewView(model: model, onDone: { dismiss() }) }
+            .navigationDestination(isPresented: $showingReview) { PackingListReviewView(
+                model: model,
+                onDone: { dismiss() },
+            ) }
         }
         .tint(TripStyle.blue)
         .presentationDragIndicator(.visible)
         .onAppear {
-            if !openedDraft { openedDraft = true; showingReview = model.draft != nil }
+            if !openedDraft {
+                openedDraft = true; showingReview = model.draft != nil
+            }
         }
         .onChange(of: model.state) { _, state in
-            if state == .success { showingReview = true }
+            if state == .success {
+                showingReview = true
+            }
         }
         .onChange(of: model.saveResult) { _, result in
-            if let result { onAdded(result) }
+            if let result {
+                onAdded(result)
+            }
         }
         .onDisappear { model.cancel() }
     }
@@ -82,7 +84,7 @@ struct PackingListGenerationSheet: View {
                 Text(
                     canCheckWeather
                         ? L10n.text("Weather included when available")
-                        : L10n.text("Continue without weather")
+                        : L10n.text("Continue without weather"),
                 )
                 .foregroundStyle(TripStyle.secondary)
             } icon: {
@@ -97,8 +99,10 @@ struct PackingListGenerationSheet: View {
         }
         .font(.subheadline)
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : .white,
-                    in: RoundedRectangle(cornerRadius: 20))
+        .background(
+            colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : .white,
+            in: RoundedRectangle(cornerRadius: 20),
+        )
     }
 
     private var activities: some View {
@@ -111,12 +115,17 @@ struct PackingListGenerationSheet: View {
                 ForEach(PackingActivity.allCases, id: \.self) { activity in
                     let selected = model.activities.contains(activity)
                     Button {
-                        if !model.activities.insert(activity).inserted { model.activities.remove(activity) }
+                        if !model.activities.insert(activity).inserted {
+                            model.activities.remove(activity)
+                        }
                     } label: {
                         Text(activity.title).font(.subheadline).lineLimit(1).minimumScaleFactor(0.8)
                             .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity)
                             .foregroundStyle(selected ? .white : Color.primary)
-                            .background(selected ? TripStyle.blue : Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+                            .background(
+                                selected ? TripStyle.blue : Color(uiColor: .secondarySystemGroupedBackground),
+                                in: Capsule(),
+                            )
                     }
                     .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
                     .disabled(model.isLoading)
@@ -135,13 +144,16 @@ struct PackingListGenerationSheet: View {
                 Button(L10n.text("Cancel generation"), action: model.cancel).frame(minHeight: 44)
             } else {
                 Button {
-                    if model.state == .success && !model.hasChangedActivities { showingReview = true }
-                    else { generate() }
+                    if model.state == .success, !model.hasChangedActivities {
+                        showingReview = true
+                    } else {
+                        generate()
+                    }
                 } label: {
                     Text(primaryTitle).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10)
                 }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                 if model.draft != nil {
-                    if model.state == .success && !model.hasChangedActivities {
+                    if model.state == .success, !model.hasChangedActivities {
                         Button(L10n.text("Generate again"), action: generate).frame(minHeight: 44)
                     } else {
                         Button(L10n.text("Review previous draft")) { showingReview = true }.frame(minHeight: 44)
@@ -153,7 +165,8 @@ struct PackingListGenerationSheet: View {
 
     private var primaryTitle: String {
         switch model.state {
-        case .success: model.hasChangedActivities ? L10n.text("Generate packing list") : L10n.text("Review packing list")
+        case .success: model.hasChangedActivities ? L10n.text("Generate packing list") : L10n
+            .text("Review packing list")
         case .failure: L10n.text("Try again")
         default: L10n.text("Generate packing list")
         }

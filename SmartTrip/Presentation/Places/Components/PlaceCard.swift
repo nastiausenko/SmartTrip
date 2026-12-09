@@ -5,30 +5,27 @@ struct PlaceCard: View {
     let address: String?
     let category: PlaceCategory
 
-
-    var distance: Double? = nil
+    var distance: Double?
     var distanceReference: String = L10n.text("city center")
-    var priority: PlacePriority? = nil
+    var priority: PlacePriority?
     var tags: [String] = []
 
     var isSaved = false
     var isSelected = false
 
-    var onOpen: (() -> Void)? = nil
-    var onAdd: (() -> Void)? = nil
-    var onPriorityChange: ((PlacePriority) -> Void)? = nil
+    var onOpen: (() -> Void)?
+    var onAdd: (() -> Void)?
+    var onPriorityChange: ((PlacePriority) -> Void)?
 
-    var nameQuery: PlaceEnrichmentQuery? = nil
+    var nameQuery: PlaceEnrichmentQuery?
 
     @State private var showsPriorityOptions = false
 
     var body: some View {
-        Group {
-            if let onOpen {
-                content.contentShape(Rectangle()).onTapGesture(perform: onOpen)
-            } else {
-                content
-            }
+        if let onOpen {
+            content.contentShape(Rectangle()).onTapGesture(perform: onOpen)
+        } else {
+            content
         }
     }
 
@@ -38,12 +35,15 @@ struct PlaceCard: View {
 
             VStack(alignment: .leading, spacing: 5) {
                 Group {
-                    if let nameQuery { GeographicName(query: nameQuery) }
-                    else { Text(name) }
+                    if let nameQuery {
+                        GeographicName(query: nameQuery)
+                    } else {
+                        Text(name)
+                    }
                 }
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(TripStyle.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(TripStyle.ink)
+                .fixedSize(horizontal: false, vertical: true)
 
                 Text(category.title)
                     .font(.system(size: 13))
@@ -77,7 +77,7 @@ struct PlaceCard: View {
         .padding(14)
         .background(
             isSelected ? TripStyle.panel : Color.white,
-            in: RoundedRectangle(cornerRadius: 20)
+            in: RoundedRectangle(cornerRadius: 20),
         )
         .overlay { RoundedRectangle(cornerRadius: 20).stroke(isSelected ? TripStyle.blue : .clear, lineWidth: 2) }
     }
@@ -92,7 +92,7 @@ struct PlaceCard: View {
         if let onAdd {
             Button(action: onAdd) {
                 Image(
-                    systemName: isSaved ? "checkmark.circle.fill" : "plus.circle"
+                    systemName: isSaved ? "checkmark.circle.fill" : "plus.circle",
                 )
                 .font(.system(size: 28, weight: .light))
                 .foregroundStyle(TripStyle.blue)
@@ -101,7 +101,7 @@ struct PlaceCard: View {
             .buttonStyle(.plain)
             .disabled(isSaved)
             .accessibilityLabel(
-                isSaved ? L10n.text("Already saved") : L10n.text("Save place")
+                isSaved ? L10n.text("Already saved") : L10n.text("Save place"),
             )
         } else if let onOpen {
             Button(action: onOpen) {
@@ -117,7 +117,7 @@ struct PlaceCard: View {
 
     @ViewBuilder
     private func priorityBadge(
-        _ priority: PlacePriority
+        _ priority: PlacePriority,
     ) -> some View {
         if let onPriorityChange {
             Button {
@@ -160,14 +160,15 @@ struct PlaceCard: View {
     private func distanceText(_ meters: Double) -> String {
         let measurement = Measurement(
             value: meters,
-            unit: UnitLength.meters
+            unit: UnitLength.meters,
         )
 
         let formatted = measurement.formatted(
             .measurement(
                 width: .abbreviated,
-                usage: .road
-            ).locale(L10n.locale))
+                usage: .road,
+            ).locale(L10n.locale),
+        )
 
         return L10n.format("%@ from %@", String(describing: formatted), String(describing: distanceReference))
     }

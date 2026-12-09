@@ -26,9 +26,14 @@ struct DestinationDetailsView: View {
     let locationSearchService: any LocationSearchService
     let onChange: () -> Void
 
-    init(trip: TripPlan, destinationID: UUID, repository: any TripRepository,
-         locationSearchService: any LocationSearchService,
-         onSaveTrip: @escaping (TripPlan) throws -> Void, onChange: @escaping () -> Void) {
+    init(
+        trip: TripPlan,
+        destinationID: UUID,
+        repository: any TripRepository,
+        locationSearchService: any LocationSearchService,
+        onSaveTrip: @escaping (TripPlan) throws -> Void,
+        onChange: @escaping () -> Void,
+    ) {
         _model = State(initialValue: DestinationsViewModel(trip: trip, onSave: onSaveTrip))
         _accommodationModel = State(initialValue: AccommodationViewModel(tripID: trip.id, destinationID: destinationID))
         self.destinationID = destinationID
@@ -46,7 +51,12 @@ struct DestinationDetailsView: View {
             if let destination {
                 VStack(alignment: .leading, spacing: 14) {
                     summary(destination)
-                    TripRouteMap(destinations: [destination], showsRoute: false, accommodation: accommodationModel.accommodation, places: savedPlaces)
+                    TripRouteMap(
+                        destinations: [destination],
+                        showsRoute: false,
+                        accommodation: accommodationModel.accommodation,
+                        places: savedPlaces,
+                    )
                     DestinationItineraryCard(
                         destination: destination,
                         tripID: model.trip.id,
@@ -56,19 +66,19 @@ struct DestinationDetailsView: View {
                         },
                         onEditDates: {
                             showEdit = true
-                        }
+                        },
                     )
                     .task(
                         id: DestinationWeatherRequest(
                             coordinate: destination.coordinate,
                             arrival: destination.arrivalDate,
                             departure: destination.departureDate,
-                            retry: weatherRetry
-                        )
+                            retry: weatherRetry,
+                        ),
                     ) {
                         await weatherModel.load(
                             destination: destination,
-                            service: weatherService
+                            service: weatherService,
                         )
                     }
                     placesCard(destination)
@@ -88,7 +98,11 @@ struct DestinationDetailsView: View {
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .preference(key: TripTabBarHiddenKey.self, value: true)
         .task(id: "\(destination.hashValue):\(locale.identifier)") {
-            await geographicNames.load(destination.map { [.destinationName($0)] } ?? [], language: locale.language.languageCode?.identifier ?? "en", repository: enrichment)
+            await geographicNames.load(
+                destination.map { [.destinationName($0)] } ?? [],
+                language: locale.language.languageCode?.identifier ?? "en",
+                repository: enrichment,
+            )
         }
         .onAppear {
             model.reload(using: repository)
@@ -99,22 +113,36 @@ struct DestinationDetailsView: View {
         }
         .sheet(isPresented: $showAccommodationEditor) {
             if let accommodationRepository, let accommodationSearchService {
-                AccommodationEditorView(model: accommodationModel, repository: accommodationRepository,
-                                        searchService: accommodationSearchService,
-                                        destinationCoordinate: destination?.coordinate, onSave: onChange)
+                AccommodationEditorView(
+                    model: accommodationModel,
+                    repository: accommodationRepository,
+                    searchService: accommodationSearchService,
+                    destinationCoordinate: destination?.coordinate,
+                    onSave: onChange,
+                )
             }
         }
-        .confirmationDialog(L10n.text("Delete accommodation?"), isPresented: $showDeleteAccommodation, titleVisibility: .visible) {
+        .confirmationDialog(
+            L10n.text("Delete accommodation?"),
+            isPresented: $showDeleteAccommodation,
+            titleVisibility: .visible,
+        ) {
             Button(L10n.text("Delete"), role: .destructive) {
-                if let accommodationRepository, accommodationModel.delete(using: accommodationRepository) { onChange() }
+                if let accommodationRepository, accommodationModel.delete(using: accommodationRepository) {
+                    onChange()
+                }
             }.foregroundStyle(.red).tint(.red)
-            Button(L10n.text("Cancel"), role: .cancel) { }
+            Button(L10n.text("Cancel"), role: .cancel) {}
         }
         .alert(L10n.text("Couldn't update accommodation"), isPresented: Binding(
             get: { accommodationModel.errorMessage != nil && !showAccommodationEditor },
-            set: { if !$0 { accommodationModel.errorMessage = nil } }
+            set: {
+                if !$0 {
+                    accommodationModel.errorMessage = nil
+                }
+            },
         )) {
-            Button("OK", role: .cancel) { }
+            Button("OK", role: .cancel) {}
         } message: { Text(accommodationModel.errorMessage ?? "") }
         .sheet(isPresented: $showEdit) {
             if let destination {
@@ -132,15 +160,22 @@ struct DestinationDetailsView: View {
                     dismiss()
                 }
             }.foregroundStyle(.red).tint(.red)
-            Button(L10n.text("Cancel"), role: .cancel) { }
+            Button(L10n.text("Cancel"), role: .cancel) {}
         } message: {
-            Text(L10n.format("Delete %@ from this trip? Its saved places will also be deleted.", String(describing: destination?.name ?? L10n.text("this destination"))))
+            Text(L10n.format(
+                "Delete %@ from this trip? Its saved places will also be deleted.",
+                String(describing: destination?.name ?? L10n.text("this destination")),
+            ))
         }
         .alert(L10n.text("Couldn't update destination"), isPresented: Binding(
             get: { model.errorMessage != nil },
-            set: { if !$0 { model.errorMessage = nil } }
+            set: {
+                if !$0 {
+                    model.errorMessage = nil
+                }
+            },
         )) {
-            Button("OK", role: .cancel) { }
+            Button("OK", role: .cancel) {}
         } message: { Text(model.errorMessage ?? "") }
     }
 
@@ -153,7 +188,8 @@ struct DestinationDetailsView: View {
             if destination != nil {
                 Menu {
                     Button(L10n.text("Edit"), systemImage: "pencil") { showEdit = true }
-                    Button(L10n.text("Delete"), systemImage: "trash", role: .destructive) { showDelete = true }.foregroundStyle(.red).tint(.red)
+                    Button(L10n.text("Delete"), systemImage: "trash", role: .destructive) { showDelete = true }
+                        .foregroundStyle(.red).tint(.red)
                 } label: {
                     Image(systemName: "ellipsis").frame(width: 44, height: 44)
                 }.accessibilityLabel(L10n.text("Destination actions"))
@@ -201,7 +237,10 @@ struct DestinationDetailsView: View {
 
     private func staySummary(_ destination: DestinationPlan) -> String {
         let dates = TripDateFormatting.range(start: destination.arrivalDate, end: destination.departureDate)
-        guard let days = TripSchedule().days(startDate: destination.arrivalDate, endDate: destination.departureDate) else { return dates }
+        guard let days = TripSchedule().days(startDate: destination.arrivalDate, endDate: destination.departureDate)
+        else {
+            return dates
+        }
         return "\(dates) · \(days) \(days == 1 ? "day" : "days")"
     }
 
@@ -233,7 +272,9 @@ struct DestinationDetailsView: View {
                 if accommodationModel.accommodation != nil {
                     Menu {
                         Button(L10n.text("Edit"), systemImage: "pencil", action: editAccommodation)
-                        Button(L10n.text("Delete"), systemImage: "trash", role: .destructive) { showDeleteAccommodation = true }.foregroundStyle(.red).tint(.red)
+                        Button(L10n.text("Delete"), systemImage: "trash", role: .destructive) {
+                            showDeleteAccommodation = true
+                        }.foregroundStyle(.red).tint(.red)
                     } label: {
                         Image(systemName: "ellipsis").frame(width: 44, height: 44)
                     }.accessibilityLabel(L10n.text("Accommodation actions"))
@@ -281,7 +322,8 @@ struct DestinationDetailsView: View {
                 if items.isEmpty {
                     Text(L10n.text("No items yet")).font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
                 } else {
-                    Text(L10n.format("%@ of %@ items", String(describing: done), String(describing: items.count))).font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
+                    Text(L10n.format("%@ of %@ items", String(describing: done), String(describing: items.count)))
+                        .font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
                     HStack(spacing: 10) {
                         ProgressView(value: progress)
                         Text(progress.formatted(.percent.precision(.fractionLength(0)).locale(L10n.locale)))
@@ -298,7 +340,7 @@ struct DestinationDetailsView: View {
         Image(systemName: symbol).font(.system(size: 23))
             .foregroundStyle(TripStyle.blue).frame(width: 26)
     }
-    
+
     @ViewBuilder
     private func placesCard(_ destination: DestinationPlan) -> some View {
         if let placesRepository, let placeSearchService {
@@ -308,7 +350,7 @@ struct DestinationDetailsView: View {
                     destination: destination,
                     accommodation: accommodationModel.accommodation,
                     repository: placesRepository,
-                    searchService: placeSearchService
+                    searchService: placeSearchService,
                 ) {
                     reloadPlaces()
                     onChange()

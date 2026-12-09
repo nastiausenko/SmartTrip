@@ -2,7 +2,8 @@ import Foundation
 
 @MainActor
 protocol TripRepository {
-    func appendPackingItems(_ items: [ChecklistItem], tripID: UUID, checklistID: UUID?, createIfMissing: Bool) throws -> PackingListAdditionResult
+    func appendPackingItems(_ items: [ChecklistItem], tripID: UUID, checklistID: UUID?, createIfMissing: Bool) throws
+        -> PackingListAdditionResult
     func saveChecklist(_ checklist: Checklist, tripID: UUID) throws
     func deleteChecklist(id: UUID, tripID: UUID) throws
     func fetchTrips() throws -> [TripPlan]

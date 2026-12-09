@@ -21,7 +21,7 @@ struct DestinationsView: View {
         repository: any TripRepository,
         onChecklistChange: @escaping () -> Void,
         locationSearchService: any LocationSearchService,
-        onSaveTrip: @escaping (TripPlan) throws -> Void
+        onSaveTrip: @escaping (TripPlan) throws -> Void,
     ) {
         self.repository = repository
         self.onChecklistChange = onChecklistChange
@@ -39,7 +39,7 @@ struct DestinationsView: View {
                         displayName: geographicNames.name(.destinationName(destination)),
                         number: index + 1,
                         onOpen: { destinationToView = destination },
-                        onEdit: { destinationToEdit = destination }
+                        onEdit: { destinationToEdit = destination },
                     )
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
@@ -62,9 +62,14 @@ struct DestinationsView: View {
                 }
             } footer: {
                 if !model.trip.destinations.isEmpty {
-                    Text(L10n.text("Touch and hold a stop to drag it to a new position. Swipe left to delete. Changes are saved automatically."))
-                        .font(.system(size: 13))
-                        .foregroundStyle(TripStyle.secondary)
+                    Text(
+                        L10n
+                            .text(
+                                "Touch and hold a stop to drag it to a new position. Swipe left to delete. Changes are saved automatically.",
+                            ),
+                    )
+                    .font(.system(size: 13))
+                    .foregroundStyle(TripStyle.secondary)
                 }
             }
         }
@@ -107,28 +112,47 @@ struct DestinationsView: View {
             .background(TripStyle.background)
         }
         .navigationDestination(item: $destinationToView) { destination in
-            DestinationDetailsView(trip: model.trip, destinationID: destination.id, repository: repository, locationSearchService: locationSearchService, onSaveTrip: onSaveTrip, onChange: onChecklistChange)
+            DestinationDetailsView(
+                trip: model.trip,
+                destinationID: destination.id,
+                repository: repository,
+                locationSearchService: locationSearchService,
+                onSaveTrip: onSaveTrip,
+                onChange: onChecklistChange,
+            )
         }
         .task(id: "\(model.trip.destinations.hashValue):\(locale.identifier)") {
-            await geographicNames.load(model.trip.destinations.map { .destinationName($0) }, language: locale.language.languageCode?.identifier ?? "en", repository: enrichment)
+            await geographicNames.load(
+                model.trip.destinations.map { .destinationName($0) },
+                language: locale.language.languageCode?.identifier ?? "en",
+                repository: enrichment,
+            )
         }
         .onAppear { model.reload(using: repository) }
         .toolbar(.hidden, for: .navigationBar)
         .preference(key: TripTabBarHiddenKey.self, value: true)
         .sheet(isPresented: $showAddDestination) {
-            AddDestinationView(searchService: locationSearchService, trip: model.trip, onSaveDestination: model.saveDestination)
+            AddDestinationView(
+                searchService: locationSearchService,
+                trip: model.trip,
+                onSaveDestination: model.saveDestination,
+            )
         }
         .sheet(item: $destinationToEdit) { destination in
             AddDestinationView(
                 searchService: locationSearchService,
                 destination: destination,
                 trip: model.trip,
-                onSaveDestination: model.saveDestination
+                onSaveDestination: model.saveDestination,
             )
         }
         .confirmationDialog(L10n.text("Delete destination?"), isPresented: Binding(
             get: { destinationToDelete != nil },
-            set: { if !$0 { destinationToDelete = nil } }
+            set: {
+                if !$0 {
+                    destinationToDelete = nil
+                }
+            },
         ), titleVisibility: .visible, presenting: destinationToDelete) { destination in
             Button(L10n.format("Delete %@", String(describing: destination.name)), role: .destructive) {
                 model.deleteDestination(id: destination.id)
@@ -136,13 +160,20 @@ struct DestinationsView: View {
             }.foregroundStyle(.red).tint(.red)
             Button(L10n.text("Cancel"), role: .cancel) { destinationToDelete = nil }
         } message: { destination in
-            Text(L10n.format("Delete %@ from this trip? Its saved places will also be deleted.", String(describing: destination.name)))
+            Text(L10n.format(
+                "Delete %@ from this trip? Its saved places will also be deleted.",
+                String(describing: destination.name),
+            ))
         }
         .alert(L10n.text("Couldn't save changes"), isPresented: Binding(
             get: { model.errorMessage != nil },
-            set: { if !$0 { model.errorMessage = nil } }
+            set: {
+                if !$0 {
+                    model.errorMessage = nil
+                }
+            },
         )) {
-            Button("OK", role: .cancel) { }
+            Button("OK", role: .cancel) {}
         } message: {
             Text(model.errorMessage ?? "")
         }

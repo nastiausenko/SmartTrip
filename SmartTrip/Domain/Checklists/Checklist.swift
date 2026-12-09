@@ -4,10 +4,16 @@ enum ChecklistType: String, Codable, CaseIterable, Identifiable {
     case packing, preparation, documents, custom
     var id: String { rawValue }
     var title: String {
-        switch self { case .packing: L10n.text("Packing"); case .preparation: L10n.text("Preparation"); case .documents: L10n.text("Documents"); case .custom: L10n.text("Custom") }
+        switch self {
+        case .packing: L10n.text("Packing"); case .preparation: L10n.text("Preparation"); case .documents: L10n
+            .text("Documents"); case .custom: L10n.text("Custom")
+        }
     }
+
     var icon: String {
-        switch self { case .packing: "suitcase.rolling"; case .preparation: "checklist"; case .documents: "doc.text"; case .custom: "list.bullet.rectangle" }
+        switch self {
+        case .packing: "suitcase.rolling"; case .preparation: "checklist"; case .documents: "doc.text"; case .custom: "list.bullet.rectangle"
+        }
     }
 }
 
@@ -22,19 +28,39 @@ struct Checklist: Identifiable, Hashable {
         [
             Checklist(name: L10n.text("Packing list"), type: .packing),
             Checklist(name: L10n.text("Before departure"), type: .preparation),
-            Checklist(name: L10n.text("Documents"), type: .documents, items: [L10n.text("ID card"), L10n.text("Passport"), L10n.text("Tickets"), L10n.text("Booking confirmations"), L10n.text("Travel insurance")].map { ChecklistItem(name: $0, category: L10n.text("Documents")) })
+            Checklist(
+                name: L10n.text("Documents"),
+                type: .documents,
+                items: [
+                    L10n.text("ID card"),
+                    L10n.text("Passport"),
+                    L10n.text("Tickets"),
+                    L10n.text("Booking confirmations"),
+                    L10n.text("Travel insurance"),
+                ].map { ChecklistItem(name: $0, category: L10n.text("Documents")) },
+            ),
         ]
     }
 
     func validate(destinationIDs: Set<UUID>) throws {
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ChecklistError.invalidName }
-        guard Set(items.map(\.id)).count == items.count else { throw ChecklistError.duplicateItems }
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ChecklistError.invalidName
+        }
+        guard Set(items.map(\.id)).count == items.count else {
+            throw ChecklistError.duplicateItems
+        }
         for item in items {
             guard !item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   !item.category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  item.quantity.map({ $0 > 0 }) ?? true else { throw ChecklistError.invalidItem }
+                  item.quantity.map({ $0 > 0 }) ?? true
+            else {
+                throw ChecklistError.invalidItem
+            }
             guard Set(item.destinationIDs).isSubset(of: destinationIDs),
-                  !item.isGeneral || item.destinationIDs.isEmpty else { throw ChecklistError.invalidScope }
+                  !item.isGeneral || item.destinationIDs.isEmpty
+            else {
+                throw ChecklistError.invalidScope
+            }
         }
     }
 }
@@ -57,7 +83,7 @@ enum ChecklistFilter: Hashable, Identifiable {
         switch self {
         case .all: true
         case .general: item.isGeneral
-        case .destination(let id): !item.isGeneral && item.destinationIDs.contains(id)
+        case let .destination(id): !item.isGeneral && item.destinationIDs.contains(id)
         }
     }
 }

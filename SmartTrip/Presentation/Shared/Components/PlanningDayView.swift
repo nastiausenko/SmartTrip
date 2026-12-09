@@ -16,12 +16,14 @@ struct PlanningDayView: View {
             .month()
             .day()
             .dateSeparator(.dash)
-            .parse(date) else {
+            .parse(date)
+        else {
             return WeatherDisplay.date(date, weekday: false)
         }
 
         return value.formatted(
-            .dateTime.weekday(.abbreviated).day().locale(L10n.locale))
+            .dateTime.weekday(.abbreviated).day().locale(L10n.locale),
+        )
     }
 
     var body: some View {
@@ -42,7 +44,7 @@ struct PlanningDayView: View {
                 .fill(
                     isSelected
                         ? TripStyle.panel
-                        : Color.white
+                        : Color.white,
                 )
         }
         .overlay {
@@ -51,7 +53,7 @@ struct PlanningDayView: View {
                     isSelected
                         ? TripStyle.blue.opacity(0.30)
                         : TripStyle.secondary.opacity(0.12),
-                    lineWidth: 1
+                    lineWidth: 1,
                 )
         }
         .shadow(
@@ -60,7 +62,7 @@ struct PlanningDayView: View {
                 : Color.black.opacity(0.05),
             radius: isSelected ? 5 : 3,
             x: 0,
-            y: 2
+            y: 2,
         )
         .overlay(alignment: .topTrailing) {
             if outsideStay {
@@ -71,12 +73,12 @@ struct PlanningDayView: View {
             }
         }
         .contentShape(
-            RoundedRectangle(cornerRadius: cornerRadius)
+            RoundedRectangle(cornerRadius: cornerRadius),
         )
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityHint(
-            outsideStay ? L10n.text("Outside current stay dates") : ""
+            outsideStay ? L10n.text("Outside current stay dates") : "",
         )
     }
 
@@ -88,13 +90,13 @@ struct PlanningDayView: View {
             WeatherDayMetrics(
                 day: weather,
                 selected: false,
-                showsSource: false
+                showsSource: false,
             )
         } else {
             Image(systemName: "cloud")
                 .font(.system(size: 26))
                 .foregroundStyle(
-                    TripStyle.secondary.opacity(0.6)
+                    TripStyle.secondary.opacity(0.6),
                 )
                 .frame(height: 30)
 
@@ -110,7 +112,7 @@ struct PlanningDayView: View {
         Group {
             if activityCount > 0 {
                 Text(
-                    L10n.count("%lld activities", activityCount)
+                    L10n.count("%lld activities", activityCount),
                 )
                 .foregroundStyle(TripStyle.blue)
             } else {
@@ -148,7 +150,7 @@ struct PlanningDayStrip: View {
                                 },
                                 isSelected: date == model.selectedDate,
                                 activityCount: activityCount(for: date),
-                                outsideStay: !model.dates.contains(date)
+                                outsideStay: !model.dates.contains(date),
                             )
                         }
                         .buttonStyle(.plain)

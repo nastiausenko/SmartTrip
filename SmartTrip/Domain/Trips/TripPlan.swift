@@ -25,7 +25,7 @@ struct TripPlan: Identifiable, Hashable {
         coverAssetName: String? = nil,
         coverPhotoData: Data? = nil,
         budgetAmount: Double? = nil,
-        budgetCurrencyCode: String? = nil
+        budgetCurrencyCode: String? = nil,
     ) {
         self.id = id
         self.name = name
@@ -44,7 +44,9 @@ struct TripPlan: Identifiable, Hashable {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw TripValidationError.emptyName
         }
-        guard travelersCount > 0 else { throw TripValidationError.invalidTravelersCount }
+        guard travelersCount > 0 else {
+            throw TripValidationError.invalidTravelersCount
+        }
         let schedule = TripSchedule(calendar: calendar)
         try schedule.validate(self)
         guard Set(destinations.map(\.id)).count == destinations.count else {

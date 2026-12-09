@@ -13,15 +13,19 @@ enum Tabs {
 struct HomeView: View {
     let repository: any TripRepository
     let locationSearchService: any LocationSearchService
-    var sessionCoordinator: AuthSessionCoordinator? = nil
+    var sessionCoordinator: AuthSessionCoordinator?
     @State private var selectedTab: Tabs = .home
     @State private var hideTabBar = false
-    
+
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
                 if selectedTab == .home {
-                    MyTripsView(repository: repository, locationSearchService: locationSearchService, profilePhotoURL: profilePhotoURL) {
+                    MyTripsView(
+                        repository: repository,
+                        locationSearchService: locationSearchService,
+                        profilePhotoURL: profilePhotoURL,
+                    ) {
                         selectedTab = .profile
                     }
                 } else if selectedTab == .explore {
@@ -57,7 +61,8 @@ struct HomeView: View {
 
     private var profilePhotoURL: URL? {
         guard let sessionCoordinator,
-              case let .active(.authenticated(user)) = sessionCoordinator.state else {
+              case let .active(.authenticated(user)) = sessionCoordinator.state
+        else {
             return nil
         }
         return user.photoURL
@@ -91,7 +96,7 @@ struct TripTabBarHiddenKey: PreferenceKey {
 }
 
 #if DEBUG
-#Preview {
-    HomeView(repository: PreviewTripRepository(), locationSearchService: PreviewLocationSearchService())
-}
+    #Preview {
+        HomeView(repository: PreviewTripRepository(), locationSearchService: PreviewLocationSearchService())
+    }
 #endif

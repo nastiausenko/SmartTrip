@@ -5,7 +5,7 @@ struct LocationCandidate: Identifiable {
     let name: String
     let country: String?
     let address: String?
-    // Autocomplete suggestions receive coordinates only after selection.
+    /// Autocomplete suggestions receive coordinates only after selection.
     let coordinate: GeographicCoordinate?
 }
 
@@ -18,7 +18,9 @@ protocol LocationSearchService {
 extension LocationSearchService {
     func resolve(_ candidate: LocationCandidate) async throws -> LocationCandidate {
         try Task.checkCancellation()
-        guard candidate.coordinate?.isValid == true else { throw LocationSearchError.locationUnavailable }
+        guard candidate.coordinate?.isValid == true else {
+            throw LocationSearchError.locationUnavailable
+        }
         return candidate
     }
 }

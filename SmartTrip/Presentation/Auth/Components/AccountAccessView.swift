@@ -7,7 +7,7 @@ struct AccountAccessView: View {
         if case let .active(.authenticated(user)) = coordinator.state {
             ProfileView(
                 user: user,
-                coordinator: coordinator
+                coordinator: coordinator,
             )
         } else {
             VStack(spacing: 0) {

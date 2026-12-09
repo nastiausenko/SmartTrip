@@ -13,9 +13,17 @@ struct PlacePhotoImage<Placeholder: View, Fallback: View>: View {
     @State private var failed = false
     @State private var loadedRequest: Request?
 
-    private var request: Request { Request(id: photo?.id, url: photo?.thumbnailURL, width: size.width, height: size.height, scale: scale) }
+    private var request: Request { Request(
+        id: photo?.id,
+        url: photo?.thumbnailURL,
+        width: size.width,
+        height: size.height,
+        scale: scale,
+    ) }
     private var currentImage: UIImage? {
-        if loadedRequest == request, let image { return image }
+        if loadedRequest == request, let image {
+            return image
+        }
         return photo.flatMap { loader.cachedImage(for: $0, size: size, scale: scale) }
     }
 
@@ -40,7 +48,9 @@ struct PlacePhotoImage<Placeholder: View, Fallback: View>: View {
         .frame(width: size.width, height: size.height)
         .clipped()
         .task(id: "\(request.hashValue):\(loadEnabled)") {
-            guard loadEnabled else { return }
+            guard loadEnabled else {
+                return
+            }
             EnrichmentDiagnostics.event("photo_image", "start", detail: "photo_present=\(photo != nil)")
             if loadedRequest != request {
                 image = nil

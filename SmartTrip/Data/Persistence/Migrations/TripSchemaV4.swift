@@ -4,7 +4,15 @@ import SwiftData
 enum TripSchemaV4: VersionedSchema {
     static let versionIdentifier = Schema.Version(4, 0, 0)
     static var models: [any PersistentModel.Type] {
-        [Trip.self, Destination.self, Place.self, Note.self, ChecklistRecord.self, ChecklistItemRecord.self, AccommodationRecord.self]
+        [
+            Trip.self,
+            Destination.self,
+            Place.self,
+            Note.self,
+            ChecklistRecord.self,
+            ChecklistItemRecord.self,
+            AccommodationRecord.self,
+        ]
     }
 }
 
@@ -36,9 +44,9 @@ extension TripSchemaV4 {
             coverPhotoData: Data? = nil,
             budgetAmount: Double? = nil,
             budgetCurrencyCode: String? = nil,
-            notes: [Note] = []
+            notes: [Note] = [],
         ) {
-            self.stableID = id
+            stableID = id
             self.name = name
             self.tripDescription = tripDescription
             self.startDate = startDate
@@ -80,9 +88,9 @@ extension TripSchemaV4 {
             coverAssetName: String? = nil,
             sortIndex: Int? = nil,
             latitude: Double? = nil,
-            longitude: Double? = nil
+            longitude: Double? = nil,
         ) {
-            self.stableID = id
+            stableID = id
             self.sortIndex = sortIndex
             self.latitude = latitude
             self.longitude = longitude

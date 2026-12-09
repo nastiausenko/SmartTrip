@@ -13,7 +13,7 @@ extension TripStatus {
             Color(red: 0.39, green: 0.45, blue: 0.55)
         }
     }
-    
+
     var backgroundColor: Color {
         switch self {
         case .planning:

@@ -1,10 +1,10 @@
-import XCTest
-import SwiftData
 @testable import SmartTrip
+import SwiftData
+import XCTest
 
 @MainActor
 final class TripDeletionAndDatePolicyTests: XCTestCase {
-    func testDeletionRemovesGeneratedItineraryAndPreservesOtherTrip() async throws {
+    func testDeletionRemovesGeneratedItineraryAndPreservesOtherTrip() throws {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let repository = SwiftDataTripRepository(container: container)
         let deleted = TripPlan(name: "Delete", destinations: [DestinationPlan(name: "Paris")])
@@ -12,14 +12,14 @@ final class TripDeletionAndDatePolicyTests: XCTestCase {
         try repository.save(deleted)
         try repository.save(retained)
         do {
-        let context = ModelContext(container)
-        for trip in [deleted, retained] {
-            let destination = try XCTUnwrap(trip.destinations.first)
-            var day = ItineraryDay(destinationID: destination.id, date: "2026-12-08", timeZoneID: "Europe/Kyiv")
-            day.items = [ItineraryItem(title: "Generated visit", isAISuggested: true)]
-            context.insert(try ItineraryDayRecord(tripID: trip.id, day: day))
-        }
-        try context.save()
+            let context = ModelContext(container)
+            for trip in [deleted, retained] {
+                let destination = try XCTUnwrap(trip.destinations.first)
+                var day = ItineraryDay(destinationID: destination.id, date: "2026-12-08", timeZoneID: "Europe/Kyiv")
+                day.items = [ItineraryItem(title: "Generated visit", isAISuggested: true)]
+                try context.insert(ItineraryDayRecord(tripID: trip.id, day: day))
+            }
+            try context.save()
         }
         try repository.deleteTrip(id: deleted.id)
         let fresh = ModelContext(container)

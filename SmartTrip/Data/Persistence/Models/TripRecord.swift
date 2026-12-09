@@ -16,7 +16,7 @@ extension TripSchemaV2 {
         var budgetAmount: Double?
         var budgetCurrencyCode: String?
         @Relationship(deleteRule: .cascade) var notes: [Note]
-        
+
         init(
             id: UUID = UUID(),
             name: String,
@@ -29,9 +29,9 @@ extension TripSchemaV2 {
             coverPhotoData: Data? = nil,
             budgetAmount: Double? = nil,
             budgetCurrencyCode: String? = nil,
-            notes: [Note] = []
+            notes: [Note] = [],
         ) {
-            self.stableID = id
+            stableID = id
             self.name = name
             self.tripDescription = tripDescription
             self.startDate = startDate

@@ -1,6 +1,6 @@
-import XCTest
-import SwiftData
 @testable import SmartTrip
+import SwiftData
+import XCTest
 
 @MainActor
 final class LocalDataSessionTests: XCTestCase {
@@ -10,7 +10,7 @@ final class LocalDataSessionTests: XCTestCase {
         return url
     }
 
-    func testLegacySnapshotIncludesCommittedWALWhileSourceRemainsOpen() async throws {
+    func testLegacySnapshotIncludesCommittedWALWhileSourceRemainsOpen() throws {
         let root = try directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let legacy = root.appending(path: "default.store")
@@ -21,12 +21,12 @@ final class LocalDataSessionTests: XCTestCase {
         let saved = try XCTUnwrap(original.fetchTrip(id: trip.id))
         XCTAssertTrue(FileManager.default.fileExists(atPath: legacy.path + "-wal"))
         let factory = LocalStoreFactory(root: root.appending(path: "scopes"), legacyURL: legacy)
-        let migrated = SwiftDataTripRepository(container: try factory.open(.guest))
+        let migrated = try SwiftDataTripRepository(container: factory.open(.guest))
         XCTAssertEqual(try migrated.fetchTrip(id: trip.id), saved)
         XCTAssertEqual(try original.fetchTrip(id: trip.id), saved)
     }
 
-    func testGuestAndAccountsRemainIsolatedAfterLogoutAndReopening() async throws {
+    func testGuestAndAccountsRemainIsolatedAfterLogoutAndReopening() throws {
         let root = try directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let factory = LocalStoreFactory(root: root, legacyURL: root.appending(path: "absent.store"))
@@ -52,7 +52,7 @@ final class LocalDataSessionTests: XCTestCase {
         XCTAssertNotEqual(factory.storeURL(for: a), factory.storeURL(for: .account(projectID: "prod", uid: "../../A")))
     }
 
-    func testFailedSwitchDoesNotExposePreviousStore() async throws {
+    func testFailedSwitchDoesNotExposePreviousStore() throws {
         let root = try directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let factory = LocalStoreFactory(root: root, legacyURL: root.appending(path: "absent.store"))
@@ -73,7 +73,9 @@ final class LocalDataSessionTests: XCTestCase {
         let operation = Task {
             try await lifetime.run { await withCheckedContinuation { continuation = $0 } }
         }
-        while continuation == nil { await Task.yield() }
+        while continuation == nil {
+            await Task.yield()
+        }
         lifetime.invalidate()
         continuation?.resume(returning: 42)
         do { _ = try await operation.value; XCTFail("Late result accepted") }
@@ -82,7 +84,7 @@ final class LocalDataSessionTests: XCTestCase {
         catch { XCTAssertTrue(error is CancellationError) }
     }
 
-    func testCorruptLegacyStoreNeverPublishesGuestAndCanRetry() async throws {
+    func testCorruptLegacyStoreNeverPublishesGuestAndCanRetry() throws {
         let root = try directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let legacy = root.appending(path: "legacy.store")

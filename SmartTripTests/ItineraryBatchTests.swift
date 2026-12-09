@@ -1,16 +1,26 @@
-import XCTest
-import SwiftData
 @testable import SmartTrip
+import SwiftData
+import XCTest
 
 @MainActor final class ItineraryBatchTests: XCTestCase {
-    func testBatchIsAtomicDeduplicatedAndSearchDoesNotSavePlaces() async throws {
-        let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(inMemory: true))
+    func testBatchIsAtomicDeduplicatedAndSearchDoesNotSavePlaces() throws {
+        let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(inMemory: true))
         let destination = DestinationPlan(name: "Paris")
         let trip = TripPlan(name: "Trip", destinations: [destination])
         try repository.save(trip)
         let day = ItineraryDay(destinationID: destination.id, date: "2026-12-08", timeZoneID: "Europe/Paris")
-        let search = ItineraryItem(title: "Museum", placeCoordinate: GeographicCoordinate(latitude: 48, longitude: 2), placeCategory: .museum, providerPlaceID: "museum")
-        let other = ItineraryItem(title: "Cafe", placeCoordinate: GeographicCoordinate(latitude: 48.1, longitude: 2), placeCategory: .cafe, providerPlaceID: "cafe")
+        let search = ItineraryItem(
+            title: "Museum",
+            placeCoordinate: GeographicCoordinate(latitude: 48, longitude: 2),
+            placeCategory: .museum,
+            providerPlaceID: "museum",
+        )
+        let other = ItineraryItem(
+            title: "Cafe",
+            placeCoordinate: GeographicCoordinate(latitude: 48.1, longitude: 2),
+            placeCategory: .cafe,
+            providerPlaceID: "cafe",
+        )
         var invalid = other; invalid.durationMinutes = -1
         XCTAssertThrowsError(try repository.addItineraryItems([search, invalid], day: day, tripID: trip.id))
         XCTAssertTrue(try repository.itineraryDays(tripID: trip.id, destinationID: destination.id).isEmpty)
@@ -26,13 +36,27 @@ import SwiftData
         let planning = ItineraryPlanningModel()
         XCTAssertEqual(planning.stops(for: saved).count, 2)
     }
-    func testSelectionSurvivesCandidateIdentityChangesAndTogglesAcrossSources() async {
+
+    func testSelectionSurvivesCandidateIdentityChangesAndTogglesAcrossSources() {
         let model = ItinerarySelectionModel()
         let destinationID = UUID()
         let point = GeographicCoordinate(latitude: 48, longitude: 2)
-        let saved = SavedPlace(destinationID: destinationID, name: "Museum", coordinate: point, category: .museum, providerPlaceID: "museum")
+        let saved = SavedPlace(
+            destinationID: destinationID,
+            name: "Museum",
+            coordinate: point,
+            category: .museum,
+            providerPlaceID: "museum",
+        )
         model.toggle(model.item(for: saved))
-        let search = PlaceCandidate(id: UUID(), name: "Museum", address: nil, coordinate: point, category: .museum, providerPlaceID: "museum")
+        let search = PlaceCandidate(
+            id: UUID(),
+            name: "Museum",
+            address: nil,
+            coordinate: point,
+            category: .museum,
+            providerPlaceID: "museum",
+        )
         let item = model.item(for: search, saved: nil)
         XCTAssertTrue(model.isSelected(item))
         XCTAssertEqual(model.selected.count, 1)
@@ -41,10 +65,13 @@ import SwiftData
         model.toggle(item)
         XCTAssertEqual(model.selected.first?.title, "Museum")
     }
-    func testLegacyItemDecodesWithoutNewSnapshotFields() async throws {
+
+    func testLegacyItemDecodesWithoutNewSnapshotFields() throws {
         let item = ItineraryItem(title: "Legacy walk")
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(item)) as? [String: Any])
-        for key in ["placeCoordinate", "placeCategory", "providerPlaceID"] { json.removeValue(forKey: key) }
+        for key in ["placeCoordinate", "placeCategory", "providerPlaceID"] {
+            json.removeValue(forKey: key)
+        }
         let decoded = try JSONDecoder().decode(ItineraryItem.self, from: JSONSerialization.data(withJSONObject: json))
         XCTAssertEqual(decoded.id, item.id)
         XCTAssertEqual(decoded.title, "Legacy walk")

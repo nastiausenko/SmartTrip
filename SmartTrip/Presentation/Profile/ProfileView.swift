@@ -41,7 +41,7 @@ struct ProfileView: View {
         .confirmationDialog(
             L10n.text("Sign out?"),
             isPresented: $confirmingLogout,
-            titleVisibility: .visible
+            titleVisibility: .visible,
         ) {
             Button(L10n.text("Sign out"), role: .destructive) {
                 coordinator.signOut()
@@ -50,7 +50,7 @@ struct ProfileView: View {
             Button(L10n.text("Cancel"), role: .cancel) {}
         } message: {
             Text(
-                L10n.text("Your local trips will be kept for your next sign-in.")
+                L10n.text("Your local trips will be kept for your next sign-in."),
             )
         }
     }
@@ -72,7 +72,7 @@ struct ProfileView: View {
                 title: L10n.text("Account"),
                 icon: "person.crop.circle",
                 subtitle: L10n.text("Signed in with Google"),
-                showsChevron: false
+                showsChevron: false,
             )
         }
     }
@@ -89,7 +89,7 @@ struct ProfileView: View {
                     icon: "globe",
                     subtitle: L10n.text("App language"),
                     value: localization.language.nativeName,
-                    showsChevron: true
+                    showsChevron: true,
                 )
             }
             .buttonStyle(.plain)
@@ -104,7 +104,7 @@ struct ProfileView: View {
                 title: L10n.text("Data & Storage"),
                 icon: "externaldrive",
                 subtitle: L10n.text("Trips stored on this device"),
-                showsChevron: false
+                showsChevron: false,
             )
 
             sectionDivider
@@ -113,7 +113,7 @@ struct ProfileView: View {
                 title: L10n.text("Privacy"),
                 icon: "shield",
                 subtitle: L10n.text("Guest and account data kept separately"),
-                showsChevron: false
+                showsChevron: false,
             )
         }
     }
@@ -126,7 +126,7 @@ struct ProfileView: View {
                 title: L10n.text("About SmartTrip"),
                 icon: "info.circle",
                 subtitle: L10n.format("Version %@", String(describing: appVersion)),
-                showsChevron: false
+                showsChevron: false,
             )
         }
     }
@@ -143,7 +143,7 @@ struct ProfileView: View {
                     icon: "rectangle.portrait.and.arrow.right",
                     tint: .red,
                     isDestructive: true,
-                    showsChevron: false
+                    showsChevron: false,
                 )
             }
             .buttonStyle(.plain)
@@ -163,7 +163,7 @@ struct ProfileView: View {
 
     private var appVersion: String {
         Bundle.main.object(
-            forInfoDictionaryKey: "CFBundleShortVersionString"
+            forInfoDictionaryKey: "CFBundleShortVersionString",
         ) as? String ?? "—"
     }
 
@@ -179,7 +179,7 @@ struct ProfileView: View {
                     .scaledToFill()
                     .frame(
                         width: geometry.size.width,
-                        height: 280
+                        height: 280,
                     )
                     .clipped()
                     .opacity(0.5)
@@ -188,10 +188,10 @@ struct ProfileView: View {
                             stops: [
                                 .init(color: .black, location: 0),
                                 .init(color: .black, location: 0.25),
-                                .init(color: .clear, location: 1)
+                                .init(color: .clear, location: 1),
                             ],
                             startPoint: .top,
-                            endPoint: .bottom
+                            endPoint: .bottom,
                         )
                     }
             }

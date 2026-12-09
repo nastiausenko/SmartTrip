@@ -1,5 +1,5 @@
-import FirebaseCore
 import FirebaseAuth
+import FirebaseCore
 import GoogleSignIn
 import UIKit
 
@@ -15,7 +15,8 @@ final class FirebaseAuthService: AuthService {
         if FirebaseApp.app() == nil,
            let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
            let options = FirebaseOptions(contentsOfFile: path),
-           options.bundleID == Bundle.main.bundleIdentifier {
+           options.bundleID == Bundle.main.bundleIdentifier
+        {
             FirebaseApp.configure(options: options)
         }
         let app = FirebaseApp.app()
@@ -33,11 +34,15 @@ final class FirebaseAuthService: AuthService {
     }
 
     func sessions() -> AsyncStream<AuthSession> {
-        guard let auth else { return AsyncStream { $0.yield(.guest); $0.finish() } }
+        guard let auth else {
+            return AsyncStream { $0.yield(.guest); $0.finish() }
+        }
         return AsyncStream { continuation in
             let handle = auth.addStateDidChangeListener { [weak self] _, _ in
                 Task { @MainActor in
-                    guard let self else { return }
+                    guard let self else {
+                        return
+                    }
                     continuation.yield(self.session(auth.currentUser))
                 }
             }
@@ -46,36 +51,56 @@ final class FirebaseAuthService: AuthService {
     }
 
     func signInWithGoogle() async throws -> AuthUser {
-        guard let auth, let clientID, let projectID else { throw AuthenticationError.configuration }
+        guard let auth, let clientID, let projectID else {
+            throw AuthenticationError.configuration
+        }
         let scheme = clientID.split(separator: ".").reversed().joined(separator: ".")
         let types = Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? []
         guard types.contains(where: { ($0["CFBundleURLSchemes"] as? [String])?.contains(scheme) == true }) else {
             throw AuthenticationError.configuration
         }
-        guard let controller = presenter() else { throw AuthenticationError.unavailablePresenter }
+        guard let controller = presenter() else {
+            throw AuthenticationError.unavailablePresenter
+        }
         GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
         do {
             let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: controller)
             try Task.checkCancellation()
-            guard let idToken = result.user.idToken?.tokenString else { throw AuthenticationError.missingCredential }
-            let credential = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: result.user.accessToken.tokenString)
+            guard let idToken = result.user.idToken?.tokenString else {
+                throw AuthenticationError.missingCredential
+            }
+            let credential = GoogleAuthProvider.credential(
+                withIDToken: idToken,
+                accessToken: result.user.accessToken.tokenString,
+            )
             let resultUser = try await auth.signIn(with: credential).user
             return makeAuthUser(resultUser, projectID: projectID)
         } catch {
             GIDSignIn.sharedInstance.signOut()
             let nsError = error as NSError
-            if error is CancellationError || (nsError.domain == kGIDSignInErrorDomain && nsError.code == GIDSignInError.canceled.rawValue) {
+            if error is CancellationError ||
+                (nsError.domain == kGIDSignInErrorDomain && nsError.code == GIDSignInError.canceled.rawValue)
+            {
                 throw CancellationError()
             }
-            if nsError.domain == NSURLErrorDomain || (nsError.domain == AuthErrorDomain && nsError.code == AuthErrorCode.networkError.rawValue) {
+            if nsError
+                .domain == NSURLErrorDomain ||
+                (nsError.domain == AuthErrorDomain && nsError.code == AuthErrorCode.networkError.rawValue)
+            {
                 throw AuthenticationError.network
             }
             if nsError.domain == AuthErrorDomain,
-               [AuthErrorCode.operationNotAllowed.rawValue, AuthErrorCode.invalidAPIKey.rawValue,
-                AuthErrorCode.appNotAuthorized.rawValue].contains(nsError.code) {
+               [
+                   AuthErrorCode.operationNotAllowed.rawValue,
+                   AuthErrorCode.invalidAPIKey.rawValue,
+                   AuthErrorCode.appNotAuthorized.rawValue,
+               ].contains(nsError.code)
+            {
                 throw AuthenticationError.configuration
             }
-            if let error = error as? AuthenticationError { throw error }
+            if let error = error as? AuthenticationError {
+                throw error
+            }
             throw AuthenticationError.failed
         }
     }
@@ -94,25 +119,27 @@ final class FirebaseAuthService: AuthService {
         do { token = try await current.getIDToken(forcingRefresh: forceRefresh) }
         catch {
             let nsError = error as NSError
-            if nsError.domain == AuthErrorDomain && nsError.code == AuthErrorCode.networkError.rawValue {
+            if nsError.domain == AuthErrorDomain, nsError.code == AuthErrorCode.networkError.rawValue {
                 throw AuthenticationError.network
             }
             throw AuthenticationError.sessionChanged
         }
         try Task.checkCancellation()
-        guard auth?.currentUser === current else { throw AuthenticationError.sessionChanged }
+        guard auth?.currentUser === current else {
+            throw AuthenticationError.sessionChanged
+        }
         return token
     }
 
     func handleURL(_ url: URL) -> Bool { GIDSignIn.sharedInstance.handle(url) }
-    
+
     private func makeAuthUser(_ user: User, projectID: String) -> AuthUser {
         AuthUser(
             projectID: projectID,
             uid: user.uid,
             displayName: user.displayName,
             email: user.email,
-            photoURL: user.photoURL
+            photoURL: user.photoURL,
         )
     }
 }

@@ -13,12 +13,12 @@ struct StepProgressView: View {
     var body: some View {
         HStack(spacing: 40) {
             HStack(spacing: 6) {
-                ForEach(1...totalSteps, id: \.self) { step in
+                ForEach(1 ... totalSteps, id: \.self) { step in
                     Capsule()
                         .fill(
                             step <= currentStep
                                 ? TripStyle.blue
-                                : TripStyle.secondary.opacity(0.12)
+                                : TripStyle.secondary.opacity(0.12),
                         )
                         .frame(maxWidth: .infinity)
                         .frame(height: 4)

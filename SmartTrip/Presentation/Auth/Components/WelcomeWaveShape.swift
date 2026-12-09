@@ -12,13 +12,13 @@ struct WelcomeWaveShape: Shape {
         path.addCurve(
             to: CGPoint(x: w * 0.48, y: 30),
             control1: CGPoint(x: w * 0.18, y: 0),
-            control2: CGPoint(x: w * 0.30, y: 30)
+            control2: CGPoint(x: w * 0.30, y: 30),
         )
 
         path.addCurve(
             to: CGPoint(x: w, y: 10),
             control1: CGPoint(x: w * 0.68, y: 30),
-            control2: CGPoint(x: w * 0.86, y: 0)
+            control2: CGPoint(x: w * 0.86, y: 0),
         )
 
         path.addLine(to: CGPoint(x: w, y: h))

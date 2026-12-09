@@ -23,7 +23,7 @@ struct SmartTripApp: App {
                     HomeView(
                         repository: dependencies.tripRepository,
                         locationSearchService: dependencies.locationSearchService,
-                        sessionCoordinator: coordinator
+                        sessionCoordinator: coordinator,
                     )
                     .id(session.identity)
                     .environment(\.accommodationRepository, dependencies.accommodationRepository)
@@ -40,9 +40,9 @@ struct SmartTripApp: App {
                     .environment(\.placesRepository, dependencies.placesRepository)
                     .environment(\.placeSearchService, dependencies.placeSearchService)
                     #if DEBUG
-                    .task {
-                        await dependencies.backendHealthCheck.runIfRequested(using: dependencies.backendHTTPClient)
-                    }
+                        .task {
+                            await dependencies.backendHealthCheck.runIfRequested(using: dependencies.backendHTTPClient)
+                        }
                     #endif
                 } else if let storageError = session.error {
                     ContentUnavailableView {

@@ -1,22 +1,9 @@
 import SwiftUI
 
-private struct AccommodationRepositoryKey: EnvironmentKey {
-    static let defaultValue: (any AccommodationRepository)? = nil
-}
-
-private struct AccommodationSearchServiceKey: EnvironmentKey {
-    static let defaultValue: (any AccommodationSearchService)? = nil
-}
-
 extension EnvironmentValues {
-    var accommodationRepository: (any AccommodationRepository)? {
-        get { self[AccommodationRepositoryKey.self] }
-        set { self[AccommodationRepositoryKey.self] = newValue }
-    }
-    var accommodationSearchService: (any AccommodationSearchService)? {
-        get { self[AccommodationSearchServiceKey.self] }
-        set { self[AccommodationSearchServiceKey.self] = newValue }
-    }
+    @Entry var accommodationRepository: any AccommodationRepository?
+
+    @Entry var accommodationSearchService: any AccommodationSearchService? = nil
 }
 
 struct AccommodationEditorView: View {
@@ -34,16 +21,25 @@ struct AccommodationEditorView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     Text(model.accommodation == nil ? L10n.text("Add Accommodation") : L10n.text("Edit Accommodation"))
                         .font(.system(size: 26, weight: .bold))
-                    Text(L10n.text("Search for accommodation within 30 km of this destination, then confirm its details."))
-                        .font(.system(size: 15)).foregroundStyle(TripStyle.secondary)
-                    SearchBar(placeholder: L10n.text("Search accommodation"), text: $model.query, background: TripStyle.panel)
-                        .onSubmit { retry += 1 }
+                    Text(
+                        L10n
+                            .text(
+                                "Search for accommodation within 30 km of this destination, then confirm its details.",
+                            ),
+                    )
+                    .font(.system(size: 15)).foregroundStyle(TripStyle.secondary)
+                    SearchBar(
+                        placeholder: L10n.text("Search accommodation"),
+                        text: $model.query,
+                        background: TripStyle.panel,
+                    )
+                    .onSubmit { retry += 1 }
                     if model.isSearching {
                         ProgressView(L10n.text("Searching…"))
                     } else if let error = model.searchError {
                         Text(error).font(.callout).foregroundStyle(TripStyle.secondary)
                         Button(L10n.text("Retry")) { retry += 1 }
-                    } else if model.hasSearched && model.results.isEmpty {
+                    } else if model.hasSearched, model.results.isEmpty {
                         Text(L10n.text("No accommodation found. Try another name."))
                             .font(.callout).foregroundStyle(TripStyle.secondary)
                     }

@@ -51,7 +51,7 @@ struct PackingItemDTO: Decodable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: PackingResponseKey.self)
-        let allowed: Set<String> = ["name", "category", "quantity", "note", "destinationRefs"]
+        let allowed: Set = ["name", "category", "quantity", "note", "destinationRefs"]
         guard Set(container.allKeys.map(\.stringValue)).isSubset(of: allowed) else {
             throw PackingListGenerationError.invalidResponse
         }
@@ -68,5 +68,5 @@ private struct PackingResponseKey: CodingKey {
     let intValue: Int? = nil
     init(_ value: String) { stringValue = value }
     init?(stringValue: String) { self.init(stringValue) }
-    init?(intValue: Int) { return nil }
+    init?(intValue _: Int) { nil }
 }

@@ -21,9 +21,18 @@ final class TripEditorViewModel {
 
     func updateDestination(_ destination: DestinationPlan) throws {
         var candidate = draft
-        if let index = candidate.destinations.firstIndex(where: { $0.id == destination.id }) { candidate.destinations[index] = destination }
-        else { candidate.destinations.append(destination) }
-        if let conflict = TripSchedule().conflicts(in: candidate).first(where: { $0.destinationIDs.contains(destination.id) }) { throw conflict }
+        if let index = candidate.destinations
+            .firstIndex(where: { $0.id == destination.id })
+        {
+            candidate.destinations[index] = destination
+        } else {
+            candidate.destinations.append(destination)
+        }
+        if let conflict = TripSchedule().conflicts(in: candidate)
+            .first(where: { $0.destinationIDs.contains(destination.id) })
+        {
+            throw conflict
+        }
         draft = candidate
         errorMessage = nil
     }
@@ -33,9 +42,13 @@ final class TripEditorViewModel {
     }
 
     func moveDestination(id: UUID, by offset: Int) {
-        guard let index = draft.destinations.firstIndex(where: { $0.id == id }) else { return }
+        guard let index = draft.destinations.firstIndex(where: { $0.id == id }) else {
+            return
+        }
         let target = index + offset
-        guard draft.destinations.indices.contains(target) else { return }
+        guard draft.destinations.indices.contains(target) else {
+            return
+        }
         var updated = draft
         let destination = updated.destinations.remove(at: index)
         updated.destinations.insert(destination, at: target)
@@ -49,7 +62,8 @@ final class TripEditorViewModel {
         let description = trip.tripDescription?.trimmingCharacters(in: .whitespacesAndNewlines)
         trip.tripDescription = description?.isEmpty == true ? nil : description
         for index in trip.destinations.indices {
-            trip.destinations[index].name = trip.destinations[index].name.trimmingCharacters(in: .whitespacesAndNewlines)
+            trip.destinations[index].name = trip.destinations[index].name
+                .trimmingCharacters(in: .whitespacesAndNewlines)
         }
         do {
             let schedule = TripSchedule()

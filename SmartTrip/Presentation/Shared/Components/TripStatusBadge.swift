@@ -3,7 +3,7 @@ import SwiftUI
 struct TripStatusBadge: View {
     let status: TripStatus
     let title: String
-    var icon: String? = nil
+    var icon: String?
 
     var body: some View {
         HStack(spacing: 6) {

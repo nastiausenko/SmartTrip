@@ -22,8 +22,8 @@ final class DestinationEditorViewModel {
     private var resolutionTask: Task<LocationCandidate, Error>?
 
     init(destination: DestinationPlan?, searchService: any LocationSearchService, trip: TripPlan? = nil) {
-        self.original = destination
-        self.tripContext = trip
+        original = destination
+        tripContext = trip
         let draft = destination ?? DestinationPlan(name: "")
         self.draft = draft
         searchText = draft.name
@@ -33,13 +33,17 @@ final class DestinationEditorViewModel {
 
     private var scheduleTrip: TripPlan {
         var trip = tripContext ?? TripPlan(name: "")
-        if let index = trip.destinations.firstIndex(where: { $0.id == draft.id }) { trip.destinations[index] = draft }
-        else { trip.destinations.append(draft) }
+        if let index = trip.destinations.firstIndex(where: { $0.id == draft.id }) {
+            trip.destinations[index] = draft
+        } else {
+            trip.destinations.append(draft)
+        }
         return trip
     }
 
     private var scheduleConflict: TripSchedule.Conflict? {
-        TripSchedule().conflicts(in: scheduleTrip).first { $0.destinationIDs.isEmpty || $0.destinationIDs.contains(draft.id) }
+        TripSchedule().conflicts(in: scheduleTrip)
+            .first { $0.destinationIDs.isEmpty || $0.destinationIDs.contains(draft.id) }
     }
 
     var dateConflictMessage: String? { scheduleConflict?.localizedDescription }
@@ -51,7 +55,9 @@ final class DestinationEditorViewModel {
     }
 
     func updateQuery(_ text: String) {
-        guard text != searchText else { return }
+        guard text != searchText else {
+            return
+        }
         cancel()
         searchText = text
         draft.name = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -105,9 +111,12 @@ final class DestinationEditorViewModel {
             } onCancel: {
                 task.cancel()
             }
-            guard !Task.isCancelled, activeSelectionID == requestID else { return }
+            guard !Task.isCancelled, activeSelectionID == requestID else {
+                return
+            }
             guard let coordinate = resolved.coordinate, coordinate.isValid,
-                  !resolved.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                  !resolved.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            else {
                 throw LocationSearchError.locationUnavailable
             }
             confirmedName = resolved.name
@@ -116,7 +125,9 @@ final class DestinationEditorViewModel {
             draft.country = resolved.country
             draft.coordinate = coordinate
         } catch {
-            guard !Task.isCancelled, !task.isCancelled, activeSelectionID == requestID else { return }
+            guard !Task.isCancelled, !task.isCancelled, activeSelectionID == requestID else {
+                return
+            }
             confirmedName = nil
             resolutionErrorMessage = L10n.error(error)
         }
@@ -124,7 +135,9 @@ final class DestinationEditorViewModel {
 
     func search() async {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard query.count >= 2, !isResolving else { return }
+        guard query.count >= 2, !isResolving else {
+            return
+        }
         let requestID = UUID()
         activeSearchID = requestID
         isSearching = true
@@ -132,29 +145,39 @@ final class DestinationEditorViewModel {
         hasSearched = false
         searchErrorMessage = nil
         defer {
-            if activeSearchID == requestID { isSearching = false }
+            if activeSearchID == requestID {
+                isSearching = false
+            }
         }
         do {
             try await Task.sleep(for: .milliseconds(300))
             let candidates = try await searchService.search(query: query)
-            guard !Task.isCancelled, activeSearchID == requestID else { return }
+            guard !Task.isCancelled, activeSearchID == requestID else {
+                return
+            }
             results = candidates.filter {
                 ($0.coordinate == nil || $0.coordinate?.isValid == true)
                     && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             }
             hasSearched = true
         } catch {
-            guard !Task.isCancelled, activeSearchID == requestID else { return }
+            guard !Task.isCancelled, activeSearchID == requestID else {
+                return
+            }
             results = []
             searchErrorMessage = L10n.text("Couldn't search for places. Try again.")
         }
     }
 
     func destinationToSave() -> DestinationPlan? {
-        guard !isResolving else { return nil }
+        guard !isResolving else {
+            return nil
+        }
         do {
             try draft.validate()
-            if let conflict = scheduleConflict { throw conflict }
+            if let conflict = scheduleConflict {
+                throw conflict
+            }
             try TripSchedule().validateEditedDate(draft.arrivalDate, original: original?.arrivalDate)
             try TripSchedule().validateEditedDate(draft.departureDate, original: original?.departureDate)
             saveErrorMessage = nil

@@ -1,8 +1,8 @@
-import XCTest
+@testable import SmartTrip
 import SwiftData
 import SwiftUI
 import UIKit
-@testable import SmartTrip
+import XCTest
 
 @MainActor
 final class TripDeletionTests: XCTestCase {
@@ -20,7 +20,10 @@ final class TripDeletionTests: XCTestCase {
 
         let savedContext = ModelContext(container)
         XCTAssertEqual(try savedContext.fetch(FetchDescriptor<TripRecord>()).map(\.name), ["Keep me"])
-        XCTAssertEqual(try savedContext.fetch(FetchDescriptor<DestinationRecord>()).map(\.name), ["Keep me destination"])
+        XCTAssertEqual(
+            try savedContext.fetch(FetchDescriptor<DestinationRecord>()).map(\.name),
+            ["Keep me destination"],
+        )
         XCTAssertEqual(try savedContext.fetch(FetchDescriptor<PlaceRecord>()).map(\.name), ["Keep me place"])
         XCTAssertEqual(try savedContext.fetch(FetchDescriptor<NoteRecord>()).map(\.text), ["Keep me note"])
 
@@ -41,12 +44,12 @@ final class TripDeletionTests: XCTestCase {
             tripDescription: nil,
             destinations: [DestinationRecord(
                 name: "\(name) destination",
-                places: [PlaceRecord(name: "\(name) place", latitude: 0, longitude: 0, category: .landmark)]
+                places: [PlaceRecord(name: "\(name) place", latitude: 0, longitude: 0, category: .landmark)],
             )],
             startDate: Date(),
             endDate: Date(),
             travelersCount: 1,
-            notes: [NoteRecord(text: "\(name) note")]
+            notes: [NoteRecord(text: "\(name) note")],
         )
     }
 }

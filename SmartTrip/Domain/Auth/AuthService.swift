@@ -4,8 +4,8 @@ struct AuthUser: Equatable {
     let projectID: String
     let uid: String
     let displayName: String?
-    var email: String? = nil
-    var photoURL: URL? = nil
+    var email: String?
+    var photoURL: URL?
 }
 
 enum AuthSession: Equatable {

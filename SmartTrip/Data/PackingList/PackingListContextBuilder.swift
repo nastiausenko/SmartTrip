@@ -14,14 +14,19 @@ struct PackingListContextBuilder {
         guard language.utf16.count <= 35,
               language.range(of: "\\A[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*\\z", options: .regularExpression) != nil,
               trip.destinations.count <= 20,
-              Set(trip.destinations.map(\.id)).count == trip.destinations.count else {
+              Set(trip.destinations.map(\.id)).count == trip.destinations.count
+        else {
             throw PackingListGenerationError.invalidContext
         }
         let schedule = TripSchedule(calendar: calendar)
         try schedule.validate(trip)
         let duration = schedule.days(for: trip)
-        if let duration, !(1...366).contains(duration) { throw PackingListGenerationError.invalidContext }
-        guard !trip.destinations.isEmpty || duration != nil else { throw PackingListGenerationError.invalidContext }
+        if let duration, !(1 ... 366).contains(duration) {
+            throw PackingListGenerationError.invalidContext
+        }
+        guard !trip.destinations.isEmpty || duration != nil else {
+            throw PackingListGenerationError.invalidContext
+        }
 
         let destinations = try trip.destinations.enumerated().map { index, destination in
             let city = destination.name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -33,19 +38,29 @@ struct PackingListContextBuilder {
             }
             let arrival = try destination.arrivalDate.map(day)
             let departure = try destination.departureDate.map(day)
-            return PackingDestinationDTO(ref: "d\(index + 1)", city: city, country: countryValue, arrivalDate: arrival, departureDate: departure)
+            return PackingDestinationDTO(
+                ref: "d\(index + 1)",
+                city: city,
+                country: countryValue,
+                arrivalDate: arrival,
+                departureDate: departure,
+            )
         }
         let selected = Set(activities)
         return PackingListRequestDTO(
             language: language, durationDays: duration, destinations: destinations, weather: nil,
-            activities: selected.isEmpty ? nil : PackingActivity.allCases.filter(selected.contains).map(\.rawValue)
+            activities: selected.isEmpty ? nil : PackingActivity.allCases.filter(selected.contains).map(\.rawValue),
         )
     }
 
     private func day(_ date: Date) throws -> String {
         let components = calendar.dateComponents([.era, .year, .month, .day], from: date)
-        guard components.era == 1, let year = components.year, (1...9999).contains(year),
-              let month = components.month, let day = components.day else { throw PackingListGenerationError.invalidContext }
+        guard components.era == 1, let year = components.year, (1 ... 9999).contains(year),
+              let month = components.month,
+              let day = components.day
+        else {
+            throw PackingListGenerationError.invalidContext
+        }
         return String(format: "%04d-%02d-%02d", year, month, day)
     }
 }
@@ -55,4 +70,3 @@ func validPackingText(_ value: String, limit: Int) -> Bool {
         value.unicodeScalars.allSatisfy { !CharacterSet.controlCharacters.contains($0) } &&
         value.unicodeScalars.contains { CharacterSet.letters.contains($0) || CharacterSet.decimalDigits.contains($0) }
 }
-

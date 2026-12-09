@@ -24,7 +24,7 @@ struct PlaceEnrichmentQuery: Hashable {
     var adminName: String?
     var typeHint: TypeHint?
     var knownIdentity: PlaceEntityIdentity?
-    // Local association only. Never serialized or sent to the shared server catalog.
+    /// Local association only. Never serialized or sent to the shared server catalog.
     var reference: PlaceEnrichmentReference?
 }
 
@@ -98,13 +98,12 @@ enum PlaceEnrichmentError: Error {
     case busy
 }
 
-
 extension PlaceEnrichmentRepository {
-    func resetAssociation(for reference: PlaceEnrichmentReference) { }
-    func cachedName(for query: PlaceEnrichmentQuery, language: String) -> String? { nil }
-    func localizedNames(_ queries: [PlaceEnrichmentQuery], language: String) async throws -> [Int: String] { [:] }
-    func details(for query: PlaceEnrichmentQuery) async throws -> PlaceDetailsEnrichment? { nil }
-    func cachedPhotos(for query: PlaceEnrichmentQuery) -> PlacePhotoEnrichment? { nil }
+    func resetAssociation(for _: PlaceEnrichmentReference) {}
+    func cachedName(for _: PlaceEnrichmentQuery, language _: String) -> String? { nil }
+    func localizedNames(_: [PlaceEnrichmentQuery], language _: String) async throws -> [Int: String] { [:] }
+    func details(for _: PlaceEnrichmentQuery) async throws -> PlaceDetailsEnrichment? { nil }
+    func cachedPhotos(for _: PlaceEnrichmentQuery) -> PlacePhotoEnrichment? { nil }
 }
 
 struct PlaceDetailsEnrichment {
@@ -112,6 +111,6 @@ struct PlaceDetailsEnrichment {
     let description: String?
     let wikipediaURL: URL?
     let language: String?
-    var identity: PlaceEntityIdentity? = nil
-    var localizedName: String? = nil
+    var identity: PlaceEntityIdentity?
+    var localizedName: String?
 }

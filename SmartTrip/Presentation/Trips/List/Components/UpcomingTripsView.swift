@@ -14,7 +14,7 @@ struct UpcomingTripsView: View {
             emptyMessage: hasCurrentTrip
                 ? L10n.text("Add another trip to keep\nexploring the world.")
                 : L10n.text("Time to plan your next adventure!"),
-            onOpenTrip: onOpenTrip
+            onOpenTrip: onOpenTrip,
         )
     }
 }

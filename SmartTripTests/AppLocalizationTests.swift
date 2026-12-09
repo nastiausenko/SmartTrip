@@ -1,5 +1,5 @@
-import XCTest
 @testable import SmartTrip
+import XCTest
 
 @MainActor
 final class AppLocalizationTests: XCTestCase {

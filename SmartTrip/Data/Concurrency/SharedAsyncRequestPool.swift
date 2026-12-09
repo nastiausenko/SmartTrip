@@ -24,7 +24,9 @@ final class SharedAsyncRequestPool<Key: Hashable, Value> {
 
     func value(for key: Key, operation: @escaping @MainActor () async throws -> Value) async throws -> Value {
         try Task.checkCancellation()
-        guard isActive else { throw CancellationError() }
+        guard isActive else {
+            throw CancellationError()
+        }
         let waiter = UUID()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -56,20 +58,24 @@ final class SharedAsyncRequestPool<Key: Hashable, Value> {
         queue.removeAll()
         for flight in pending {
             flight.task?.cancel()
-            for waiter in flight.waiters.values { waiter.resume(throwing: CancellationError()) }
+            for waiter in flight.waiters.values {
+                waiter.resume(throwing: CancellationError())
+            }
         }
     }
 
     private func startNext() {
         while isActive, running.count < concurrency, !queue.isEmpty {
             let key = queue.removeFirst()
-            guard let flight = flights[key], flight.task == nil else { continue }
+            guard let flight = flights[key], flight.task == nil else {
+                continue
+            }
             running.insert(flight.token)
             flights[key]?.task = Task { @MainActor [weak self] in
                 let result: Result<Value, Error>
                 do {
                     try Task.checkCancellation()
-                    result = .success(try await flight.operation())
+                    result = try await .success(flight.operation())
                 } catch {
                     result = .failure(error)
                 }
@@ -82,13 +88,17 @@ final class SharedAsyncRequestPool<Key: Hashable, Value> {
         running.remove(token)
         if let flight = flights[key], flight.token == token {
             flights[key] = nil
-            for waiter in flight.waiters.values { waiter.resume(with: result) }
+            for waiter in flight.waiters.values {
+                waiter.resume(with: result)
+            }
         }
         startNext()
     }
 
     private func cancel(waiter: UUID, key: Key) {
-        guard let continuation = flights[key]?.waiters.removeValue(forKey: waiter) else { return }
+        guard let continuation = flights[key]?.waiters.removeValue(forKey: waiter) else {
+            return
+        }
         continuation.resume(throwing: CancellationError())
         if flights[key]?.waiters.isEmpty == true {
             let task = flights[key]?.task

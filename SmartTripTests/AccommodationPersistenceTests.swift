@@ -1,15 +1,20 @@
-import XCTest
-import SwiftData
 @testable import SmartTrip
+import SwiftData
+import XCTest
 
 @MainActor
 final class AccommodationPersistenceTests: XCTestCase {
     private func accommodation(for destination: DestinationPlan, id: UUID = UUID()) -> Accommodation {
-        Accommodation(id: id, destinationID: destination.id, name: "Hotel", address: "10 Main Street",
-                      coordinate: GeographicCoordinate(latitude: 48.85, longitude: 2.35))
+        Accommodation(
+            id: id,
+            destinationID: destination.id,
+            name: "Hotel",
+            address: "10 Main Street",
+            coordinate: GeographicCoordinate(latitude: 48.85, longitude: 2.35),
+        )
     }
 
-    func testOwnershipValidationAndSingleAccommodationAreAtomic() async throws {
+    func testOwnershipValidationAndSingleAccommodationAreAtomic() throws {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let repository = SwiftDataTripRepository(container: container)
         let first = DestinationPlan(name: "Paris")
@@ -21,7 +26,10 @@ final class AccommodationPersistenceTests: XCTestCase {
         let original = accommodation(for: first)
         try repository.saveAccommodation(original, tripID: trip.id)
         XCTAssertThrowsError(try repository.saveAccommodation(original, tripID: other.id))
-        XCTAssertThrowsError(try repository.saveAccommodation(accommodation(for: second, id: original.id), tripID: trip.id))
+        XCTAssertThrowsError(try repository.saveAccommodation(
+            accommodation(for: second, id: original.id),
+            tripID: trip.id,
+        ))
         XCTAssertThrowsError(try repository.saveAccommodation(accommodation(for: first), tripID: trip.id))
         var invalid = original
         invalid.address = " "
@@ -34,7 +42,7 @@ final class AccommodationPersistenceTests: XCTestCase {
         XCTAssertEqual(try ModelContext(container).fetchCount(FetchDescriptor<AccommodationRecord>()), 1)
     }
 
-    func testTripEditsPreserveAccommodationAndOwnerDeletionCascades() async throws {
+    func testTripEditsPreserveAccommodationAndOwnerDeletionCascades() throws {
         let container = try TripPersistence.makeContainer(inMemory: true)
         let repository = SwiftDataTripRepository(container: container)
         let first = DestinationPlan(name: "Paris")
@@ -61,7 +69,7 @@ final class AccommodationPersistenceTests: XCTestCase {
         XCTAssertEqual(try ModelContext(container).fetchCount(FetchDescriptor<AccommodationRecord>()), 0)
     }
 
-    func testV3MigrationPreservesGraphAndAccommodationSurvivesReopening() async throws {
+    func testV3MigrationPreservesGraphAndAccommodationSurvivesReopening() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -72,17 +80,44 @@ final class AccommodationPersistenceTests: XCTestCase {
         let photo = Data(repeating: 42, count: 1_100_000)
         try autoreleasepool {
             let schema = Schema(versionedSchema: TripSchemaV3.self)
-            let container = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url)])
+            let container = try ModelContainer(
+                for: schema,
+                configurations: [ModelConfiguration(schema: schema, url: url)],
+            )
             let context = ModelContext(container)
             let place = TripSchemaV2.Place(name: "Museum", latitude: 48.8, longtitude: 2.3, category: .museum)
-            let destination = TripSchemaV2.Destination(id: destinationID, name: "Paris", places: [place],
-                                                       country: "France", sortIndex: 0, latitude: 48.85, longitude: 2.35)
-            context.insert(TripSchemaV2.Trip(id: tripID, name: "Europe", tripDescription: "Keep",
-                                             destinations: [destination], travelersCount: 2,
-                                             coverPhotoData: photo, budgetAmount: 1000, budgetCurrencyCode: "EUR",
-                                             notes: [TripSchemaV2.Note(text: "Keep note")]))
-            let checklist = ChecklistRecord(id: checklistID, tripID: tripID, name: "Packing", description: "Keep list", type: "packing", sortIndex: 0)
-            checklist.items = [ChecklistItemRecord(item: ChecklistItem(name: "Shoes", isGeneral: false, destinationIDs: [destinationID]), sortIndex: 0)]
+            let destination = TripSchemaV2.Destination(
+                id: destinationID,
+                name: "Paris",
+                places: [place],
+                country: "France",
+                sortIndex: 0,
+                latitude: 48.85,
+                longitude: 2.35,
+            )
+            context.insert(TripSchemaV2.Trip(
+                id: tripID,
+                name: "Europe",
+                tripDescription: "Keep",
+                destinations: [destination],
+                travelersCount: 2,
+                coverPhotoData: photo,
+                budgetAmount: 1000,
+                budgetCurrencyCode: "EUR",
+                notes: [TripSchemaV2.Note(text: "Keep note")],
+            ))
+            let checklist = ChecklistRecord(
+                id: checklistID,
+                tripID: tripID,
+                name: "Packing",
+                description: "Keep list",
+                type: "packing",
+                sortIndex: 0,
+            )
+            checklist.items = [ChecklistItemRecord(
+                item: ChecklistItem(name: "Shoes", isGeneral: false, destinationIDs: [destinationID]),
+                sortIndex: 0,
+            )]
             context.insert(checklist)
             try context.save()
         }
@@ -108,7 +143,7 @@ final class AccommodationPersistenceTests: XCTestCase {
             saved = value
         }
         try autoreleasepool {
-            let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(url: url))
+            let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(url: url))
             XCTAssertEqual(try repository.accommodation(tripID: tripID, destinationID: destinationID), saved)
             try repository.deleteAccommodation(tripID: tripID, destinationID: destinationID)
         }
@@ -121,10 +156,13 @@ final class AccommodationPersistenceTests: XCTestCase {
         }
     }
 
-    func testSessionIsolationAndInvalidationApplyToAccommodation() async throws {
+    func testSessionIsolationAndInvalidationApplyToAccommodation() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        let session = LocalDataSession(factory: LocalStoreFactory(root: root, legacyURL: root.appending(path: "absent.store")))
+        let session = LocalDataSession(factory: LocalStoreFactory(
+            root: root,
+            legacyURL: root.appending(path: "absent.store"),
+        ))
         session.switchStore(to: .guest)
         let guest = try XCTUnwrap(session.dependencies)
         let destination = DestinationPlan(name: "Paris")
@@ -140,6 +178,10 @@ final class AccommodationPersistenceTests: XCTestCase {
         try account.tripRepository.save(trip)
         XCTAssertNil(try account.accommodationRepository?.accommodation(tripID: trip.id, destinationID: destination.id))
         session.switchStore(to: .guest)
-        XCTAssertEqual(try session.dependencies?.accommodationRepository?.accommodation(tripID: trip.id, destinationID: destination.id), value)
+        XCTAssertEqual(
+            try session.dependencies?.accommodationRepository?
+                .accommodation(tripID: trip.id, destinationID: destination.id),
+            value,
+        )
     }
 }

@@ -97,7 +97,7 @@ struct TripHeroView: View {
                 HStack {
                     TripStatusBadge(
                         status: TripSchedule().status(for: trip, now: Date()),
-                        title: status(for: trip)
+                        title: status(for: trip),
                     )
 
                     Spacer()
@@ -115,7 +115,8 @@ struct TripHeroView: View {
                         .lineLimit(2)
 
                     if let description = trip.tripDescription,
-                       !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                       !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    {
                         Text(description)
                             .font(.system(size: 15))
                             .lineLimit(2)
@@ -124,8 +125,8 @@ struct TripHeroView: View {
                     Text(
                         TripDateFormatting.range(
                             start: TripSchedule().availableRange(for: trip).start,
-                            end: TripSchedule().availableRange(for: trip).end
-                        )
+                            end: TripSchedule().availableRange(for: trip).end,
+                        ),
                     )
                     .font(.system(size: 14))
                     .foregroundStyle(.white.opacity(0.9))
@@ -159,7 +160,7 @@ struct TripHeroView: View {
             endDate: trip.endDate,
             onEdit: { onEditTrip(trip) },
             onDelete: onDeleteTrip,
-            showsBackground: true
+            showsBackground: true,
         )
     }
 
@@ -172,16 +173,16 @@ struct TripHeroView: View {
                     Image(assetName).resizable()
                 }
             }
-                .scaledToFill()
-                .frame(width: geometry.size.width, height: geometry.size.height)
-                .clipped()
-                .overlay {
-                    LinearGradient(
-                        colors: [.clear, .black.opacity(0.15), .black.opacity(0.85)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
+            .scaledToFill()
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .clipped()
+            .overlay {
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.15), .black.opacity(0.85)],
+                    startPoint: .top,
+                    endPoint: .bottom,
+                )
+            }
         }
         .allowsHitTesting(false)
     }
@@ -217,7 +218,8 @@ struct TripHeroView: View {
             return L10n.text("Completed")
         case .inProgress:
             if let day = schedule.currentDay(of: trip, now: now),
-               let total = schedule.days(for: trip) {
+               let total = schedule.days(for: trip)
+            {
                 return L10n.format("Day %@ of %@", String(describing: day), String(describing: total))
             }
             return L10n.text("In progress")

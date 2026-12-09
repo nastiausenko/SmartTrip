@@ -1,5 +1,5 @@
-import XCTest
 @testable import SmartTrip
+import XCTest
 
 @MainActor
 final class AuthSessionCoordinatorTests: XCTestCase {
@@ -10,12 +10,19 @@ final class AuthSessionCoordinatorTests: XCTestCase {
         let factory = LocalStoreFactory(root: root, legacyURL: root.appending(path: "absent.store"))
         let auth = MockAuthService()
         let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
-        return (AuthSessionCoordinator(auth: auth, dataSession: LocalDataSession(factory: factory), preferences: defaults), auth, root, defaults)
+        return (
+            AuthSessionCoordinator(auth: auth, dataSession: LocalDataSession(factory: factory), preferences: defaults),
+            auth,
+            root,
+            defaults,
+        )
     }
 
     private func waitForState(_ coordinator: AuthSessionCoordinator, _ state: AuthSessionCoordinator.State) async {
-        for _ in 0..<200 {
-            if coordinator.state == state { return }
+        for _ in 0 ..< 200 {
+            if coordinator.state == state {
+                return
+            }
             await Task.yield()
         }
         XCTAssertEqual(coordinator.state, state)
@@ -109,7 +116,12 @@ private final class MockAuthService: AuthService {
     func emit(_ session: AuthSession) { continuation?.yield(session) }
     func finish() { continuation?.finish() }
     func signInWithGoogle() async throws -> AuthUser { try loginResult.get() }
-    func signOut() throws { if let logoutError { throw logoutError } }
-    func idToken(for user: AuthUser, forceRefresh: Bool) async throws -> String { "mock-token" }
-    func handleURL(_ url: URL) -> Bool { true }
+    func signOut() throws {
+        if let logoutError {
+            throw logoutError
+        }
+    }
+
+    func idToken(for _: AuthUser, forceRefresh _: Bool) async throws -> String { "mock-token" }
+    func handleURL(_: URL) -> Bool { true }
 }

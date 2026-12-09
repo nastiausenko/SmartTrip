@@ -32,8 +32,11 @@ struct OptionalDateField: View {
                     proposedDate = min(max(calendar.startOfDay(for: date ?? Date()), lower), upper)
                     showingPicker = true
                 } label: {
-                    if let date { Text(date, format: .dateTime.day().month().year()) }
-                    else { Text(L10n.text("Set date")) }
+                    if let date {
+                        Text(date, format: .dateTime.day().month().year())
+                    } else {
+                        Text(L10n.text("Set date"))
+                    }
                 }
                 .disabled(!hasValidRange).font(.system(size: 13))
                 .accessibilityLabel(L10n.format("Change %@", String(describing: title.lowercased())))
@@ -54,16 +57,18 @@ struct OptionalDateField: View {
             NavigationStack {
                 VStack {
                     if hasValidRange {
-                        DatePicker(title, selection: $proposedDate, in: lower...upper, displayedComponents: .date)
+                        DatePicker(title, selection: $proposedDate, in: lower ... upper, displayedComponents: .date)
                             .datePickerStyle(.graphical).padding()
                     }
                 }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button(L10n.text("Cancel")) { showingPicker = false } }
+                    ToolbarItem(placement: .cancellationAction) { Button(L10n.text("Cancel")) { showingPicker = false }
+                    }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(L10n.text("Set date")) { date = proposedDate; showingPicker = false }.disabled(!hasValidRange)
+                        Button(L10n.text("Set date")) { date = proposedDate; showingPicker = false }
+                            .disabled(!hasValidRange)
                     }
                 }
             }

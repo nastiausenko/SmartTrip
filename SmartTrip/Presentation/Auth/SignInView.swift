@@ -1,5 +1,5 @@
-import SwiftUI
 import GoogleSignIn
+import SwiftUI
 import UIKit
 
 struct SignInView: View {
@@ -9,7 +9,7 @@ struct SignInView: View {
         GeometryReader { geometry in
             let heroHeight = min(
                 geometry.size.height * 0.42,
-                380
+                380,
             )
 
             ScrollView {
@@ -20,8 +20,8 @@ struct SignInView: View {
                         .frame(
                             minHeight: max(
                                 0,
-                                geometry.size.height - heroHeight + 36
-                            )
+                                geometry.size.height - heroHeight + 36,
+                            ),
                         )
                         .padding(.top, -36)
                 }
@@ -74,13 +74,13 @@ struct SignInView: View {
             .clipShape(
                 RoundedRectangle(
                     cornerRadius: 19,
-                    style: .continuous
-                )
+                    style: .continuous,
+                ),
             )
             .overlay {
                 RoundedRectangle(
                     cornerRadius: 19,
-                    style: .continuous
+                    style: .continuous,
                 )
                 .strokeBorder(.white.opacity(0.35), lineWidth: 1)
             }
@@ -88,13 +88,13 @@ struct SignInView: View {
                 color: TripStyle.blue.opacity(0.28),
                 radius: 16,
                 x: 0,
-                y: 8
+                y: 8,
             )
             .shadow(
                 color: .black.opacity(0.08),
                 radius: 4,
                 x: 0,
-                y: 2
+                y: 2,
             )
     }
 
@@ -105,9 +105,9 @@ struct SignInView: View {
             (
                 Text("Smart")
                     .foregroundStyle(TripStyle.ink)
-                +
-                Text("Trip")
-                    .foregroundStyle(TripStyle.blue)
+                    +
+                    Text("Trip")
+                    .foregroundStyle(TripStyle.blue),
             )
             .font(.system(size: 38, weight: .bold))
             .tracking(-1.5)
@@ -125,7 +125,7 @@ struct SignInView: View {
     private var authenticationActions: some View {
         VStack(spacing: 16) {
             GoogleLoginButton(
-                isEnabled: !coordinator.isBusy
+                isEnabled: !coordinator.isBusy,
             ) {
                 Task {
                     await coordinator.signIn()
@@ -178,7 +178,7 @@ struct SignInView: View {
                 .frame(height: 54)
                 .background(
                     TripStyle.blue.opacity(0.12),
-                    in: Capsule()
+                    in: Capsule(),
                 )
         }
         .buttonStyle(.plain)
@@ -194,6 +194,7 @@ struct SignInView: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 8)
     }
+
     // MARK: - Decoration
 
     private var mountainsDecoration: some View {
@@ -206,10 +207,10 @@ struct SignInView: View {
                     stops: [
                         .init(color: .clear, location: 0),
                         .init(color: .black, location: 0.35),
-                        .init(color: .black, location: 1)
+                        .init(color: .black, location: 1),
                     ],
                     startPoint: .top,
-                    endPoint: .bottom
+                    endPoint: .bottom,
                 )
             }
             .allowsHitTesting(false)

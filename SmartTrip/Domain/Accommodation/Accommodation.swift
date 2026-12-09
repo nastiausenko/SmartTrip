@@ -8,8 +8,14 @@ struct Accommodation: Identifiable, Hashable, Codable {
     var coordinate: GeographicCoordinate
     var providerPlaceID: String?
 
-    init(id: UUID = UUID(), destinationID: UUID, name: String, address: String,
-         coordinate: GeographicCoordinate, providerPlaceID: String? = nil) {
+    init(
+        id: UUID = UUID(),
+        destinationID: UUID,
+        name: String,
+        address: String,
+        coordinate: GeographicCoordinate,
+        providerPlaceID: String? = nil,
+    ) {
         self.id = id
         self.destinationID = destinationID
         self.name = name
@@ -21,7 +27,10 @@ struct Accommodation: Identifiable, Hashable, Codable {
     func validate() throws {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              coordinate.isValid else { throw AccommodationError.invalidDetails }
+              coordinate.isValid
+        else {
+            throw AccommodationError.invalidDetails
+        }
     }
 }
 

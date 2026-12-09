@@ -25,12 +25,20 @@ struct TripReviewStepView: View {
                 Text(trip.name.trimmingCharacters(in: .whitespacesAndNewlines))
                     .font(.system(size: 22, weight: .bold))
                 if let description = trip.tripDescription,
-                   !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                   !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                {
                     Text(description)
                         .font(.system(size: 15))
                         .foregroundStyle(TripStyle.secondary)
                 }
-                Label(TripDateFormatting.range(start: TripSchedule().availableRange(for: trip).start, end: TripSchedule().availableRange(for: trip).end), systemImage: "calendar")
+                Label(
+                    TripDateFormatting
+                        .range(
+                            start: TripSchedule().availableRange(for: trip).start,
+                            end: TripSchedule().availableRange(for: trip).end,
+                        ),
+                    systemImage: "calendar",
+                )
                 Label(L10n.count("%lld travelers", trip.travelersCount), systemImage: "person.2")
                 if let days = TripSchedule().days(for: trip) {
                     Label(L10n.count("%lld days", days), systemImage: "clock")

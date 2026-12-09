@@ -1,5 +1,5 @@
-import XCTest
 @testable import SmartTrip
+import XCTest
 
 @MainActor
 final class TripScheduleTests: XCTestCase {
@@ -17,7 +17,11 @@ final class TripScheduleTests: XCTestCase {
         let calendar = try calendar()
         let schedule = TripSchedule(calendar: calendar)
         let now = try date(28, calendar: calendar)
-        for trip in [TripPlan(name: "Unknown"), TripPlan(name: "Start only", startDate: now), TripPlan(name: "End only", endDate: now)] {
+        for trip in [
+            TripPlan(name: "Unknown"),
+            TripPlan(name: "Start only", startDate: now),
+            TripPlan(name: "End only", endDate: now),
+        ] {
             XCTAssertEqual(schedule.status(for: trip, now: now), .planning)
             XCTAssertNil(schedule.days(startDate: trip.startDate, endDate: trip.endDate))
             XCTAssertNil(schedule.currentDay(of: trip, now: now))
@@ -27,13 +31,17 @@ final class TripScheduleTests: XCTestCase {
     func testStatusUsesInclusiveCalendarDayBoundaries() throws {
         let calendar = try calendar()
         let schedule = TripSchedule(calendar: calendar)
-        let trip = TripPlan(name: "Trip", startDate: try date(28, hour: 20, calendar: calendar), endDate: try date(30, hour: 1, calendar: calendar))
-        XCTAssertEqual(schedule.status(for: trip, now: try date(27, calendar: calendar)), .upcoming)
-        XCTAssertEqual(schedule.daysUntilStart(of: trip, now: try date(27, calendar: calendar)), 1)
-        XCTAssertEqual(schedule.status(for: trip, now: try date(28, hour: 0, calendar: calendar)), .inProgress)
-        XCTAssertEqual(schedule.status(for: trip, now: try date(30, hour: 23, calendar: calendar)), .inProgress)
-        XCTAssertEqual(schedule.currentDay(of: trip, now: try date(30, calendar: calendar)), 3)
-        XCTAssertEqual(schedule.status(for: trip, now: try date(31, hour: 0, calendar: calendar)), .completed)
+        let trip = try TripPlan(
+            name: "Trip",
+            startDate: date(28, hour: 20, calendar: calendar),
+            endDate: date(30, hour: 1, calendar: calendar),
+        )
+        XCTAssertEqual(try schedule.status(for: trip, now: date(27, calendar: calendar)), .upcoming)
+        XCTAssertEqual(try schedule.daysUntilStart(of: trip, now: date(27, calendar: calendar)), 1)
+        XCTAssertEqual(try schedule.status(for: trip, now: date(28, hour: 0, calendar: calendar)), .inProgress)
+        XCTAssertEqual(try schedule.status(for: trip, now: date(30, hour: 23, calendar: calendar)), .inProgress)
+        XCTAssertEqual(try schedule.currentDay(of: trip, now: date(30, calendar: calendar)), 3)
+        XCTAssertEqual(try schedule.status(for: trip, now: date(31, hour: 0, calendar: calendar)), .completed)
     }
 
     func testDurationAcrossDaylightSavingChangeUsesCalendarDays() throws {
@@ -52,7 +60,7 @@ final class TripScheduleTests: XCTestCase {
         let early = try date(28, hour: 1, calendar: calendar)
         XCTAssertTrue(schedule.isValid(startDate: late, endDate: early))
         XCTAssertEqual(schedule.days(startDate: late, endDate: early), 1)
-        XCTAssertFalse(schedule.isValid(startDate: try date(30, calendar: calendar), endDate: early))
-        XCTAssertNil(schedule.nights(startDate: try date(30, calendar: calendar), endDate: early))
+        XCTAssertFalse(try schedule.isValid(startDate: date(30, calendar: calendar), endDate: early))
+        XCTAssertNil(try schedule.nights(startDate: date(30, calendar: calendar), endDate: early))
     }
 }

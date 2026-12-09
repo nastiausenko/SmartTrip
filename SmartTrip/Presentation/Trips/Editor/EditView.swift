@@ -14,7 +14,7 @@ struct EditView: View {
     init(
         trip: TripPlan,
         locationSearchService: any LocationSearchService,
-        onSaveTrip: @escaping (TripPlan) throws -> Void
+        onSaveTrip: @escaping (TripPlan) throws -> Void,
     ) {
         self.locationSearchService = locationSearchService
         _editor = State(initialValue: TripEditorViewModel(trip: trip, onSave: onSaveTrip))
@@ -46,7 +46,9 @@ struct EditView: View {
                     .foregroundStyle(TripStyle.ink)
                 Spacer()
                 Button(L10n.text("Save")) {
-                    if editor.save() { dismiss() }
+                    if editor.save() {
+                        dismiss()
+                    }
                 }
                 .fontWeight(.semibold)
                 .disabled(!editor.canSave)
@@ -58,9 +60,13 @@ struct EditView: View {
         .preference(key: TripTabBarHiddenKey.self, value: true)
         .alert(L10n.text("Couldn't save trip"), isPresented: Binding(
             get: { editor.errorMessage != nil },
-            set: { if !$0 { editor.errorMessage = nil } }
+            set: {
+                if !$0 {
+                    editor.errorMessage = nil
+                }
+            },
         )) {
-            Button("OK", role: .cancel) { }
+            Button("OK", role: .cancel) {}
         } message: {
             Text(editor.errorMessage ?? "")
         }

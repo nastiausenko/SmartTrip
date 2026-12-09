@@ -31,7 +31,10 @@ struct TripDestinationsStepView: View {
                             onEdit: { destinationToEdit = destination },
                             onRemove: { destinationToRemove = destination },
                             onMoveUp: index > 0 ? { editor.moveDestination(id: destination.id, by: -1) } : nil,
-                            onMoveDown: index < destinations.count - 1 ? { editor.moveDestination(id: destination.id, by: 1) } : nil
+                            onMoveDown: index < destinations.count - 1 ? { editor.moveDestination(
+                                id: destination.id,
+                                by: 1,
+                            ) } : nil,
                         )
                     }
                 }
@@ -53,11 +56,16 @@ struct TripDestinationsStepView: View {
                         .fill(TripStyle.blue.opacity(0.12))
                         .frame(width: 1, height: 34)
 
-                    Text(L10n.text("Tap a stop to edit it. Use its menu to move or remove it. Changes are kept when you save the trip."))
-                        .font(.system(size: 14))
-                        .foregroundStyle(TripStyle.secondary)
-                        .lineSpacing(4)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Text(
+                        L10n
+                            .text(
+                                "Tap a stop to edit it. Use its menu to move or remove it. Changes are kept when you save the trip.",
+                            ),
+                    )
+                    .font(.system(size: 14))
+                    .foregroundStyle(TripStyle.secondary)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(18)
@@ -69,19 +77,27 @@ struct TripDestinationsStepView: View {
         .foregroundStyle(TripStyle.ink)
         .tint(TripStyle.blue)
         .sheet(isPresented: $showAddDestination) {
-            AddDestinationView(searchService: locationSearchService, trip: editor.draft, onSaveDestination: editor.updateDestination)
+            AddDestinationView(
+                searchService: locationSearchService,
+                trip: editor.draft,
+                onSaveDestination: editor.updateDestination,
+            )
         }
         .sheet(item: $destinationToEdit) { destination in
             AddDestinationView(
                 searchService: locationSearchService,
                 destination: destination,
                 trip: editor.draft,
-                onSaveDestination: editor.updateDestination
+                onSaveDestination: editor.updateDestination,
             )
         }
         .alert(L10n.text("Remove destination?"), isPresented: Binding(
             get: { destinationToRemove != nil },
-            set: { if !$0 { destinationToRemove = nil } }
+            set: {
+                if !$0 {
+                    destinationToRemove = nil
+                }
+            },
         ), presenting: destinationToRemove) { destination in
             Button(L10n.text("Remove"), role: .destructive) {
                 editor.removeDestination(id: destination.id)
@@ -89,7 +105,10 @@ struct TripDestinationsStepView: View {
             }.foregroundStyle(.red).tint(.red)
             Button(L10n.text("Cancel"), role: .cancel) { destinationToRemove = nil }
         } message: { destination in
-            Text(L10n.format("Remove %@ from the route? Its saved places will also be removed when you save the trip.", String(describing: destination.name)))
+            Text(L10n.format(
+                "Remove %@ from the route? Its saved places will also be removed when you save the trip.",
+                String(describing: destination.name),
+            ))
         }
     }
 
@@ -155,7 +174,7 @@ struct TripDestinationsStepView: View {
                 path.addCurve(
                     to: CGPoint(x: 228, y: 46),
                     control1: CGPoint(x: 126, y: 65),
-                    control2: CGPoint(x: 155, y: 145)
+                    control2: CGPoint(x: 155, y: 145),
                 )
             }
             .stroke(TripStyle.blue.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [4, 5]))
@@ -184,17 +203,20 @@ struct TripDestinationsStepView: View {
 }
 
 #if DEBUG
-#Preview("Destinations") {
-    ScrollView {
-        TripDestinationsStepView(
-            editor: TripEditorViewModel(
-                trip: TripPlan(name: "Europe", destinations: [DestinationPlan(name: "Rome"), DestinationPlan(name: "Paris")]),
-                onSave: { _ in }
-            ),
-            locationSearchService: PreviewLocationSearchService()
-        )
-        .padding(24)
+    #Preview("Destinations") {
+        ScrollView {
+            TripDestinationsStepView(
+                editor: TripEditorViewModel(
+                    trip: TripPlan(
+                        name: "Europe",
+                        destinations: [DestinationPlan(name: "Rome"), DestinationPlan(name: "Paris")],
+                    ),
+                    onSave: { _ in },
+                ),
+                locationSearchService: PreviewLocationSearchService(),
+            )
+            .padding(24)
+        }
+        .background(TripStyle.background)
     }
-    .background(TripStyle.background)
-}
 #endif

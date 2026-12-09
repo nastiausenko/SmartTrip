@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5D16A6B230C9651E00FC7420 /* .swiftformat in Resources */ = {isa = PBXBuildFile; fileRef = 5D16A6B130C9651A00FC7420 /* .swiftformat */; };
 		5DF8A2F430C5F92A001EAA8F /* AGENTS.md in Resources */ = {isa = PBXBuildFile; fileRef = 5DF8A2F330C5F920001EAA8F /* AGENTS.md */; };
 		A30000000000000000000001 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000001 /* FirebaseCore */; };
 		A30000000000000000000002 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* FirebaseAuth */; };
@@ -32,6 +33,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		5D16A6B130C9651A00FC7420 /* .swiftformat */ = {isa = PBXFileReference; lastKnownFileType = text; path = .swiftformat; sourceTree = "<group>"; };
 		5D5A38C330528082008428C6 /* SmartTrip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SmartTrip.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5D5A38D030528083008428C6 /* SmartTripTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SmartTripTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5D5A38DA30528083008428C6 /* SmartTripUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SmartTripUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -96,6 +98,7 @@
 		5D5A38BA30528082008428C6 = {
 			isa = PBXGroup;
 			children = (
+				5D16A6B130C9651A00FC7420 /* .swiftformat */,
 				5DF8A2F330C5F920001EAA8F /* AGENTS.md */,
 				5D5A38C530528082008428C6 /* SmartTrip */,
 				5D5A38D330528083008428C6 /* SmartTripTests */,
@@ -243,6 +246,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5D16A6B230C9651E00FC7420 /* .swiftformat in Resources */,
 				A30000000000000000000004 /* Configuration/GoogleService-Info.plist in Resources */,
 				5DF8A2F430C5F92A001EAA8F /* AGENTS.md in Resources */,
 			);
