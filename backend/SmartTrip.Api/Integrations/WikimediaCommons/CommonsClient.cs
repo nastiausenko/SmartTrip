@@ -26,9 +26,27 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
         var primary = new List<CommonsPhoto>();
+        string[]? p18 = null;
 
         try
         {
+            if (!entity.P18Checked)
+            {
+                using var claims = await RequestAsync("action=wbgetclaims&entity=" + entity.Qid + "&property=P18", deadline.Token, true);
+                if (!claims.RootElement.TryGetProperty("claims", out var values))
+                {
+                    throw new JsonException();
+                }
+                p18 = values.TryGetProperty("P18", out var statements) ? statements.EnumerateArray()
+                    .Where(x => Text(x, "rank") != "deprecated" && Text(x.GetProperty("mainsnak"), "snaktype") == "value" && Text(x.GetProperty("mainsnak"), "datatype") == "commonsMedia" && x.GetProperty("mainsnak").TryGetProperty("datavalue", out _))
+                    .OrderByDescending(x => Text(x, "rank") == "preferred")
+                    .Select(x => x.GetProperty("mainsnak").GetProperty("datavalue").GetProperty("value").GetString())
+                    .Where(x => !string.IsNullOrWhiteSpace(x) && x.Length <= 512).Cast<string>().Distinct().Take(1).ToArray() : [];
+                if (p18.Length > 0)
+                {
+                    entity = entity with { PrimaryFiles = p18, EvidenceUrl = "https://www.wikidata.org/wiki/" + entity.Qid };
+                }
+            }
             if (entity.PrimaryFiles.Length > 0)
             {
                 var titles = entity.PrimaryFiles.Take(1).Select(x => "File:" + x.Replace('_', ' '));
@@ -44,10 +62,10 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
 
             if (primary.Count > 0)
             {
-                return new CommonsLookup(primary.Take(1).ToArray(), true);
+                return new CommonsLookup(primary.Take(1).ToArray(), true, P18: p18);
             }
 
-            return new CommonsLookup([], true);
+            return new CommonsLookup([], true, P18: p18);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -68,9 +86,9 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
 
         CommonsLookup PartialOrThrow(string code, int? retryAfter = null)
         {
-            if (primary.Count > 0)
+            if (primary.Count > 0 || p18 is not null)
             {
-                return new CommonsLookup(primary.Take(1).ToArray(), false, code, retryAfter);
+                return new CommonsLookup(primary.Take(1).ToArray(), false, code, retryAfter, p18);
             }
 
             throw new CommonsUnavailableException(code, retryAfter);
@@ -83,13 +101,14 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
             "&iiextmetadatalanguage=en&iiextmetadatafilter=Artist|Credit|Attribution|LicenseShortName|LicenseUrl|Restrictions|ImageDescription|Categories|ObjectName";
     }
 
-    private async Task<JsonDocument> RequestAsync(string query, CancellationToken cancellationToken)
+    private async Task<JsonDocument> RequestAsync(string query, CancellationToken cancellationToken, bool wikidata = false)
     {
+        var maxBytes = wikidata ? 64 * 1024 : MaxResponseBytes;
         var timing = Stopwatch.StartNew();
         using var permit = await gate.EnterAsync(cancellationToken);
         var queueMs = timing.Elapsed.TotalMilliseconds;
         timing.Restart();
-        using var request = new HttpRequestMessage(HttpMethod.Get, "https://commons.wikimedia.org/w/api.php?format=json&formatversion=2&maxlag=5&" + query);
+        using var request = new HttpRequestMessage(HttpMethod.Get, (wikidata ? "https://www.wikidata.org" : "https://commons.wikimedia.org") + "/w/api.php?format=json&formatversion=2&maxlag=5&" + query);
         request.Headers.TryAddWithoutValidation("User-Agent", options.UserAgent);
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         var headersMs = timing.Elapsed.TotalMilliseconds;
@@ -108,7 +127,7 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
             throw new CommonsUnavailableException("commons_unavailable");
         }
 
-        if (response.Content.Headers.ContentLength > MaxResponseBytes)
+        if (response.Content.Headers.ContentLength > maxBytes)
         {
             throw new CommonsUnavailableException("commons_invalid_response");
         }
@@ -119,7 +138,7 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
         int read;
         while ((read = await stream.ReadAsync(block, cancellationToken)) > 0)
         {
-            if (buffer.Length + read > MaxResponseBytes)
+            if (buffer.Length + read > maxBytes)
             {
                 throw new CommonsUnavailableException("commons_invalid_response");
             }
@@ -130,7 +149,7 @@ public sealed class CommonsClient(HttpClient http, IOptions<CommonsOptions> conf
         var bodyMs = timing.Elapsed.TotalMilliseconds;
         var document = JsonDocument.Parse(buffer.ToArray(), new JsonDocumentOptions { MaxDepth = 64 });
         logger?.LogDebug("Enrichment HTTP provider={Provider} operation={Operation} status={Status} queueMs={QueueMs} headersMs={HeadersMs} bodyMs={BodyMs} parseMs={ParseMs} bytes={Bytes}",
-            "commons", "primary", (int)response.StatusCode, queueMs, headersMs, bodyMs - headersMs, timing.Elapsed.TotalMilliseconds - bodyMs, buffer.Length);
+            wikidata ? "wikidata" : "commons", wikidata ? "p18" : "primary", (int)response.StatusCode, queueMs, headersMs, bodyMs - headersMs, timing.Elapsed.TotalMilliseconds - bodyMs, buffer.Length);
         if (document.RootElement.TryGetProperty("error", out var error))
         {
             var code = Text(error, "code");

@@ -1,4 +1,5 @@
 import XCTest
+import Observation
 import SwiftData
 @testable import SmartTrip
 
@@ -56,6 +57,55 @@ final class PlaceEnrichmentRepositoryTests: XCTestCase {
         prefetch.invalidate()
         enrichment.invalidate()
         loader.invalidate()
+    }
+
+    func testExistingDestinationsRestoreOnceWithoutSaveAndCancelAtSessionEnd() async throws {
+        var calls = 0
+        let started = expectation(description: "Existing destination restored")
+        let stopped = expectation(description: "Session cancels restore")
+        EnrichmentTestProtocol.handler = { request, _ in
+            calls += 1
+            let body = try? JSONSerialization.jsonObject(with: EnrichmentTestProtocol.body(request)) as? [String: Any]
+            XCTAssertEqual(body?["language"] as? String, "uk")
+            started.fulfill()
+        }
+        EnrichmentTestProtocol.onStop = { stopped.fulfill() }
+        let repository = repository()
+        let loader = ImageLoader()
+        let prefetch = DestinationPhotoPrefetcher(repository: repository, loader: loader, language: { "uk-UA" })
+        let trip = TripPlan(name: "Existing", destinations: [DestinationPlan(name: "Paris", coordinate: query.coordinate)])
+        prefetch.restore([trip])
+        await fulfillment(of: [started], timeout: 3)
+        prefetch.restore([trip])
+        prefetch.saved(trip)
+        await Task.yield()
+        XCTAssertEqual(calls, 1)
+        prefetch.invalidate()
+        await fulfillment(of: [stopped], timeout: 3)
+        prefetch.restore([trip])
+        repository.invalidate()
+        loader.invalidate()
+    }
+
+    func testDestinationCachePublishesToReadersAlreadyOnScreen() async throws {
+        let destination = DestinationPlan(name: "Paris", coordinate: query.coordinate)
+        let request = try XCTUnwrap(PlaceEnrichmentQuery.destination(destination))
+        guard var response = try JSONSerialization.jsonObject(with: resolutionJSON()) as? [String: Any] else { return XCTFail("Fixture") }
+        response["enrichment"] = try JSONSerialization.jsonObject(with: photosJSON())
+        response["localizedName"] = "Париж"
+        let data = try JSONSerialization.data(withJSONObject: response)
+        EnrichmentTestProtocol.handler = { _, stub in stub.finish(data: data) }
+        let repository = repository()
+        let updated = expectation(description: "Visible cache reader invalidated")
+        withObservationTracking {
+            XCTAssertNil(repository.cachedPhotos(for: request))
+            XCTAssertNil(repository.cachedName(for: .destinationName(destination), language: request.language))
+        } onChange: { updated.fulfill() }
+        _ = try await repository.details(for: request)
+        await fulfillment(of: [updated], timeout: 1)
+        XCTAssertNotNil(repository.cachedPhotos(for: request)?.primary)
+        XCTAssertEqual(repository.cachedName(for: .destinationName(destination), language: request.language), "Париж")
+        repository.invalidate()
     }
 
     func testListLocalizationUsesOnlyCache() async throws {

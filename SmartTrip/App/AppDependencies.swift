@@ -69,6 +69,10 @@ struct AppDependencies {
         let imageLoader = ImageLoader()
         let prefetch = DestinationPhotoPrefetcher(repository: enrichment, loader: imageLoader)
         repository.destinationPhotos = prefetch
+        if scope != .guest {
+            do { prefetch.restore(try repository.fetchTrips()) }
+            catch { EnrichmentDiagnostics.event("destination_prefetch", "restore_failed", detail: EnrichmentDiagnostics.failure(error)) }
+        }
         let placeSearch = MapKitPlaceSearchService()
         let discoveryCache = PlaceDiscoveryCache()
         let discovery = MapKitPlaceDiscoveryService(search: placeSearch, cache: discoveryCache)

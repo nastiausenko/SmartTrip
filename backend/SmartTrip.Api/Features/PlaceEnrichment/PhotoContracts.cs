@@ -1,6 +1,6 @@
 namespace SmartTrip.Api.Features.PlaceEnrichment;
 
-public sealed record PhotoEntityContext(Guid EntityId, string Qid, string[] PrimaryFiles, string[] Categories, bool FactsFresh, bool PrimaryOnly = false, string? EvidenceUrl = null);
+public sealed record PhotoEntityContext(Guid EntityId, string Qid, string[] PrimaryFiles, string[] Categories, bool FactsFresh, bool PrimaryOnly = false, string? EvidenceUrl = null, bool P18Checked = true);
 
 public sealed record CommonsPhoto(
     string ProviderId,
@@ -21,7 +21,7 @@ public sealed record CommonsPhoto(
     bool IsPrimary,
     DateTimeOffset RetrievedAt);
 
-public sealed record CommonsLookup(CommonsPhoto[] Photos, bool Complete, string? ErrorCode = null, int? RetryAfterSeconds = null);
+public sealed record CommonsLookup(CommonsPhoto[] Photos, bool Complete, string? ErrorCode = null, int? RetryAfterSeconds = null, string[]? P18 = null);
 
 public interface ICommonsClient
 {

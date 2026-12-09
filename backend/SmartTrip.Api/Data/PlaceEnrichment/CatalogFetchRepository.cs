@@ -4,7 +4,7 @@ using SmartTrip.Api.Features.PlaceEnrichment;
 
 namespace SmartTrip.Api.Data.PlaceEnrichment;
 
-public enum CatalogSection { Facts, Description, Photos, Covers, PrimaryPhoto }
+public enum CatalogSection { Facts, Profile, PrimaryImageFact, Description, Photos, Covers, PrimaryPhoto }
 
 // Fetch state is stored separately from payloads. Callers persist successful payloads
 // and this state in the same transaction; provider failures must not mark an absence.
@@ -23,7 +23,7 @@ public sealed class CatalogFetchRepository(PlaceCatalogDbContext db, IOptions<Ca
         var now = clock.GetUtcNow();
         var ttl = outcome == FetchOutcome.NotFound ? options.Value.NegativeTtl : section switch
         {
-            CatalogSection.Facts => options.Value.FactsTtl,
+            CatalogSection.Facts or CatalogSection.Profile or CatalogSection.PrimaryImageFact => options.Value.FactsTtl,
             CatalogSection.Description => options.Value.DescriptionTtl,
             CatalogSection.Photos or CatalogSection.PrimaryPhoto => options.Value.PhotosTtl,
             CatalogSection.Covers => options.Value.CoversTtl,
@@ -41,8 +41,27 @@ public sealed class CatalogFetchRepository(PlaceCatalogDbContext db, IOptions<Ca
             """, cancellationToken);
     }
 
+    public async Task ReconcileFactsAsync(Guid entityId, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var expires = await db.Facts.Where(x => x.EntityId == entityId && x.ExpiresAt > now)
+            .Select(x => (DateTimeOffset?)x.ExpiresAt).MinAsync(ct);
+        var key = CatalogCacheKey.Facts(entityId);
+        if (expires is null)
+        {
+            // An unrequested/empty fact set is not a successful facts fetch.
+            await db.FetchStates.Where(x => x.Key == key).ExecuteDeleteAsync(ct);
+            return;
+        }
+        await RecordAsync(entityId, CatalogSection.Facts, FetchOutcome.Available, cancellationToken: ct);
+        await db.FetchStates.Where(x => x.Key == key && x.ExpiresAt > expires.Value)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.ExpiresAt, expires.Value), ct);
+    }
+
     private static string Key(Guid id, CatalogSection section, string? language) => section switch
     {
+        CatalogSection.Profile when language is null => $"profile:v1:{id:N}",
+        CatalogSection.PrimaryImageFact when language is null => $"p18:v1:{id:N}",
         CatalogSection.Facts when language is null => CatalogCacheKey.Facts(id),
         CatalogSection.Description => CatalogCacheKey.Description(id, language ?? throw new ArgumentException("Description language is required.")),
         CatalogSection.PrimaryPhoto when language is null => CatalogCacheKey.PrimaryPhoto(id),

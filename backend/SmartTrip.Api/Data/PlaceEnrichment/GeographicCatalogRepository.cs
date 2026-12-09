@@ -23,7 +23,7 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
         var result = new List<GeographicEntitySnapshot>();
         foreach (var row in rows)
         {
-            var state = await fetch.FindFreshAsync(row.Id, CatalogSection.Facts, cancellationToken: ct);
+            var state = await fetch.FindFreshAsync(row.Id, CatalogSection.Profile, cancellationToken: ct);
             result.Add(new(row.Provenance.SourceId, row.Provenance.Revision ?? "", names.Where(x => x.EntityId == row.Id).Select(x => new GeographicName(x.Language, x.Value, x.IsPreferred)).ToArray(),
                 [], [], row.CountryCode, [], [],
                 row.Latitude is { } latitude && row.Longitude is { } longitude ? new(latitude, longitude) : null,
@@ -60,7 +60,7 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
                         Provenance Source() => new() { Provider = item.Provider, SourceId = item.Qid,
                             SourceUrl = item.Metadata?.Url ?? "https://www.wikidata.org/wiki/" + item.Qid, Revision = string.IsNullOrEmpty(item.Revision) ? null : item.Revision,
                             License = item.Provider == CatalogProvider.Wikipedia ? "CC BY-SA 4.0" : "CC0-1.0", LicenseUrl = item.Provider == CatalogProvider.Wikipedia ? "https://creativecommons.org/licenses/by-sa/4.0/" : "https://creativecommons.org/publicdomain/zero/1.0/", RetrievedAt = retrieved };
-                        row.WikipediaMetadataJson = item.Metadata is null ? null : JsonSerializer.Serialize(item.Metadata);
+                        row.WikipediaMetadataJson = item.Metadata is null ? row.WikipediaMetadataJson : JsonSerializer.Serialize(item.Metadata);
                         row.TypeHierarchyJson = JsonSerializer.Serialize(item.TypeHierarchy ?? []);
                         row.Kind = item.Qid == entity.Qid ? kind : GeographicMatcher.Kind(item) ?? GeoEntityKind.Region;
                         row.Latitude = item.Coordinate?.Latitude; row.Longitude = item.Coordinate?.Longitude;
@@ -69,7 +69,8 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
                         // Compact context responses must preserve earlier fresh localized names.
                         var languages = item.Names.Select(x => x.Language).Distinct().ToArray();
                         await db.Names.Where(x => x.EntityId == row.Id && (languages.Contains(x.Language) || x.ExpiresAt <= clock.GetUtcNow())).ExecuteDeleteAsync(ct);
-                        await db.Facts.Where(x => x.EntityId == row.Id).ExecuteDeleteAsync(ct);
+                        var properties = item.Facts.Keys.ToArray();
+                        await db.Facts.Where(x => x.EntityId == row.Id && properties.Contains(x.PropertyId)).ExecuteDeleteAsync(ct);
                         var wikis = item.Sitelinks.Select(x => x.Wiki).Distinct().ToArray();
                         await db.Sitelinks.Where(x => x.EntityId == row.Id && (wikis.Contains(x.Wiki) || x.ExpiresAt <= clock.GetUtcNow())).ExecuteDeleteAsync(ct);
                         foreach (var name in item.Names.GroupBy(x => new { x.Language, Value = CatalogCacheKey.NormalizeName(x.Value) }).Select(x => x.OrderByDescending(n => n.Preferred).First()))
@@ -93,7 +94,15 @@ public sealed class GeographicCatalogRepository(PlaceCatalogDbContext db, Catalo
                         if (identity is null) db.ExternalIdentities.Add(new ExternalIdentity { EntityId = row.Id, Provider = CatalogProvider.Wikidata, ExternalId = item.Qid, VerifiedAt = retrieved });
                         else identity.VerifiedAt = retrieved;
                         await db.SaveChangesAsync(ct);
-                        await fetch.RecordAsync(row.Id, CatalogSection.Facts, FetchOutcome.Available, cancellationToken: ct);
+                        await fetch.RecordAsync(row.Id, CatalogSection.Profile, FetchOutcome.Available, cancellationToken: ct);
+                        await fetch.ReconcileFactsAsync(row.Id, ct);
+                        if (item.Facts.TryGetValue("P18", out var files))
+                        {
+                            await fetch.RecordAsync(row.Id, CatalogSection.PrimaryImageFact, files.Length > 0 ? FetchOutcome.Available : FetchOutcome.NotFound, cancellationToken: ct);
+                            var full = CatalogCacheKey.Photos(row.Id);
+                            var primary = CatalogCacheKey.PrimaryPhoto(row.Id);
+                            await db.FetchStates.Where(x => x.EntityId == row.Id && x.Outcome == FetchOutcome.NotFound && (x.Key == full || x.Key == primary)).ExecuteDeleteAsync(ct);
+                        }
                     }
                     if (item.Qid == entity.Qid) result = row.Id;
                 }

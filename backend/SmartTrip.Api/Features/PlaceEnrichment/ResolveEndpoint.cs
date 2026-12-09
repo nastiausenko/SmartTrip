@@ -27,6 +27,10 @@ public static class ResolveEndpoint
                 var resolution = await resolver.ResolveAsync(request, ct);
                 if (resolution.EntityId is not { } id)
                 {
+                    if (app.Environment.IsDevelopment())
+                    {
+                        app.Logger.LogInformation("Enrichment resolution={Resolution} kind={Kind} localizedName={HasName} photos={Photos}", resolution.Status, request.Kind, false, 0);
+                    }
                     return Results.Ok(new { resolution });
                 }
                 var name = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(
@@ -43,12 +47,16 @@ public static class ResolveEndpoint
                     section = new PhotoSection("temporarilyUnavailable", null, [], false, null, null, error.Code, error.RetryAfterSeconds);
                 }
                 section ??= new PhotoSection("missing", null, [], true, null, null);
-                if (section?.RetryAfterSeconds is { } retry)
+                if (section.RetryAfterSeconds is { } retry)
                 {
                     response.Headers.RetryAfter = retry.ToString();
                 }
+                if (app.Environment.IsDevelopment())
+                {
+                    app.Logger.LogInformation("Enrichment resolution={Resolution} kind={Kind} entityId={EntityId} localizedName={HasName} photoStatus={PhotoStatus} photos={Photos}", resolution.Status, request.Kind, id, name is not null, section.Status, section.Additional.Length + (section.Primary is null ? 0 : 1));
+                }
                 return Results.Ok(new { resolution, localizedName = name,
-                    enrichment = new EnrichmentResponse(1, id, request.Language, section!),
+                    enrichment = new EnrichmentResponse(1, id, request.Language, section),
                     description = request.Kind == "place" ? metadata : null });
             }
             catch (GeographicProviderUnavailableException error)

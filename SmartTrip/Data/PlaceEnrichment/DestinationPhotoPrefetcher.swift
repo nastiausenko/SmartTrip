@@ -6,33 +6,54 @@ final class DestinationPhotoPrefetcher {
     private let repository: any PlaceEnrichmentRepository
     private let loader: ImageLoader
     private let pool = SharedAsyncRequestPool<PlaceEnrichmentQuery, Bool>(concurrency: 2)
+    private var restored = false
+    private var isActive = true
+    private let language: () -> String
     private var destinations: [UUID: [DestinationPlan]] = [:]
     private var jobs: [UUID: (PlaceEnrichmentQuery, Task<Void, Never>)] = [:]
 
-    init(repository: any PlaceEnrichmentRepository, loader: ImageLoader) {
+    init(repository: any PlaceEnrichmentRepository, loader: ImageLoader, language: @escaping () -> String = { Bundle.main.preferredLocalizations.first ?? "en" }) {
         self.repository = repository
         self.loader = loader
+        self.language = language
+    }
+
+    // One session-owned backfill, independent of list/card appearance.
+    func restore(_ trips: [TripPlan]) {
+        guard isActive, !restored else { return }
+        restored = true
+        EnrichmentDiagnostics.event("destination_prefetch", "restore", detail: "trips=\(trips.count)")
+        for trip in trips { saved(trip) }
     }
 
     func saved(_ trip: TripPlan) {
+        guard isActive else { return }
         let removed = Set((destinations[trip.id] ?? []).map(\.id)).subtracting(trip.destinations.map(\.id))
         for id in removed { jobs.removeValue(forKey: id)?.1.cancel() }
         destinations[trip.id] = trip.destinations
         for destination in trip.destinations {
-            guard var query = PlaceEnrichmentQuery.destination(destination) else { continue }
-            query.language = Locale.current.language.languageCode?.identifier ?? "en"
+            guard destination.coordinate?.isValid == true else {
+                EnrichmentDiagnostics.event("destination_prefetch", "skip", detail: "reason=no_valid_coordinate")
+                continue
+            }
+            var query = PlaceEnrichmentQuery.destinationName(destination)
+            query.language = language().split(separator: "-").first.map(String.init) ?? "en"
             guard jobs[destination.id]?.0 != query else { continue }
             jobs[destination.id]?.1.cancel()
             let request = query
+            let hasManualCover = destination.coverAssetName != nil
             let task = Task { [repository, loader, pool] in
-                _ = try? await pool.value(for: request) {
+                do {
+                _ = try await pool.value(for: request) {
                     for attempt in 0..<2 {
                         do {
                         try Task.checkCancellation()
                         guard let result = try await repository.details(for: request) else { return false }
                         let photos = result.photos
-                        if let photo = photos.primary {
+                        EnrichmentDiagnostics.event("destination_prefetch", "metadata", detail: "status=\(photos.status) localized_name=\(result.localizedName != nil) photos=\(photos.primary == nil ? 0 : 1)")
+                        if let photo = photos.primary, !hasManualCover {
                             _ = try await loader.image(for: photo, size: CGSize(width: 300, height: 220), scale: 2)
+                            EnrichmentDiagnostics.event("destination_prefetch", "image_completed")
                             return true
                         }
                         guard photos.status == .temporarilyUnavailable else { return false }
@@ -51,6 +72,9 @@ final class DestinationPhotoPrefetcher {
                     }
                     return false
                 }
+                } catch {
+                    EnrichmentDiagnostics.event("destination_prefetch", "failed", detail: EnrichmentDiagnostics.failure(error))
+                }
             }
             jobs[destination.id] = (request, task)
         }
@@ -61,6 +85,7 @@ final class DestinationPhotoPrefetcher {
     }
 
     func invalidate() {
+        isActive = false
         for job in jobs.values { job.1.cancel() }
         jobs.removeAll()
         destinations.removeAll()

@@ -53,6 +53,17 @@ internal static class GeographicSourceChecks
                 CatalogKind: GeoEntityKind.City, RetrievedAt: DateTimeOffset.UtcNow, Provider: CatalogProvider.Wikipedia,
                 Metadata: new("City.jpg", null, "en", "https://en.wikipedia.org/wiki/Paris"));
             await repository.SaveConfirmedAsync(entity, GeoEntityKind.City, default);
+            if (qid == "Q90")
+            {
+                var id = await repository.SaveConfirmedAsync(entity with { Provider = CatalogProvider.Wikidata, Metadata = null, Facts = new() { ["P18"] = ["City.jpg"] } }, GeoEntityKind.City, default);
+                var original = await db.Facts.AsNoTracking().SingleAsync(x => x.EntityId == id && x.PropertyId == "P18");
+                await repository.SaveConfirmedAsync(entity with { RetrievedAt = DateTimeOffset.UtcNow.AddSeconds(1) }, GeoEntityKind.City, default);
+                var preserved = await db.Facts.AsNoTracking().SingleAsync(x => x.EntityId == id && x.PropertyId == "P18");
+                if (preserved.Value != original.Value || preserved.ExpiresAt != original.ExpiresAt)
+                {
+                    throw new Exception("Partial profile update erased or refreshed an unrequested P18 fact");
+                }
+            }
         }
         Console.WriteLine("Wikipedia PostgreSQL provenance persistence checks passed.");
     }

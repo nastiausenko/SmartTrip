@@ -84,7 +84,11 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
     func details(for query: PlaceEnrichmentQuery) async throws -> PlaceDetailsEnrichment? {
         try checkActive()
         let body = try PlaceResolveRequestDTO(query)
-        if let cached = detailsCache[body], cached.expiresAt > now() { return cached.value }
+        if let cached = detailsCache[body], cached.expiresAt > now() {
+            EnrichmentDiagnostics.event("repository", "enrichment_cache", detail: "source=memory kind=\(body.kind)")
+            return cached.value
+        }
+        EnrichmentDiagnostics.event("repository", "enrichment_cache", detail: "source=backend kind=\(body.kind) language=\(body.language)")
         let key = Key.details(body)
         try checkCooldown(key)
         let payload = try await requests.value(for: key) { [self] in
@@ -101,6 +105,7 @@ final class BackendPlaceEnrichmentRepository: PlaceEnrichmentRepository {
                 let dto = try await client.json(Response.self, path: "/api/v1/place-enrichment/enrich", method: .post, body: body)
                 try checkActive()
                 let resolution = try PlaceResolveResponseDTO(resolution: dto.resolution).domain()
+                EnrichmentDiagnostics.event("repository", "enrichment_response", detail: "resolution=\(dto.resolution.status) entity_id=\(dto.resolution.entityId?.uuidString ?? "none") localized_name=\(dto.localizedName != nil) photos=\((dto.enrichment?.photos.additional.count ?? 0) + (dto.enrichment?.photos.primary == nil ? 0 : 1))")
                 resolutions[body] = Cached(value: resolution, expiresAt: now().addingTimeInterval(900))
                 associate(query, body: body, resolution: resolution)
                 guard case let .resolved(identity) = resolution, let enrichment = dto.enrichment else {

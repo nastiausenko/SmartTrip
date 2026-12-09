@@ -21,6 +21,7 @@ internal static class CommonsChecks
     public static async Task RunAsync()
     {
         await ClientChecks();
+        await P18Checks();
         await ServiceChecks();
         await EndpointChecks();
         Console.WriteLine("Commons checks passed: single imageinfo request, photo/license filtering, metadata deduplication, TTL/negative cache, cancellation and protected API. Stub HTTP only.");
@@ -38,6 +39,37 @@ internal static class CommonsChecks
         var client = new CommonsClient(http, settings, gate, clock);
         var result = await client.FindPhotosAsync(Context with { PrimaryOnly = true }, default);
         Require(handler.Calls == 1 && result.Photos.Length == 1 && result.Photos[0].LicenseUrl.StartsWith("https://creativecommons.org/"), "One licensed imageinfo request only");
+    }
+
+    private static async Task P18Checks()
+    {
+        var settings = Settings();
+        var clock = new Clock();
+        using var gate = new CommonsRequestGate(settings, clock);
+        var unavailable = false;
+        using var handler = new Handler(request =>
+        {
+            if (request.RequestUri!.Host == "www.wikidata.org")
+            {
+                Require(request.RequestUri.Query.Contains("property=P18") && !request.RequestUri.Query.Contains("wbgetentities"), "Only P18 claims requested");
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""
+                    {"claims":{"P18":[{"rank":"normal","mainsnak":{"snaktype":"value","datatype":"commonsMedia","datavalue":{"value":"City.jpg"}}}]}}
+                    """) };
+            }
+            Require(request.RequestUri.Query.Contains("City.jpg") && !request.RequestUri.Query.Contains("P180"), "Direct P18 requires no P180 lookup");
+            return unavailable ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) : Pages(File(30, "City.jpg", thumbnailHost: "thumb.wikimedia.org"));
+        });
+        using var http = new HttpClient(handler);
+        var client = new CommonsClient(http, settings, gate, clock);
+        var result = await client.FindPhotosAsync(Context with { P18Checked = false }, default);
+        Require(handler.Calls == 2 && result.P18?.Single() == "City.jpg" && result.Photos.Length == 1, "P18 plus one licensed Commons lookup");
+        Require(new Uri(result.Photos[0].ThumbnailUrl).Host == "thumb.wikimedia.org" && new Uri(result.Photos[0].OriginalUrl).Host == "upload.wikimedia.org", "Both Wikimedia image domains accepted");
+        Require(result.Photos[0].EvidenceUrl == "https://www.wikidata.org/wiki/" + Context.Qid, "P18 provenance");
+        await client.FindPhotosAsync(Context with { PrimaryFiles = ["City.jpg"], P18Checked = true }, default);
+        Require(handler.Calls == 3, "Persisted P18 avoids another Wikidata request");
+        unavailable = true;
+        var partial = await client.FindPhotosAsync(Context with { P18Checked = false }, default);
+        Require(!partial.Complete && partial.Photos.Length == 0 && partial.P18?.Single() == "City.jpg", "Commons outage preserves fetched P18 without negative photo caching");
     }
 
     private static async Task ServiceChecks()
@@ -121,7 +153,14 @@ internal static class CommonsChecks
         var repository = new PhotoCatalogRepository(db, fetch, cache, clock);
         var ids = await db.Entities.Where(x => x.Kind == GeoEntityKind.City).Select(x => x.Id).Take(2).ToArrayAsync();
         Require(ids.Length == 2, "Confirmed entities supplied by resolver persistence checks");
-        await repository.SaveAsync(ids[0], new CommonsLookup([Photo(), Photo() with { ProviderId = "M11", SourceUrl = "https://commons.wikimedia.org/wiki/File:Copy.jpg" }], true), default);
+        db.FetchStates.Add(new FetchState { Key = $"images:v1:{ids[0]:N}:commons:depicts", EntityId = ids[0], Outcome = FetchOutcome.NotFound, FetchedAt = Now, ExpiresAt = Now.AddHours(6) });
+        db.FetchStates.Add(new FetchState { Key = $"primary-photo:v1:{ids[0]:N}", EntityId = ids[0], Outcome = FetchOutcome.NotFound, FetchedAt = Now, ExpiresAt = Now.AddHours(6) });
+        await db.SaveChangesAsync();
+        Require((await repository.ReadAsync(ids[0], true, default))?.State is null, "Old negative states cannot suppress the PageImages pipeline");
+        await repository.SaveAsync(ids[0], new CommonsLookup([Photo(), Photo() with { ProviderId = "M11", SourceUrl = "https://commons.wikimedia.org/wiki/File:Copy.jpg" }], true, P18: ["Paris main.jpg"]), default);
+        Require(await db.EntityImages.AnyAsync(x => x.EntityId == ids[0] && x.Role == ImageRole.DestinationCover), "Cities persist DestinationCover links");
+        Require(await db.Facts.AnyAsync(x => x.EntityId == ids[0] && x.PropertyId == "P18" && x.Value == "Paris main.jpg" && x.Provenance.Provider == CatalogProvider.Wikidata), "P18 persisted with Wikidata provenance");
+        Require((await fetch.FindFreshAsync(ids[0], CatalogSection.PrimaryImageFact))?.Outcome == FetchOutcome.Available, "P18 fetch state matches content");
         var result = await repository.ReadAsync(ids[0], default);
         Require(result is { Photos.Length: 1, State.Outcome: FetchOutcome.Available }, "Checksum deduplicates links without discarding source metadata");
         Require(await db.Images.CountAsync(x => x.Provenance.Provider == CatalogProvider.WikimediaCommons) == 2, "Distinct licensing/provenance records retained");
@@ -168,7 +207,7 @@ internal static class CommonsChecks
         return Json(new { batchcomplete = true, query = new { pages } });
     }
 
-    private static object File(int id, string title, string license = "CC BY-SA 4.0", string? checksum = null)
+    private static object File(int id, string title, string license = "CC BY-SA 4.0", string? checksum = null, string thumbnailHost = "upload.wikimedia.org")
     {
         var fields = new Dictionary<string, object>();
         foreach (var (key, value) in new Dictionary<string, string>
@@ -188,7 +227,7 @@ internal static class CommonsChecks
             {
                 new
                 {
-                    url = "https://upload.wikimedia.org/" + id + ".jpg", thumburl = "https://upload.wikimedia.org/thumb/" + id + ".jpg",
+                    url = "https://upload.wikimedia.org/" + id + ".jpg", thumburl = "https://" + thumbnailHost + "/thumb/" + id + ".jpg",
                     descriptionurl = "https://commons.wikimedia.org/wiki/File:" + title.Replace(' ', '_'), mime = "image/jpeg",
                     width = 1600, height = 900, sha1 = checksum ?? "hash" + id, timestamp = "2026-12-08T12:00:00Z", extmetadata = fields
                 }

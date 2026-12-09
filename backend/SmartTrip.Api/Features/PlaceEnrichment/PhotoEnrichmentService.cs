@@ -14,6 +14,8 @@ public sealed class PhotoEnrichmentService(IPhotoCatalog catalog, ICommonsClient
             return null;
         }
 
+        logger?.LogDebug("Photos cache entityId={EntityId} source={CacheSource} outcome={Outcome} count={Count} files={Files}", entityId,
+            cached.Photos.Length > 0 ? "catalog_images" : cached.State is not null ? "catalog_fetch_state" : "provider_required", cached.State?.Outcome, cached.Photos.Length, cached.Context.PrimaryFiles.Length);
         if (primaryOnly && cached.Photos.Length > 0)
         {
             return Section(cached, "available", true);

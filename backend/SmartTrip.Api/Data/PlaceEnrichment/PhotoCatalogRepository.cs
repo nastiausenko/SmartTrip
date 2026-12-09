@@ -20,19 +20,26 @@ public sealed class PhotoCatalogRepository(PlaceCatalogDbContext db, CatalogFetc
         var now = clock.GetUtcNow();
         var confirmed = entity.Provenance.Provider is CatalogProvider.Wikidata or CatalogProvider.Wikipedia && ResolveContract.QidPattern().IsMatch(entity.Provenance.SourceId) &&
             await db.ExternalIdentities.AnyAsync(x => x.EntityId == entityId && x.Provider == CatalogProvider.Wikidata && x.ExternalId == entity.Provenance.SourceId, cancellationToken);
-        var factsState = await fetch.FindFreshAsync(entityId, CatalogSection.Facts, cancellationToken: cancellationToken);
+        var factsState = await fetch.FindFreshAsync(entityId, CatalogSection.Profile, cancellationToken: cancellationToken);
         var wiki = entity.WikipediaMetadataJson is null ? null : System.Text.Json.JsonSerializer.Deserialize<WikipediaMetadata>(entity.WikipediaMetadataJson);
+        var p18State = await fetch.FindFreshAsync(entityId, CatalogSection.PrimaryImageFact, cancellationToken: cancellationToken);
+        var p18 = await db.Facts.AsNoTracking().Where(x => x.EntityId == entityId && x.PropertyId == "P18" && x.ExpiresAt > now).Select(x => x.Value).ToArrayAsync(cancellationToken);
         var context = new PhotoEntityContext(entityId, entity.Provenance.SourceId,
-            wiki?.Image is { } filename ? [filename] : [],
+            p18.Length > 0 ? p18 : wiki?.Image is { } filename ? [filename] : [],
             [],
-            confirmed && entity.ExpiresAt > now && factsState?.Outcome == FetchOutcome.Available, primaryOnly, wiki?.Url);
+            confirmed && entity.ExpiresAt > now && factsState?.Outcome == FetchOutcome.Available, primaryOnly, p18.Length > 0 ? "https://www.wikidata.org/wiki/" + entity.Provenance.SourceId : wiki?.Url, p18State is not null || p18.Length > 0);
         var state = await fetch.FindFreshAsync(entityId, CatalogSection.Photos, cancellationToken: cancellationToken);
         if (primaryOnly && state is null)
         {
             state = await fetch.FindFreshAsync(entityId, CatalogSection.PrimaryPhoto, cancellationToken: cancellationToken);
         }
+        if (state?.Outcome == FetchOutcome.NotFound && !context.P18Checked)
+        {
+            state = null;
+        }
+        var role = entity.Kind == GeoEntityKind.City ? ImageRole.DestinationCover : ImageRole.PlacePhoto;
         var links = await db.EntityImages.AsNoTracking().Include(x => x.Image).Where(x => x.EntityId == entityId &&
-            x.Role == ImageRole.PlacePhoto && x.Relation == ImageRelation.DepictsEntity && x.ExpiresAt > now &&
+            (x.Role == role || x.Role == ImageRole.PlacePhoto) && x.Relation == ImageRelation.DepictsEntity && x.ExpiresAt > now &&
             x.Image.ExpiresAt > now && x.Image.Provenance.Provider == CatalogProvider.WikimediaCommons)
             .OrderBy(x => x.Rank).ThenBy(x => x.ImageId).ToArrayAsync(cancellationToken);
         var unique = links.Where(x => x.Image.ThumbnailUrl is not null)
@@ -61,6 +68,28 @@ public sealed class PhotoCatalogRepository(PlaceCatalogDbContext db, CatalogFetc
             {
                 var entity = await db.Entities.FromSqlInterpolated($"SELECT * FROM place_catalog.\"Entities\" WHERE \"Id\" = {entityId} FOR UPDATE")
                     .SingleAsync(cancellationToken);
+                var role = entity.Kind == GeoEntityKind.City ? ImageRole.DestinationCover : ImageRole.PlacePhoto;
+                if (lookup.P18 is { } files)
+                {
+                    await db.Facts.Where(x => x.EntityId == entityId && x.PropertyId == "P18").ExecuteDeleteAsync(cancellationToken);
+                    foreach (var filename in files.Distinct())
+                    {
+                        db.Facts.Add(new EntityFact { EntityId = entityId, PropertyId = "P18", Value = filename,
+                            ExpiresAt = clock.GetUtcNow() + cache.Value.FactsTtl,
+                            Provenance = new Provenance { Provider = CatalogProvider.Wikidata, SourceId = entity.Provenance.SourceId,
+                                SourceUrl = "https://www.wikidata.org/wiki/" + entity.Provenance.SourceId,
+                                License = "CC0-1.0", LicenseUrl = "https://creativecommons.org/publicdomain/zero/1.0/", RetrievedAt = clock.GetUtcNow() } });
+                    }
+                    await db.SaveChangesAsync(cancellationToken);
+                    await fetch.RecordAsync(entityId, CatalogSection.PrimaryImageFact, files.Length > 0 ? FetchOutcome.Available : FetchOutcome.NotFound, cancellationToken: cancellationToken);
+                    await fetch.ReconcileFactsAsync(entityId, cancellationToken);
+                    if (files.Length > 0)
+                    {
+                        var full = CatalogCacheKey.Photos(entityId);
+                        var primary = CatalogCacheKey.PrimaryPhoto(entityId);
+                        await db.FetchStates.Where(x => x.EntityId == entityId && x.Outcome == FetchOutcome.NotFound && (x.Key == full || x.Key == primary)).ExecuteDeleteAsync(cancellationToken);
+                    }
+                }
                 var photos = lookup.Photos.DistinctBy(x => x.ProviderId).ToArray();
                 var stored = new Dictionary<string, ImageAsset>();
                 foreach (var photo in photos.OrderBy(x => x.ProviderId, StringComparer.Ordinal))
@@ -104,7 +133,7 @@ public sealed class PhotoCatalogRepository(PlaceCatalogDbContext db, CatalogFetc
                 await db.SaveChangesAsync(cancellationToken);
                 if (lookup.Complete && !primaryOnly)
                 {
-                    await db.EntityImages.Where(x => x.EntityId == entityId && x.Role == ImageRole.PlacePhoto &&
+                    await db.EntityImages.Where(x => x.EntityId == entityId && (x.Role == role || x.Role == ImageRole.PlacePhoto) &&
                         x.Image.Provenance.Provider == CatalogProvider.WikimediaCommons).ExecuteDeleteAsync(cancellationToken);
                 }
 
@@ -114,10 +143,10 @@ public sealed class PhotoCatalogRepository(PlaceCatalogDbContext db, CatalogFetc
                     .DistinctBy(x => x.Checksum is { } checksum ? "sha1:" + checksum : x.ProviderId))
                 {
                     var image = stored[photo.ProviderId];
-                    var link = await db.EntityImages.SingleOrDefaultAsync(x => x.EntityId == entityId && x.ImageId == image.Id && x.Role == ImageRole.PlacePhoto, cancellationToken);
+                    var link = await db.EntityImages.SingleOrDefaultAsync(x => x.EntityId == entityId && x.ImageId == image.Id && x.Role == role, cancellationToken);
                     if (link is null)
                     {
-                        link = new EntityImage { EntityId = entityId, ImageId = image.Id, Role = ImageRole.PlacePhoto };
+                        link = new EntityImage { EntityId = entityId, ImageId = image.Id, Role = role };
                         db.EntityImages.Add(link);
                     }
 
