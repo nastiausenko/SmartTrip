@@ -23,7 +23,7 @@ extension SwiftDataTripRepository {
             ?? records.first { $0.typeRawValue == ChecklistType.packing.rawValue }
         let plan = try PackingListAdditionPlan(
             items: items,
-            existingNames: (existing?.items ?? []).map(\.name),
+            existingNames: records.filter { $0.typeRawValue == ChecklistType.packing.rawValue }.flatMap(\.items).map(\.name),
             destinationIDs: destinationIDs,
         )
         guard existing != nil || createIfMissing else {

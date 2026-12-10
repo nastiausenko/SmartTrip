@@ -46,6 +46,82 @@ final class PackingListGenerationServiceTests: XCTestCase {
         destinations: [DestinationPlan(name: "Kyiv", country: "Ukraine")],
     ) }
 
+    func testScopedContextIncludesOnlyRelevantDatesWeatherActivitiesAndExistingItems() async throws {
+        let a = try DestinationPlan(name: "Kyiv", country: "Ukraine", arrivalDate: date("2026-12-10"),
+                                    departureDate: date("2026-12-12"), coordinate: GeographicCoordinate(latitude: 50, longitude: 30))
+        let b = try DestinationPlan(name: "Lviv", country: "Ukraine", arrivalDate: date("2026-12-13"),
+                                    departureDate: date("2026-12-14"), coordinate: GeographicCoordinate(latitude: 49, longitude: 24))
+        var trip = TripPlan(name: "Trip", destinations: [a, b])
+        trip.checklists = [Checklist(name: "Packing", type: .packing, items: [
+            ChecklistItem(name: "Cable", category: "Electronics", quantity: 2, isCompleted: true),
+            ChecklistItem(name: "Kyiv coat", isGeneral: false, destinationIDs: [a.id]),
+            ChecklistItem(name: "Lviv shoes", isGeneral: false, destinationIDs: [b.id]),
+        ])]
+        for scope in [PackingListScope.trip, .destination(b.id)] {
+            let wholeTrip = scope == .trip
+            let weather = StubWeather()
+            weather.handler = { destination in
+                XCTAssertTrue(wholeTrip || destination.id == b.id)
+                throw WeatherError.invalidResponse
+            }
+            PackingStubProtocol.handler = { request in
+                let body = try Self.body(request)
+                XCTAssertEqual(body["scope"] as? String, wholeTrip ? "trip" : "destination")
+                XCTAssertEqual(body["durationDays"] as? Int, wholeTrip ? 5 : 2)
+                let stops = try XCTUnwrap(body["destinations"] as? [[String: Any]])
+                XCTAssertEqual(stops.map { $0["city"] as? String }, wholeTrip ? ["Kyiv", "Lviv"] : ["Lviv"])
+                XCTAssertEqual(stops.last?["plannedActivities"] as? [String], ["Museum"])
+                let existing = try XCTUnwrap(body["existingItems"] as? [[String: Any]])
+                XCTAssertEqual(existing.map { $0["name"] as? String }, wholeTrip ? ["Cable", "Kyiv coat", "Lviv shoes"] : ["Cable", "Lviv shoes"])
+                XCTAssertEqual(existing[0]["isCompleted"] as? Bool, true)
+                XCTAssertEqual(existing[0]["quantity"] as? Int, 2)
+                XCTAssertEqual(existing.last?["destinationRefs"] as? [String], [wholeTrip ? "d2" : "d1"])
+                return (200, [:], Data(#"{"items":[{"name":"Rain jacket","category":"Clothing","destinationRefs":["d1"]}]}"#.utf8))
+            }
+            let draft = try await service(weather: weather).generate(for: trip, scope: scope,
+                plannedActivities: [a.id: ["Walking tour"], b.id: ["Museum"]], language: "uk",
+                activities: [], calendar: WeatherPlanning.calendar)
+            XCTAssertEqual(draft.items.first?.destinationIDs, [wholeTrip ? a.id : b.id])
+            XCTAssertEqual(weather.calls, wholeTrip ? 2 : 1)
+        }
+    }
+
+    func testDestinationWithoutDatesDoesNotInheritWholeTripDuration() async throws {
+        let a = DestinationPlan(name: "Kyiv", country: "Ukraine")
+        let b = DestinationPlan(name: "Lviv", country: "Ukraine")
+        let trip = try TripPlan(name: "Trip", destinations: [a, b], startDate: date("2026-12-10"), endDate: date("2026-12-20"))
+        PackingStubProtocol.handler = { request in
+            let body = try Self.body(request)
+            XCTAssertNil(body["durationDays"])
+            XCTAssertNil(body["weather"])
+            let stops = try XCTUnwrap(body["destinations"] as? [[String: Any]])
+            XCTAssertEqual(stops.count, 1)
+            XCTAssertEqual(stops[0]["city"] as? String, "Lviv")
+            XCTAssertNil(stops[0]["arrivalDate"])
+            XCTAssertNil(stops[0]["departureDate"])
+            return (200, [:], Data(#"{"items":[]}"#.utf8))
+        }
+        _ = try await service().generate(for: trip, scope: .destination(b.id), plannedActivities: [:],
+                                          language: "uk", activities: [], calendar: WeatherPlanning.calendar)
+    }
+
+    func testExistingNamesAreExcludedWithoutMergingDistinctEquipmentAndEmptyIsValid() async throws {
+        var trip = trip()
+        trip.checklists = [Checklist(name: "Packing", type: .packing,
+                                     items: [ChecklistItem(name: "USB-C cable", isCompleted: true)])]
+        respond(#"{"items":[{"name":" usb c CABLE ","category":"Electronics","destinationRefs":[]},{"name":"USB-C charger","category":"Electronics","destinationRefs":[]}]}"#)
+        let draft = try await service().generate(for: trip, language: "en")
+        XCTAssertEqual(draft.items.map(\.name), ["USB-C charger"])
+        respond(#"{"items":[]}"#)
+        let empty = try await service().generate(for: trip, language: "en")
+        XCTAssertTrue(empty.items.isEmpty)
+        do {
+            _ = try await service().generate(for: trip, scope: .destination(UUID()), plannedActivities: [:],
+                                             language: "en", activities: [], calendar: .current)
+            XCTFail("Missing destination must not fall back to the whole trip")
+        } catch PackingListGenerationError.invalidContext {}
+    }
+
     func testPartialDatesPrivateDataExcludedAndRefsMappedToUncompletedDraft() async throws {
         let first = try DestinationPlan(name: "Kyiv", country: "Ukraine", arrivalDate: date("2026-12-10"))
         let second = try DestinationPlan(name: "Lviv", departureDate: date("2026-12-14"))
@@ -287,7 +363,7 @@ final class PackingListGenerationServiceTests: XCTestCase {
     func testInvalidProviderPayloadIsRejectedAsAWhole() async throws {
         let invalid = [
             #"{"items":[{"name":"Passport","category":"Documents","destinationRefs":[]}]}"#,
-            #"{"items":[]}"#, #"{"items":[null]}"#,
+            #"{"items":[null]}"#,
             #"{"items":[{"name":"Shirt","category":"Unknown","destinationRefs":[]}]}"#,
             #"{"items":[{"name":"Shirt","category":"Clothing","quantity":0,"destinationRefs":[]}]}"#,
             #"{"items":[{"name":"Shirt","category":"Clothing","quantity":1.5,"destinationRefs":[]}]}"#,

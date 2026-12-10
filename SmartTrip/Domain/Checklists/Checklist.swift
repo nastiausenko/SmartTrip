@@ -89,7 +89,7 @@ enum ChecklistFilter: Hashable, Identifiable {
 }
 
 enum ChecklistError: LocalizedError {
-    case invalidName, invalidItem, invalidScope, duplicateItems, notFound
+    case invalidName, invalidItem, invalidScope, duplicateItems, notFound, packingTypeLocked
     var errorDescription: String? {
         switch self {
         case .invalidName: L10n.text("Enter a checklist name.")
@@ -97,6 +97,7 @@ enum ChecklistError: LocalizedError {
         case .invalidScope: L10n.text("Choose destinations belonging to this trip.")
         case .duplicateItems: L10n.text("The checklist contains duplicate item identifiers.")
         case .notFound: L10n.text("This checklist no longer exists.")
+        case .packingTypeLocked: L10n.text("The packing list type cannot be changed.")
         }
     }
 }

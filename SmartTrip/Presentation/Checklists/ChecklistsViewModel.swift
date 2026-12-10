@@ -47,7 +47,6 @@ final class ChecklistsViewModel {
     func delete(_ checklist: Checklist) -> Bool {
         do {
             try repository.deleteChecklist(id: checklist.id, tripID: tripID)
-            trip?.checklists.removeAll { $0.id == checklist.id }
             load(); onChange()
             return true
         } catch { errorMessage = L10n.error(error); return false }
@@ -82,6 +81,17 @@ final class ChecklistsViewModel {
             return
         }
         checklist.items.removeAll { $0.id == id }
+        do { try save(checklist) } catch { errorMessage = L10n.error(error) }
+    }
+
+    func toggleCategory(_ category: String, checklistID: UUID, filter: ChecklistFilter) {
+        guard var checklist = trip?.checklists.first(where: { $0.id == checklistID }) else { return }
+        let indices = checklist.items.indices.filter {
+            checklist.items[$0].category == category && filter.includes(checklist.items[$0])
+        }
+        guard !indices.isEmpty else { return }
+        let completed = !indices.allSatisfy { checklist.items[$0].isCompleted }
+        for index in indices { checklist.items[index].isCompleted = completed }
         do { try save(checklist) } catch { errorMessage = L10n.error(error) }
     }
 

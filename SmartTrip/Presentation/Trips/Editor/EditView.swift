@@ -26,7 +26,7 @@ struct EditView: View {
                 Text(L10n.text("Edit Trip"))
                     .font(.system(size: 26, weight: .bold))
                     .foregroundStyle(TripStyle.ink)
-                TripDetailsStepView(trip: $editor.draft)
+                TripDetailsStepView(trip: $editor.draft, earliestStartDate: editor.earliestStartDate, earliestEndDate: editor.earliestEndDate)
                 TripDestinationsStepView(editor: editor, locationSearchService: locationSearchService)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

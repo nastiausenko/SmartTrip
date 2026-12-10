@@ -80,6 +80,16 @@ final class TripDeletionAndDatePolicyTests: XCTestCase {
         XCTAssertEqual(try repository.fetchTrip(id: trip.id)?.destinations.map(\.id), [removed.id])
     }
 
+    func testEditingHistoricalDatesKeepsAValidPickerRange() async throws {
+        let schedule = TripSchedule()
+        let today = Calendar.current.startOfDay(for: Date())
+        let yesterday = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: -1, to: today))
+        XCTAssertEqual(schedule.earliestEditableDate(original: yesterday, now: today), yesterday)
+        XCTAssertEqual(schedule.earliestEditableDate(original: nil, now: today), today)
+        XCTAssertNoThrow(try schedule.validateEditedDate(yesterday, original: yesterday, now: today))
+        XCTAssertThrowsError(try schedule.validateEditedDate(yesterday, original: nil, now: today))
+    }
+
     func testDatePolicyAcceptsTodayRejectsYesterdayAndPreservesHistoricalDates() throws {
         let schedule = TripSchedule()
         let today = Calendar.current.startOfDay(for: Date())

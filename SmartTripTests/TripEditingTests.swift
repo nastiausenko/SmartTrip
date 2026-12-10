@@ -3,6 +3,27 @@ import XCTest
 
 @MainActor
 final class TripEditingTests: XCTestCase {
+    func testUndatedTripUsesExistingDestinationDatesWhenEditing() async throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let yesterday = try XCTUnwrap(calendar.date(byAdding: .day, value: -1, to: today))
+        let tomorrow = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: today))
+        let trip = TripPlan(name: "In progress", destinations: [
+            DestinationPlan(name: "Vienna", arrivalDate: yesterday, departureDate: tomorrow)
+        ])
+        var saved: TripPlan?
+        let editor = TripEditorViewModel(trip: trip) { saved = $0 }
+        XCTAssertEqual(editor.earliestStartDate, yesterday)
+        XCTAssertNil(editor.draft.startDate)
+        XCTAssertTrue(editor.save())
+        XCTAssertNil(saved?.startDate, "Editing must not fill optional dates automatically")
+        editor.draft.startDate = yesterday
+        XCTAssertTrue(editor.save(), "The existing inferred start date is valid")
+        XCTAssertEqual(saved?.startDate, yesterday)
+        editor.draft.startDate = try XCTUnwrap(calendar.date(byAdding: .day, value: -2, to: today))
+        XCTAssertFalse(editor.save(), "An unrelated new past date is still rejected")
+    }
+
     func testImmediateDestinationChangesPersistOrderAndPreserveStateOnFailure() throws {
         enum Failure: Error { case unavailable }
         let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(inMemory: true))

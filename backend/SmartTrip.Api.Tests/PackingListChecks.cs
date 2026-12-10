@@ -39,6 +39,7 @@ internal static class PackingListChecks
             Require(stub.Calls == 0, "Authentication precedes LLM calls");
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token);
             await ValidAndPartial(client, stub);
+            await IncrementalScopes(client, stub);
             await InvalidInput(client, stub);
             await InvalidOutput(client, stub);
             await LlmFailures(client, stub);
@@ -137,6 +138,35 @@ internal static class PackingListChecks
         stub.Result = ValidResult;
     }
 
+    private static async Task IncrementalScopes(HttpClient client, StubLlm stub)
+    {
+        const string existing = """[{"name":"USB-C cable","category":"Electronics","quantity":2,"isCompleted":true,"destinationRefs":[]}]""";
+        foreach (string scope in new[] { "trip", "destination" })
+        {
+            string request = """{"language":"uk","scope":"SCOPE","durationDays":2,"destinations":[{"ref":"d1","city":"Lviv","country":"Ukraine","arrivalDate":"2026-12-13","departureDate":"2026-12-14","plannedActivities":["Museum"]}],"existingItems":EXISTING}"""
+                .Replace("SCOPE", scope).Replace("EXISTING", existing);
+            stub.Result = """{"items":[{"name":"usb c CABLE","category":"Electronics","destinationRefs":[]},{"name":"USB-C charger","category":"Electronics","destinationRefs":["d1"]}]}""";
+            using (var response = await Post(client, request))
+            {
+                Require(response.StatusCode == HttpStatusCode.OK, "Incremental scope accepted");
+                using var result = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                var items = result.RootElement.GetProperty("items");
+                Require(items.GetArrayLength() == 1 && items[0].GetProperty("name").GetString() == "USB-C charger",
+                    "Exact normalized duplicates excluded while distinct equipment survives");
+                Require(items[0].GetProperty("destinationRefs")[0].GetString() == "d1", "Destination link preserved");
+                Require(stub.LastRequest!.Context.GetProperty("existingItems")[0].GetProperty("isCompleted").GetBoolean(),
+                    "Packed items are part of context");
+                Require(stub.LastRequest.Context.GetProperty("scope").GetString() == scope, "Scope reaches LLM");
+                Require(stub.LastRequest.Context.GetProperty("destinations")[0].GetProperty("plannedActivities")[0].GetString() == "Museum",
+                    "Scoped itinerary activities reach LLM");
+            }
+            stub.Result = """{"items":[]}""";
+            using var empty = await Post(client, request);
+            Require(empty.StatusCode == HttpStatusCode.OK, "Empty incremental additions accepted");
+        }
+        stub.Result = ValidResult;
+    }
+
     private static async Task InvalidInput(HttpClient client, StubLlm stub)
     {
         foreach (string body in new[]
@@ -147,6 +177,12 @@ internal static class PackingListChecks
                 """{"language":"uk"}""",
                 """{"language":"invalid language","durationDays":5}""",
                 """{"language":"uk","durationDays":0}""",
+                """{"language":"uk","durationDays":2,"scope":"unknown"}""",
+                """{"language":"uk","durationDays":2,"scope":"destination","destinations":[]}""",
+                """{"language":"uk","durationDays":2,"existingItems":[null]}""",
+                """{"language":"uk","durationDays":2,"existingItems":[{"name":"Cable","category":"Electronics","isCompleted":true,"destinationRefs":["foreign"]}]}""",
+                """{"language":"uk","durationDays":2,"existingItems":[{"name":"Cable","category":"Electronics","isCompleted":true,"quantity":0,"destinationRefs":[]}]}""",
+                """{"language":"uk","scope":"destination","destinations":[{"ref":"d1","city":"A","country":"C"},{"ref":"d2","city":"B","country":"C"}]}""",
                 """{"language":"uk","durationDays":367}""",
                 """{"language":"uk","durationDays":"5"}""",
                 """{"language":"uk","durationDays":5,"durationDays":6}""",

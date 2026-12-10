@@ -10,6 +10,8 @@ final class PackingListGenerationViewModel: Identifiable {
 
     let id = UUID()
     let trip: TripPlan
+    let scope: PackingListScope
+    private(set) var contextTrip: TripPlan?
     private(set) var currentDestinations: [DestinationPlan]
     private(set) var invalidDestinationItemIDs: Set<UUID> = []
     private(set) var saveResult: PackingListAdditionResult?
@@ -18,6 +20,7 @@ final class PackingListGenerationViewModel: Identifiable {
     var needsCreationConfirmation = false
     var targetChecklistID: UUID?
     @ObservationIgnored private let repository: any TripRepository?
+    @ObservationIgnored private let itineraryRepository: (any ItineraryRepository)?
     private(set) var state: State = .idle
     private(set) var draft: Checklist?
     private(set) var selectedItemIDs: Set<UUID> = []
@@ -27,9 +30,14 @@ final class PackingListGenerationViewModel: Identifiable {
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var requestID = UUID()
 
-    init(trip: TripPlan, service: any PackingListGenerationService?, repository: any TripRepository? = nil) {
+    init(trip: TripPlan, service: any PackingListGenerationService?, repository: any TripRepository? = nil,
+         scope: PackingListScope = .trip, itineraryRepository: (any ItineraryRepository)? = nil) {
         self.repository = repository
-        currentDestinations = trip.destinations
+        self.scope = scope
+        self.itineraryRepository = itineraryRepository
+        let context = try? scope.context(for: trip)
+        contextTrip = context
+        currentDestinations = context?.destinations ?? []
         self.trip = trip
         self.service = service
     }
@@ -52,14 +60,34 @@ final class PackingListGenerationViewModel: Identifiable {
         else {
             state = .failure(PackingListGenerationError.notConfigured.localizedDescription); return
         }
+        let current: TripPlan
+        let planned: [UUID: [String]]
+        do {
+            if let repository {
+                guard let saved = try repository.fetchTrip(id: trip.id) else { throw TripRepositoryError.tripNotFound }
+                current = saved
+            } else {
+                current = trip
+            }
+            let context = try scope.context(for: current)
+            contextTrip = context
+            currentDestinations = context.destinations
+            planned = try plannedActivities(for: context)
+        } catch {
+            state = .failure(L10n.error(error))
+            return
+        }
         let id = UUID()
         requestID = id
         state = .loading
         let selectedActivities = PackingActivity.allCases.filter(activities.contains)
-        task = Task { [weak self, trip] in
+        let scope = scope
+        task = Task { [weak self] in
             do {
-                let draft = try await service.generate(
-                    for: trip,
+                var draft = try await service.generate(
+                    for: current,
+                    scope: scope,
+                    plannedActivities: planned,
                     language: language,
                     activities: selectedActivities,
                     calendar: calendar,
@@ -67,6 +95,8 @@ final class PackingListGenerationViewModel: Identifiable {
                 guard let self, requestID == id, !Task.isCancelled else {
                     return
                 }
+                var names = Set(scope.existingItems(in: current).map { normalizedChecklistItemName($0.name) })
+                draft.items.removeAll { !names.insert(normalizedChecklistItemName($0.name)).inserted }
                 saveResult = nil
                 saveError = nil
                 invalidDestinationItemIDs = []
@@ -117,9 +147,36 @@ final class PackingListGenerationViewModel: Identifiable {
             guard let current = try repository.fetchTrip(id: trip.id) else {
                 throw TripRepositoryError.tripNotFound
             }
-            currentDestinations = current.destinations
+            currentDestinations = try scope.context(for: current).destinations
             updateInvalidDestinations()
-        } catch { saveError = L10n.error(error) }
+        } catch {
+            currentDestinations = []
+            updateInvalidDestinations()
+            saveError = L10n.error(error)
+        }
+    }
+
+    private func plannedActivities(for context: TripPlan) throws -> [UUID: [String]] {
+        guard let itineraryRepository else { return [:] }
+        var result: [UUID: [String]] = [:]
+        for destination in context.destinations {
+            let days = try itineraryRepository.itineraryDays(tripID: trip.id, destinationID: destination.id)
+            var names: Set<String> = []
+            var activities: [String] = []
+            for day in days.sorted(by: { $0.date < $1.date }) {
+                guard try ItineraryCalendar(timeZoneID: day.timeZoneID).contains(day.date, destination: destination) else { continue }
+                for item in day.items {
+                    let name = String(item.title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
+                    let key = normalizedChecklistItemName(name)
+                    guard !key.isEmpty, name.utf16.count <= 100,
+                          !name.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
+                          names.insert(key).inserted else { continue }
+                    if activities.count < 60 { activities.append(name) }
+                }
+            }
+            result[destination.id] = activities
+        }
+        return result
     }
 
     func updateDraftItem(_ item: ChecklistItem) throws {
@@ -155,7 +212,7 @@ final class PackingListGenerationViewModel: Identifiable {
             guard let current = try repository.fetchTrip(id: trip.id) else {
                 throw TripRepositoryError.tripNotFound
             }
-            currentDestinations = current.destinations
+            currentDestinations = try scope.context(for: current).destinations
             updateInvalidDestinations()
             guard invalidDestinationItemIDs.isDisjoint(with: selectedItemIDs) else {
                 throw PackingListAdditionError

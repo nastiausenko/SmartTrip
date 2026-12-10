@@ -9,6 +9,12 @@ using SmartTrip.Api;
 
 #endregion
 
+if (args.Contains("--packing-only", StringComparer.Ordinal))
+{
+    await PackingListChecks.RunAsync();
+    return;
+}
+
 if (args.Contains("--commons-only", StringComparer.Ordinal))
 {
     await CommonsChecks.RunAsync();

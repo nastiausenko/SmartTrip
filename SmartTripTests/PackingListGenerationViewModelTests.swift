@@ -98,6 +98,52 @@ final class PackingListGenerationViewModelTests: XCTestCase {
         XCTAssertNil(model.draft)
     }
 
+    func testRegenerationReadsFreshPackingItemsAndScopedActivitiesAndPreservesSavedItems() async throws {
+        let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(inMemory: true))
+        let a = DestinationPlan(name: "Kyiv"), b = DestinationPlan(name: "Lviv")
+        let trip = TripPlan(name: "Trip", destinations: [a, b])
+        try repository.save(trip)
+        try repository.saveItineraryDay(ItineraryDay(destinationID: a.id, date: "2026-12-10", timeZoneID: "UTC",
+                                                     items: [ItineraryItem(title: "Kyiv activity")]), tripID: trip.id)
+        try repository.saveItineraryDay(ItineraryDay(destinationID: b.id, date: "2026-12-11", timeZoneID: "UTC",
+                                                     items: [ItineraryItem(title: "Lviv activity")]), tripID: trip.id)
+        let service = ControlledService()
+        let model = PackingListGenerationViewModel(trip: trip, service: service, repository: repository,
+                                                   scope: .destination(b.id), itineraryRepository: repository)
+        let savedItem = ChecklistItem(name: "USB-C cable", category: "Electronics", quantity: 2,
+                                      note: "Keep", isCompleted: true)
+        var list = try XCTUnwrap(repository.fetchTrip(id: trip.id)?.checklists.first { $0.type == .packing })
+        list.items = [savedItem]
+        try repository.saveChecklist(list, tripID: trip.id)
+        model.generate(language: "uk", calendar: .current)
+        await eventually { service.pending.count == 1 }
+        XCTAssertEqual(service.scope, .destination(b.id))
+        XCTAssertEqual(service.planned, [b.id: ["Lviv activity"]])
+        XCTAssertEqual(service.receivedTrip?.checklists.first { $0.id == list.id }?.items, [savedItem])
+        service.pending.removeFirst().resume(returning: Checklist(name: "Draft", type: .packing, items: [
+            ChecklistItem(name: "usb c CABLE"), ChecklistItem(name: "Rain coat", isGeneral: false, destinationIDs: [b.id]),
+        ]))
+        await eventually { model.state == .success }
+        XCTAssertEqual(model.draft?.items.map(\.name), ["Rain coat"])
+        // Another edit happens after generation but before confirmation.
+        let intervening = ChecklistItem(name: "Rain coat", quantity: 3, isCompleted: true,
+                                       isGeneral: false, destinationIDs: [b.id])
+        list.items.append(intervening)
+        try repository.saveChecklist(list, tripID: trip.id)
+        model.addSelectedItems()
+        XCTAssertEqual(model.saveResult?.addedCount, 0)
+        XCTAssertEqual(model.saveResult?.skippedCount, 1)
+        XCTAssertEqual(try repository.fetchTrip(id: trip.id)?.checklists.first { $0.id == list.id }?.items,
+                       [savedItem, intervening])
+        model.generate(language: "uk", calendar: .current)
+        await eventually { service.pending.count == 1 }
+        XCTAssertEqual(service.receivedTrip?.checklists.first { $0.id == list.id }?.items, [savedItem, intervening])
+        service.pending.removeFirst().resume(returning: Checklist(name: "Draft", type: .packing, items: [intervening]))
+        await eventually { model.state == .success }
+        XCTAssertTrue(model.draft?.items.isEmpty == true)
+        XCTAssertFalse(model.canAddSelectedItems)
+    }
+
     private func eventually(_ predicate: () -> Bool) async {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: .seconds(2))
@@ -110,16 +156,24 @@ final class PackingListGenerationViewModelTests: XCTestCase {
     private final class ControlledService: PackingListGenerationService {
         var calls = 0
         var language: String?
+        var scope: PackingListScope?
+        var planned: [UUID: [String]] = [:]
+        var receivedTrip: TripPlan?
         var activities: [PackingActivity] = []
         var pending: [CheckedContinuation<Checklist, Error>] = []
         func generate(
-            for _: TripPlan,
+            for trip: TripPlan,
+            scope: PackingListScope,
+            plannedActivities: [UUID: [String]],
             language: String,
             activities: [PackingActivity],
             calendar _: Calendar,
         ) async throws -> Checklist {
             calls += 1
             self.language = language
+            self.scope = scope
+            planned = plannedActivities
+            receivedTrip = trip
             self.activities = activities
             // Deliberately non-cooperative to verify that stale responses are ignored after cancellation.
             return try await withCheckedThrowingContinuation { pending.append($0) }
@@ -135,6 +189,8 @@ final class PackingListGenerationViewModelTests: XCTestCase {
 
         func generate(
             for _: TripPlan,
+            scope _: PackingListScope,
+            plannedActivities _: [UUID: [String]],
             language _: String,
             activities _: [PackingActivity],
             calendar _: Calendar,

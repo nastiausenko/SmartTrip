@@ -49,6 +49,9 @@ extension SwiftDataTripRepository {
         }
         do {
             let existing = matches.first
+            guard existing?.typeRawValue != ChecklistType.packing.rawValue || checklist.type == .packing else {
+                throw ChecklistError.packingTypeLocked
+            }
             let count = try checklistRecords(tripID: tripID, in: context).count
             let record = existing ?? ChecklistRecord(
                 id: id,
@@ -98,7 +101,15 @@ extension SwiftDataTripRepository {
         guard let record = try checklistRecords(tripID: tripID, in: context).first(where: { $0.stableID == id }) else {
             throw ChecklistError.notFound
         }
-        context.delete(record)
-        do { try context.save() } catch { context.rollback(); throw error }
+        do {
+            if record.typeRawValue == ChecklistType.packing.rawValue {
+                let items = record.items
+                record.items = []
+                for item in items { context.delete(item) }
+            } else {
+                context.delete(record)
+            }
+            try context.save()
+        } catch { context.rollback(); throw error }
     }
 }

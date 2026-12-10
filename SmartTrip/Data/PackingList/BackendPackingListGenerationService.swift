@@ -16,13 +16,16 @@ final class BackendPackingListGenerationService: PackingListGenerationService {
     }
 
     func generate(
-        for trip: TripPlan, language: String, activities: [PackingActivity] = [], calendar: Calendar = .current,
+        for trip: TripPlan, scope: PackingListScope, plannedActivities: [UUID: [String]],
+        language: String, activities: [PackingActivity] = [], calendar: Calendar = .current,
     ) async throws -> Checklist {
         try Task.checkCancellation()
         let builder = PackingListContextBuilder(calendar: calendar)
-        var request = try builder.makeRequest(trip: trip, language: language, activities: activities)
+        var request = try builder.makeRequest(trip: trip, language: language, activities: activities,
+                                              scope: scope, plannedActivities: plannedActivities)
+        let scopedTrip = try scope.context(for: trip)
         let weather = try await PackingWeatherCollection().collect(
-            destinations: trip.destinations, service: weatherService, calendar: builder.calendar,
+            destinations: scopedTrip.destinations, service: weatherService, calendar: builder.calendar,
             timeout: weatherTimeout,
         )
         request.weather = weather.isEmpty ? nil : weather
@@ -40,11 +43,14 @@ final class BackendPackingListGenerationService: PackingListGenerationService {
             )
             let response = try decode(data)
             try Task.checkCancellation()
-            let refs = Dictionary(uniqueKeysWithValues: trip.destinations.enumerated().map { (
+            let refs = Dictionary(uniqueKeysWithValues: scopedTrip.destinations.enumerated().map { (
                 "d\($0.offset + 1)",
                 $0.element.id,
             ) })
-            return try makeDraft(response, refs: refs)
+            var draft = try makeDraft(response, refs: refs)
+            let existingNames = Set(scope.existingItems(in: trip).map { normalizedChecklistItemName($0.name) })
+            draft.items.removeAll { existingNames.contains(normalizedChecklistItemName($0.name)) }
+            return draft
         } catch is CancellationError { throw CancellationError() }
         catch let error as BackendHTTPError { throw map(error) }
     }
@@ -65,18 +71,13 @@ final class BackendPackingListGenerationService: PackingListGenerationService {
     }
 
     private func makeDraft(_ response: PackingListResponseDTO, refs: [String: UUID]) throws -> Checklist {
-        guard (1 ... 60).contains(response.items.count) else {
+        guard response.items.count <= 60 else {
             throw invalidDraft("item_count")
         }
         let categories: Set = ["Clothing", "Footwear", "Toiletries", "Health", "Electronics", "Accessories", "Other"]
         var names: Set<String> = []
         let items = try response.items.map { item in
-            let key = String(
-                String
-                    .UnicodeScalarView(item.name.precomposedStringWithCompatibilityMapping.unicodeScalars.filter {
-                        CharacterSet.letters.contains($0) || CharacterSet.decimalDigits.contains($0)
-                    }),
-            ).uppercased()
+            let key = normalizedChecklistItemName(item.name)
             guard validPackingText(item.name, limit: 100) else {
                 throw invalidDraft("name")
             }

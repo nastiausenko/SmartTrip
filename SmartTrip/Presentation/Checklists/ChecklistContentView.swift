@@ -63,7 +63,11 @@ struct ChecklistContentView: View {
                     HStack(spacing: 10) {
                         filterButton(L10n.text("All"), value: .all)
                         filterButton(L10n.text("General"), value: .general)
-                        ForEach(destinations) { filterButton($0.name, value: .destination($0.id)) }
+                        ForEach(destinations) { destination in
+                            filterButton(value: .destination(destination.id)) {
+                                GeographicName(query: .destinationName(destination))
+                            }
+                        }
                     }
                 }
                 if items.isEmpty {
@@ -80,7 +84,7 @@ struct ChecklistContentView: View {
         .background(TripStyle.background.ignoresSafeArea()).tint(TripStyle.blue)
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
-            ChecklistHeader(title: checklist?.name ?? L10n.text("Checklist"), onBack: { dismiss() }) {
+            ChecklistHeader(title: checklist.map { ChecklistPresentation.title($0) } ?? L10n.text("Checklist"), onBack: { dismiss() }) {
                 if checklist?.type == .packing, let makePackingListModel {
                     AIButton(accessibilityTitle: L10n.text("Generate packing list with AI")) {
                         presentedGeneration = makePackingListModel()
@@ -88,7 +92,7 @@ struct ChecklistContentView: View {
                 }
                 Menu {
                     Button(L10n.text("Edit checklist"), systemImage: "pencil") { editChecklist = true }
-                    Button(L10n.text("Delete checklist"), systemImage: "trash", role: .destructive) {
+                    Button(L10n.text(checklist?.type == .packing ? "Clear checklist" : "Delete checklist"), systemImage: "trash", role: .destructive) {
                         deleteChecklist = true
                     }.foregroundStyle(.red).tint(.red)
                 } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
@@ -150,13 +154,13 @@ struct ChecklistContentView: View {
             Button(L10n.text("Cancel"), role: .cancel) { deleting = nil }
         }
         .confirmationDialog(
-            L10n.text("Delete checklist and all its items?"),
+            L10n.text(checklist?.type == .packing ? "Clear packing list?" : "Delete checklist and all its items?"),
             isPresented: $deleteChecklist,
             titleVisibility: .visible,
         ) {
-            Button(L10n.text("Delete"), role: .destructive) {
+            Button(L10n.text(checklist?.type == .packing ? "Clear checklist" : "Delete"), role: .destructive) {
                 if let checklist {
-                    if model.delete(checklist) {
+                    if model.delete(checklist), checklist.type != .packing {
                         dismiss()
                     }
                 }
@@ -202,8 +206,12 @@ struct ChecklistContentView: View {
     }
 
     private func filterButton(_ title: String, value: ChecklistFilter) -> some View {
+        filterButton(value: value) { Text(title) }
+    }
+
+    private func filterButton<Title: View>(value: ChecklistFilter, @ViewBuilder title: () -> Title) -> some View {
         Button { filter = value } label: {
-            Text(title).font(.system(size: 14)).lineLimit(1).padding(.horizontal, 18).padding(.vertical, 10)
+            title().font(.system(size: 14)).lineLimit(1).padding(.horizontal, 18).padding(.vertical, 10)
                 .foregroundStyle(filter == value ? Color.white : TripStyle.secondary)
                 .background(filter == value ? TripStyle.blue : Color.white, in: Capsule())
         }.buttonStyle(.plain)
@@ -211,23 +219,35 @@ struct ChecklistContentView: View {
 
     private func categoryCard(_ category: String) -> some View {
         let group = items.filter { $0.category == category }
+        let allCompleted = group.allSatisfy(\.isCompleted)
         return VStack(spacing: 0) {
-            Button {
-                if collapsed.contains(category) {
-                    collapsed.remove(category)
-                } else {
-                    collapsed.insert(category)
+            HStack(spacing: 10) {
+                Button {
+                    model.toggleCategory(category, checklistID: checklistID, filter: filter)
+                } label: {
+                    Image(systemName: allCompleted ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 23)).foregroundStyle(TripStyle.blue)
+                        .frame(width: 32, height: 44)
                 }
-            } label: {
-                HStack {
-                    Image(systemName: categoryIcon(category)).foregroundStyle(TripStyle.blue).frame(width: 28)
-                    Text(category).font(.system(size: 17, weight: .bold)).multilineTextAlignment(.leading)
-                    Spacer(minLength: 4)
-                    Text("\(group.filter(\.isCompleted).count)/\(group.count)").foregroundStyle(TripStyle.secondary)
-                    Image(systemName: collapsed.contains(category) ? "chevron.down" : "chevron.up")
-                        .font(.system(size: 13))
-                }.foregroundStyle(TripStyle.ink).padding(.bottom, collapsed.contains(category) ? 0 : 10)
-            }.buttonStyle(.plain)
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.text(allCompleted ? "Uncheck category" : "Complete category"))
+                Button {
+                    if collapsed.contains(category) {
+                        collapsed.remove(category)
+                    } else {
+                        collapsed.insert(category)
+                    }
+                } label: {
+                    HStack {
+                        Image(systemName: categoryIcon(category)).foregroundStyle(TripStyle.blue).frame(width: 28)
+                        Text(ChecklistPresentation.categoryTitle(category)).font(.system(size: 17, weight: .bold)).multilineTextAlignment(.leading)
+                        Spacer(minLength: 4)
+                        Text("\(group.filter(\.isCompleted).count)/\(group.count)").foregroundStyle(TripStyle.secondary)
+                        Image(systemName: collapsed.contains(category) ? "chevron.down" : "chevron.up")
+                            .font(.system(size: 13))
+                    }.foregroundStyle(TripStyle.ink).padding(.bottom, collapsed.contains(category) ? 0 : 10)
+                }.buttonStyle(.plain)
+            }
             if !collapsed.contains(category) {
                 ForEach(group) { item in
                     itemRow(item)
@@ -287,20 +307,12 @@ struct ChecklistContentView: View {
                     HStack(spacing: 5) {
                         if item.isGeneral {
                             badge(L10n.text("General"), color: TripStyle.secondary, icon: "globe")
-                        } else if item.destinationIDs.isEmpty {
-                            badge(
-                                L10n.text("Destination removed"),
-                                color: .orange,
-                                icon: "exclamationmark.circle",
-                            )
                         } else {
                             ForEach(Array(destinations.enumerated()), id: \.element.id) { index, destination in
                                 if item.destinationIDs.contains(destination.id) {
-                                    badge(
-                                        destination.name,
-                                        color: index.isMultiple(of: 2) ? TripStyle.blue : .pink,
-                                        icon: "mappin",
-                                    )
+                                    badge(color: index.isMultiple(of: 2) ? TripStyle.blue : .pink, icon: "mappin") {
+                                        GeographicName(query: .destinationName(destination))
+                                    }
                                 }
                             }
                         }
@@ -335,7 +347,11 @@ struct ChecklistContentView: View {
     }
 
     private func badge(_ title: String, color: Color, icon: String) -> some View {
-        Label(title, systemImage: icon).font(.system(size: 11)).lineLimit(1)
+        badge(color: color, icon: icon) { Text(title) }
+    }
+
+    private func badge<Title: View>(color: Color, icon: String, @ViewBuilder title: () -> Title) -> some View {
+        Label { title() } icon: { Image(systemName: icon) }.font(.system(size: 11)).lineLimit(1)
             .foregroundStyle(color).padding(.horizontal, 7).padding(.vertical, 3).background(
                 color.opacity(0.1),
                 in: Capsule(),

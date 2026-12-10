@@ -213,7 +213,7 @@ struct AddDestinationView: View {
                     L10n.text("Arrival date"),
                     date: $editor.draft.arrivalDate,
                     earliestDate: max(
-                        Calendar.current.startOfDay(for: Date()),
+                        editor.earliestArrivalDate,
                         editor.arrivalLimits.earliest ?? .distantPast,
                     ),
                     latestDate: editor.arrivalLimits.latest ?? .distantFuture,
@@ -223,7 +223,7 @@ struct AddDestinationView: View {
                     L10n.text("Departure date"),
                     date: $editor.draft.departureDate,
                     earliestDate: max(
-                        Calendar.current.startOfDay(for: Date()),
+                        editor.earliestDepartureDate,
                         editor.departureLimits.earliest ?? .distantPast,
                     ),
                     latestDate: editor.departureLimits.latest ?? .distantFuture,

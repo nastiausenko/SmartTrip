@@ -3,6 +3,7 @@ import SwiftUI
 struct ChecklistsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.packingListGenerationService) private var packingService
+    @Environment(\.itineraryRepository) private var itineraryRepository
     @State private var pendingAddition: PackingListAdditionResult?
     @State private var savedAddition: PackingListAdditionResult?
     @State private var generationModel: PackingListGenerationViewModel?
@@ -48,7 +49,7 @@ struct ChecklistsView: View {
                         .buttonStyle(.plain)
                         .contextMenu {
                             Button(L10n.text("Edit"), systemImage: "pencil") { editing = checklist }
-                            Button(L10n.text("Delete"), systemImage: "trash", role: .destructive) {
+                            Button(L10n.text(checklist.type == .packing ? "Clear checklist" : "Delete"), systemImage: "trash", role: .destructive) {
                                 deleting = checklist
                             }.foregroundStyle(.red).tint(.red)
                         }
@@ -109,7 +110,7 @@ struct ChecklistsView: View {
         }
         .sheet(item: $editing) { checklist in ChecklistForm(draft: checklist, onSave: model.save) }
         .confirmationDialog(
-            L10n.text("Delete checklist?"),
+            L10n.text(deleting?.type == .packing ? "Clear packing list?" : "Delete checklist?"),
             isPresented: Binding(get: { deleting != nil }, set: {
                 if !$0 {
                     deleting = nil
@@ -118,7 +119,7 @@ struct ChecklistsView: View {
             titleVisibility: .visible,
         ) {
             if let deleting {
-                Button(L10n.format("Delete %@", String(describing: deleting.name)), role: .destructive) {
+                Button(deleting.type == .packing ? L10n.text("Clear checklist") : L10n.format("Delete %@", String(describing: deleting.name)), role: .destructive) {
                     model.delete(deleting); self.deleting = nil
                 }.foregroundStyle(.red).tint(.red)
             }
@@ -151,6 +152,8 @@ struct ChecklistsView: View {
             trip: trip,
             service: packingService,
             repository: model.repository,
+            scope: initialDestinationID.map(PackingListScope.destination) ?? .trip,
+            itineraryRepository: itineraryRepository,
         )
         generation.targetChecklistID = checklistID
         generationModel = generation
@@ -168,7 +171,7 @@ struct ChecklistsView: View {
                 .frame(width: 56, height: 64).background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top) {
-                    Text(checklist.name).font(.system(size: 18, weight: .bold)).foregroundStyle(TripStyle.ink)
+                    Text(ChecklistPresentation.title(checklist)).font(.system(size: 18, weight: .bold)).foregroundStyle(TripStyle.ink)
                     Spacer(minLength: 6)
                     if !items.isEmpty {
                         Text("\(done)/\(items.count)").foregroundStyle(TripStyle.secondary)

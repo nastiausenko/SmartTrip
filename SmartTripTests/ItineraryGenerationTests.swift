@@ -366,6 +366,8 @@ import XCTest
 @MainActor private struct UnusedPacking: PackingListGenerationService {
     func generate(
         for _: TripPlan,
+        scope _: PackingListScope,
+        plannedActivities _: [UUID: [String]],
         language _: String,
         activities _: [PackingActivity],
         calendar _: Calendar,

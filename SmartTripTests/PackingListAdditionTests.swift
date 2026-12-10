@@ -1,4 +1,5 @@
 @testable import SmartTrip
+import SwiftData
 import XCTest
 
 @MainActor
@@ -73,7 +74,11 @@ final class PackingListAdditionTests: XCTestCase {
             XCTAssertEqual(ids, [bad.id])
         }
         XCTAssertEqual(try repository.fetchTrip(id: trip.id)?.checklists.first { $0.id == list.id }?.items.count, 0)
-        try repository.deleteChecklist(id: list.id, tripID: trip.id)
+        // Simulate a legacy store where the packing list was previously deleted.
+        let context = ModelContext(repository.container)
+        let record = try XCTUnwrap(context.fetch(FetchDescriptor<ChecklistRecord>()).first { $0.stableID == list.id })
+        context.delete(record)
+        try context.save()
         XCTAssertThrowsError(try repository.appendPackingItems(
             [ChecklistItem(name: "Socks")],
             tripID: trip.id,
@@ -151,7 +156,11 @@ final class PackingListAdditionTests: XCTestCase {
         let trip = TripPlan(name: "Trip")
         try repository.save(trip)
         let list = try XCTUnwrap(repository.fetchTrip(id: trip.id)?.checklists.first { $0.type == .packing })
-        try repository.deleteChecklist(id: list.id, tripID: trip.id)
+        // Simulate a legacy store where the packing list was previously deleted.
+        let context = ModelContext(repository.container)
+        let record = try XCTUnwrap(context.fetch(FetchDescriptor<ChecklistRecord>()).first { $0.stableID == list.id })
+        context.delete(record)
+        try context.save()
         let service = DraftService(Checklist(name: "Draft", type: .packing, items: [ChecklistItem(name: "Socks")]))
         let model = PackingListGenerationViewModel(trip: trip, service: service, repository: repository)
         model.generate(language: "en", calendar: .current)
@@ -177,6 +186,8 @@ final class PackingListAdditionTests: XCTestCase {
         init(_ draft: Checklist) { self.draft = draft }
         func generate(
             for _: TripPlan,
+            scope _: PackingListScope,
+            plannedActivities _: [UUID: [String]],
             language _: String,
             activities _: [PackingActivity],
             calendar _: Calendar,

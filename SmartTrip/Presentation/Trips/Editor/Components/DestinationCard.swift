@@ -71,7 +71,7 @@ struct DestinationCard: View {
                 .frame(width: 28, height: 28)
                 .background(TripStyle.blue, in: Circle())
 
-            Image(systemName: "mappin.and.ellipse").font(.title3).foregroundStyle(TripStyle.blue)
+            DestinationIcon()
 
             VStack(alignment: .leading, spacing: 5) {
                 GeographicName(query: .destinationName(destination))

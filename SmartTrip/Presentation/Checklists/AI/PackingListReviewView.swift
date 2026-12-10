@@ -9,6 +9,10 @@ struct PackingListReviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if model.draft?.items.isEmpty == true {
+                    ContentUnavailableView(L10n.text("No new items needed"), systemImage: "checkmark.circle",
+                                           description: Text(L10n.text("Your packing list already covers this context.")))
+                }
                 HStack {
                     Text(L10n.text("Select items for your draft.")).font(.subheadline).foregroundStyle(.secondary)
                     Spacer()
@@ -23,7 +27,7 @@ struct PackingListReviewView: View {
                 }
                 ForEach(model.categories, id: \.self) { category in
                     VStack(alignment: .leading, spacing: 14) {
-                        Text(category).font(.headline)
+                        Text(ChecklistPresentation.categoryTitle(category)).font(.headline)
                         let items = model.draft?.items.filter { $0.category == category } ?? []
                         ForEach(items) { item in
                             itemRow(item)
@@ -124,7 +128,7 @@ struct PackingListReviewView: View {
             }.foregroundStyle(.primary).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(selected ? "Exclude" : "Include") \(item.name)")
+        .accessibilityLabel(L10n.format(selected ? "Exclude %@" : "Include %@", item.name))
         .accessibilityValue(selected ? L10n.text("Selected for draft") : L10n.text("Not selected"))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

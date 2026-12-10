@@ -54,6 +54,16 @@ public sealed class PackingListGenerator(ILlmClient llmClient,
 
         PackingListValidation.Validate(response, request, diagnostics);
         cancellationToken.ThrowIfCancellationRequested();
+        if (request.ExistingItems is not null)
+        {
+            var names = request.ExistingItems.Select(item => PackingListValidation.NormalizeName(item!.Name))
+                .ToHashSet(StringComparer.Ordinal);
+            response = new PackingListResponse
+            {
+                Items = response.Items.Where(item => !names.Contains(PackingListValidation.NormalizeName(item!.Name)))
+                    .ToArray(),
+            };
+        }
         return response;
     }
 }

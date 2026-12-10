@@ -43,6 +43,15 @@ internal static class PackingListValidation
             Add("destinations", "At most 20 destinations are allowed.");
         }
 
+        if (request.Scope is not (null or "trip" or "destination"))
+        {
+            Add("scope", "Use trip or destination.");
+        }
+        if (request.Scope == "destination" && destinations.Length != 1)
+        {
+            Add("destinations", "Destination scope requires exactly one destination.");
+        }
+
         HashSet<string> refs = new(StringComparer.Ordinal);
         DateOnly? firstKnown = null;
         DateOnly? lastKnown = null;
@@ -70,6 +79,12 @@ internal static class PackingListValidation
             if (!ValidText(destination.Country, 100))
             {
                 Add(field + ".country", "Country is required (maximum 100 characters).");
+            }
+
+            var planned = destination.PlannedActivities ?? [];
+            if (planned.Length > 60 || planned.Any(value => !ValidText(value, 100)))
+            {
+                Add(field + ".plannedActivities", "Use at most 60 activity titles, each up to 100 characters.");
             }
 
             foreach ((string? value, string name) in new[]
@@ -110,6 +125,23 @@ internal static class PackingListValidation
             end.DayNumber - start.DayNumber + 1 > PackingListContract.MaxDays)
         {
             Add("destinations", "The known route date span cannot exceed 366 days.");
+        }
+
+        var existingItems = request.ExistingItems ?? [];
+        if (existingItems.Length > 300)
+        {
+            Add("existingItems", "At most 300 existing packing items are allowed.");
+        }
+        for (int i = 0; i < existingItems.Length; i++)
+        {
+            var item = existingItems[i];
+            if (item is null || !ValidText(item.Name, 100) || !ValidText(item.Category, 100) || item.Quantity is <= 0 ||
+                item.DestinationRefs is null || item.DestinationRefs.Length > refs.Count ||
+                item.DestinationRefs.Any(reference => reference is null || !refs.Contains(reference)) ||
+                item.DestinationRefs.Distinct(StringComparer.Ordinal).Count() != item.DestinationRefs.Length)
+            {
+                Add($"existingItems[{i}]", "Invalid existing packing item or destination refs.");
+            }
         }
 
         string?[] activities = request.Activities ?? [];
@@ -205,7 +237,8 @@ internal static class PackingListValidation
 
     internal static void Validate(PackingListResponse response, PackingListRequest request, ILogger? diagnostics = null)
     {
-        if (response.Items is not { Length: > 0 and <= PackingListContract.MaxItems })
+        if (response.Items is null || response.Items.Length > PackingListContract.MaxItems ||
+            (response.Items.Length == 0 && request.ExistingItems is null))
         {
             Invalid("item_count", diagnostics);
         }
@@ -246,8 +279,7 @@ internal static class PackingListValidation
                 Invalid("destination_refs", diagnostics);
             }
 
-            if (!names.Add(string.Concat(item.Name.Normalize(NormalizationForm.FormKC).Where(char.IsLetterOrDigit))
-                .ToUpperInvariant()))
+            if (!names.Add(NormalizeName(item.Name)))
             {
                 Invalid("duplicate_name", diagnostics);
             }
@@ -262,6 +294,9 @@ internal static class PackingListValidation
             }
         }
     }
+
+    internal static string NormalizeName(string name) =>
+        string.Concat(name.Normalize(NormalizationForm.FormKC).Where(char.IsLetterOrDigit)).ToUpperInvariant();
 
     private static bool ValidText(string? value, int maxLength)
     {

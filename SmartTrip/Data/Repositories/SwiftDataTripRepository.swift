@@ -137,8 +137,22 @@ final class SwiftDataTripRepository: TripRepository {
                 }
             }
             for checklist in try checklistRecords(tripID: trip.id, in: context) {
+                var removedItems: [ChecklistItemRecord] = []
                 for item in checklist.items where !item.isGeneral {
-                    item.destinationIDs.removeAll { !retainedIDs.contains($0) }
+                    let remainingIDs = item.destinationIDs.filter { retainedIDs.contains($0) }
+                    guard remainingIDs != item.destinationIDs else { continue }
+                    if remainingIDs.isEmpty {
+                        removedItems.append(item)
+                    } else {
+                        item.destinationIDs = remainingIDs
+                    }
+                }
+                if !removedItems.isEmpty {
+                    let removedItemIDs = Set(removedItems.map(\.stableID))
+                    checklist.items.removeAll { removedItemIDs.contains($0.stableID) }
+                    for item in removedItems {
+                        context.delete(item)
+                    }
                 }
             }
             try reconcileBudget(tripID: trip.id, destinationIDs: Set(trip.destinations.map(\.id)), context: context)

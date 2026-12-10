@@ -10,6 +10,8 @@ namespace SmartTrip.Api.Features.PackingList;
 public sealed class PackingListRequest
 {
     public string? Language { get; init; }
+    public string? Scope { get; init; }
+    public PackingExistingItem?[]? ExistingItems { get; init; }
     public int? DurationDays { get; init; }
     public PackingDestination?[]? Destinations { get; init; }
     public PackingWeather?[]? Weather { get; init; }
@@ -24,6 +26,17 @@ public sealed class PackingDestination
     public string? Country { get; init; }
     public string? ArrivalDate { get; init; }
     public string? DepartureDate { get; init; }
+    public string?[]? PlannedActivities { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed class PackingExistingItem
+{
+    public required string Name { get; init; }
+    public required string Category { get; init; }
+    public int? Quantity { get; init; }
+    public required bool IsCompleted { get; init; }
+    public required string?[] DestinationRefs { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

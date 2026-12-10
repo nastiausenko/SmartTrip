@@ -63,21 +63,31 @@ struct PackingListGenerationSheet: View {
     }
 
     private var tripContext: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(model.trip.name).font(.headline)
-            if !model.trip.destinations.isEmpty {
-                Label(model.trip.destinations.map(\.name).joined(separator: " → "), systemImage: "mappin.and.ellipse")
-                    .fixedSize(horizontal: false, vertical: true)
+        let trip = model.contextTrip
+        return VStack(alignment: .leading, spacing: 14) {
+            Text(trip?.name ?? model.trip.name).font(.headline)
+            if let trip, !trip.destinations.isEmpty {
+                Label {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        ForEach(Array(trip.destinations.enumerated()), id: \.element.id) { index, destination in
+                            GeographicName(query: .destinationName(destination))
+                            if index < trip.destinations.count - 1 { Text("→") }
+                        }
+                    }
+                } icon: {
+                    Image(systemName: "mappin.and.ellipse")
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
             let schedule = TripSchedule(calendar: calendar)
-            if let conflict = schedule.conflicts(in: model.trip).first {
+            if let trip, let conflict = schedule.conflicts(in: trip).first {
                 Label(L10n.error(conflict), systemImage: "exclamationmark.circle").foregroundStyle(.orange)
-            } else if let days = schedule.days(for: model.trip) {
+            } else if let trip, let days = schedule.days(for: trip) {
                 Label(L10n.count("%lld days", days), systemImage: "calendar")
             } else {
                 Label(L10n.text("Duration not set"), systemImage: "calendar")
             }
-            let canCheckWeather = model.trip.destinations.contains {
+            let canCheckWeather = (trip?.destinations ?? []).contains {
                 $0.coordinate?.isValid == true && $0.arrivalDate != nil && $0.departureDate != nil
             }
             Label {

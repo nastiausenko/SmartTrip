@@ -9,9 +9,11 @@ import SwiftUI
 
 struct TripDetailsStepView: View {
     @Binding var trip: TripPlan
+    var earliestStartDate: Date = Date()
+    var earliestEndDate: Date = Date()
 
     @State private var selectedPhoto: PhotosPickerItem?
-    private let coverPhotos = ["Image", "Image 1", "Image 2"]
+    private let coverPhotos = ["Image"] + (1...6).map { "Image \($0)" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -56,14 +58,14 @@ struct TripDetailsStepView: View {
                 OptionalDateField(
                     L10n.text("Start date"),
                     date: $trip.startDate,
-                    earliestDate: Calendar.current.startOfDay(for: Date()),
+                    earliestDate: earliestStartDate,
                     latestDate: TripSchedule().limits(for: .tripStart, in: trip).latest ?? .distantFuture,
                 )
                 OptionalDateField(
                     L10n.text("End date"),
                     date: $trip.endDate,
                     earliestDate: max(
-                        Calendar.current.startOfDay(for: Date()),
+                        earliestEndDate,
                         TripSchedule().limits(for: .tripEnd, in: trip).earliest ?? .distantPast,
                     ),
                 )

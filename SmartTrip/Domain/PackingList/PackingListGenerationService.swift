@@ -4,10 +4,49 @@ import Foundation
 protocol PackingListGenerationService {
     func generate(
         for trip: TripPlan,
+        scope: PackingListScope,
+        plannedActivities: [UUID: [String]],
         language: String,
         activities: [PackingActivity],
         calendar: Calendar,
     ) async throws -> Checklist
+}
+
+extension PackingListGenerationService {
+    func generate(for trip: TripPlan, language: String, activities: [PackingActivity] = [], calendar: Calendar = .current) async throws -> Checklist {
+        try await generate(for: trip, scope: .trip, plannedActivities: [:], language: language,
+                           activities: activities, calendar: calendar)
+    }
+}
+
+enum PackingListScope: Equatable {
+    case trip
+    case destination(UUID)
+
+    func context(for trip: TripPlan) throws -> TripPlan {
+        guard case let .destination(id) = self else { return trip }
+        guard let destination = trip.destinations.first(where: { $0.id == id }) else {
+            throw PackingListGenerationError.invalidContext
+        }
+        var context = trip
+        context.destinations = [destination]
+        context.startDate = destination.arrivalDate
+        context.endDate = destination.departureDate
+        return context
+    }
+
+    func existingItems(in trip: TripPlan) -> [ChecklistItem] {
+        trip.checklists.filter { $0.type == .packing }.flatMap(\.items).filter { item in
+            switch self {
+            case .trip: true
+            case let .destination(id): item.isGeneral || item.destinationIDs.contains(id)
+            }
+        }
+    }
+
+    var requestValue: String {
+        switch self { case .trip: "trip"; case .destination: "destination" }
+    }
 }
 
 enum PackingActivity: String, CaseIterable {

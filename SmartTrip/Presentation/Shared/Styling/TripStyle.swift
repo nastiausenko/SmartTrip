@@ -14,6 +14,26 @@ enum TripStyle {
     static let selectedDayAccent = Color(red: 0, green: 159.0 / 255, blue: 232.0 / 255)
     static let blue = Color(red: 0.16, green: 0.58, blue: 0.94)
 
+    static let expenseActualText = Color(red: 57.0 / 255, green: 123.0 / 255, blue: 101.0 / 255)
+    static let expenseActualBackground = Color(red: 228.0 / 255, green: 242.0 / 255, blue: 236.0 / 255)
+    static let expensePlannedText = Color(red: 121.0 / 255, green: 84.0 / 255, blue: 179.0 / 255)
+    static let expensePlannedBackground = Color(red: 240.0 / 255, green: 234.0 / 255, blue: 248.0 / 255)
+
+    enum ExpenseCategoryPalette {
+        static let accommodation = Color(red: 98.0 / 255, green: 181.0 / 255, blue: 232.0 / 255)
+        static let accommodationBackground = Color(red: 231.0 / 255, green: 243.0 / 255, blue: 252.0 / 255)
+        static let transport = Color(red: 101.0 / 255, green: 137.0 / 255, blue: 207.0 / 255)
+        static let transportBackground = Color(red: 234.0 / 255, green: 240.0 / 255, blue: 250.0 / 255)
+        static let food = Color(red: 101.0 / 255, green: 181.0 / 255, blue: 164.0 / 255)
+        static let foodBackground = Color(red: 231.0 / 255, green: 244.0 / 255, blue: 240.0 / 255)
+        static let activities = Color(red: 165.0 / 255, green: 139.0 / 255, blue: 216.0 / 255)
+        static let activitiesBackground = Color(red: 240.0 / 255, green: 234.0 / 255, blue: 249.0 / 255)
+        static let shopping = Color(red: 229.0 / 255, green: 170.0 / 255, blue: 128.0 / 255)
+        static let shoppingBackground = Color(red: 252.0 / 255, green: 240.0 / 255, blue: 231.0 / 255)
+        static let other = Color(red: 155.0 / 255, green: 170.0 / 255, blue: 192.0 / 255)
+        static let otherBackground = Color(red: 237.0 / 255, green: 241.0 / 255, blue: 246.0 / 255)
+    }
+
     static let aiGradient = LinearGradient(
         colors: [blue, .purple],
         startPoint: .topLeading,

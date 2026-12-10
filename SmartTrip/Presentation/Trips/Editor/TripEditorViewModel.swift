@@ -15,6 +15,11 @@ final class TripEditorViewModel {
         self.onSave = onSave
     }
 
+    private var originalRange: (start: Date?, end: Date?) { TripSchedule().availableRange(for: original) }
+
+    var earliestStartDate: Date { TripSchedule().earliestEditableDate(original: originalRange.start) }
+    var earliestEndDate: Date { TripSchedule().earliestEditableDate(original: originalRange.end) }
+
     var canSave: Bool {
         !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -67,8 +72,8 @@ final class TripEditorViewModel {
         }
         do {
             let schedule = TripSchedule()
-            try schedule.validateEditedDate(trip.startDate, original: original.startDate)
-            try schedule.validateEditedDate(trip.endDate, original: original.endDate)
+            try schedule.validateEditedDate(trip.startDate, original: originalRange.start)
+            try schedule.validateEditedDate(trip.endDate, original: originalRange.end)
             for destination in trip.destinations {
                 let previous = original.destinations.first { $0.id == destination.id }
                 try schedule.validateEditedDate(destination.arrivalDate, original: previous?.arrivalDate)

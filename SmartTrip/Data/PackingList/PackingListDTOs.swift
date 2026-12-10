@@ -6,6 +6,16 @@ struct PackingListRequestDTO: Encodable {
     let destinations: [PackingDestinationDTO]
     var weather: [PackingWeatherDTO]?
     let activities: [String]?
+    let scope: String
+    let existingItems: [PackingExistingItemDTO]
+}
+
+struct PackingExistingItemDTO: Encodable {
+    let name: String
+    let category: String
+    let quantity: Int?
+    let isCompleted: Bool
+    let destinationRefs: [String]
 }
 
 struct PackingDestinationDTO: Encodable {
@@ -14,6 +24,7 @@ struct PackingDestinationDTO: Encodable {
     let country: String
     let arrivalDate: String?
     let departureDate: String?
+    var plannedActivities: [String]? = nil
 }
 
 struct PackingWeatherDTO: Encodable {

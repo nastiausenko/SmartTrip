@@ -8,9 +8,36 @@ extension EnvironmentValues {
 }
 
 extension ExpenseCategory {
+    var icon: String {
+        switch self {
+        case .accommodation: "bed.double"
+        case .transport: "tram"
+        case .food: "fork.knife"
+        case .activities: "ticket"
+        case .shopping: "bag"
+        case .other: "ellipsis.circle"
+        }
+    }
+
     var color: Color {
         switch self {
-        case .accommodation: .blue; case .transport: .green; case .food: .purple; case .activities: .pink; case .shopping: .orange; case .other: .gray
+        case .accommodation: TripStyle.ExpenseCategoryPalette.accommodation
+        case .transport: TripStyle.ExpenseCategoryPalette.transport
+        case .food: TripStyle.ExpenseCategoryPalette.food
+        case .activities: TripStyle.ExpenseCategoryPalette.activities
+        case .shopping: TripStyle.ExpenseCategoryPalette.shopping
+        case .other: TripStyle.ExpenseCategoryPalette.other
+        }
+    }
+
+    var iconBackground: Color {
+        switch self {
+        case .accommodation: TripStyle.ExpenseCategoryPalette.accommodationBackground
+        case .transport: TripStyle.ExpenseCategoryPalette.transportBackground
+        case .food: TripStyle.ExpenseCategoryPalette.foodBackground
+        case .activities: TripStyle.ExpenseCategoryPalette.activitiesBackground
+        case .shopping: TripStyle.ExpenseCategoryPalette.shoppingBackground
+        case .other: TripStyle.ExpenseCategoryPalette.otherBackground
         }
     }
 }
@@ -50,6 +77,7 @@ struct BudgetView: View {
     var destinationID: UUID?
     var general = false
     var expensesOnly = false
+    @Environment(\.calendar) private var calendar
     @Environment(\.budgetRepository) private var repository
     @Environment(\.exchangeRateService) private var exchange
     @Environment(\.placesRepository) private var placesRepository
@@ -73,53 +101,68 @@ struct BudgetView: View {
         .map { $0.formatted(.currency(code: model.state.currency).locale(L10n.locale)) } ?? L10n.text("Not set")
     }
 
+    private var pageHeader: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Group {
+                if expensesOnly {
+                    Text(L10n.text("All expenses"))
+                } else if let destination = trip.destinations.first(where: { $0.id == destinationID }) {
+                    GeographicName(query: .destinationName(destination))
+                } else {
+                    Text(L10n.text(general ? "General" : "Budget"))
+                }
+            }
+            .font(.largeTitle.bold())
+            Text(trip.name + " · " + TripDateFormatting.range(start: trip.startDate, end: trip.endDate))
+                .foregroundStyle(TripStyle.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     var body: some View {
         Group {
             if expensesOnly {
-                List { expensesSection }
-                    .listStyle(.plain).scrollContentBackground(.hidden)
-                    .navigationTitle(L10n.text("All expenses"))
+                List {
+                    pageHeader
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                    expensesSection
+                }
+                .listStyle(.insetGrouped)
+                .listSectionSpacing(16)
+                .scrollContentBackground(.hidden)
+                .safeAreaPadding(.bottom, 80)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
-                        Text(
-                            destinationID.flatMap { id in
-                                trip.destinations.first { $0.id == id }?.name
-                            } ??
-                                (expensesOnly ? L10n.text("All expenses") : general ? L10n.text("General") : L10n
-                                    .text("Budget")),
-                        )
-                        .font(.largeTitle.bold())
-                        Text(trip.name + " · " + TripDateFormatting.range(start: trip.startDate, end: trip.endDate))
-                            .foregroundStyle(TripStyle.secondary)
-                        if expensesOnly {
-                            expensesSection
-                        } else {
-                            summary
-                            if destinationID == nil, !general {
-                                destinations; categories
-                            }
-                            NavigationLink {
-                                BudgetView(
-                                    trip: trip,
-                                    destinationID: destinationID,
-                                    general: general,
-                                    expensesOnly: true,
-                                )
-                            } label: {
-                                HStack {
-                                    Label(
-                                        L10n.text("All expenses"),
-                                        systemImage: "chart.bar",
-                                    ); Spacer(); Text("\(expenses.count)"); Image(systemName: "chevron.right")
-                                }
-                                .padding(18).background(.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
-                            }.buttonStyle(.plain)
+                        pageHeader
+                        summary
+                        if destinationID == nil, !general {
+                            destinations; categories
                         }
+                        NavigationLink {
+                            BudgetView(
+                                trip: trip,
+                                destinationID: destinationID,
+                                general: general,
+                                expensesOnly: true,
+                            )
+                        } label: {
+                            HStack {
+                                Label(L10n.text("All expenses"), systemImage: "chart.bar")
+                                Spacer()
+                                Text("\(expenses.count)")
+                                Image(systemName: "chevron.right")
+                            }
+                            .padding(18).background(.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
+                        }.buttonStyle(.plain)
                     }.padding(16).padding(.bottom, 80)
                 }
             }
         }
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
         .background(TripStyle.background).foregroundStyle(TripStyle.ink).tint(TripStyle.blue)
         .toolbar {
             Button(L10n.text("Set budget"), systemImage: "slider.horizontal.3") { showSettings = true }
@@ -220,59 +263,68 @@ struct BudgetView: View {
             Text(L10n.text("Budget by destination")).font(.title3.bold())
             ForEach(trip.destinations) { destination in
                 NavigationLink { BudgetView(trip: trip, destinationID: destination.id) } label: {
-                    HStack {
-                        Group {
-                            if let asset = destination.coverAssetName {
-                                Image(asset).resizable().scaledToFill()
-                            } else {
-                                Image(systemName: "mappin.circle").font(.title)
-                            }
-                        }.frame(
-                            width: 52,
-                            height: 52,
-                        ).clipped().background(TripStyle.panel).clipShape(RoundedRectangle(cornerRadius: 10))
-                        VStack(alignment: .leading) {
-                            GeographicName(query: .destinationName(destination)).bold()
-                            let sum = model.state.summary(destinationID: destination.id)
-                            Text(L10n.format(
-                                "%@ spent · %@ planned",
-                                String(describing: money(sum.spent)),
-                                String(describing: money(sum.planned)),
-                            )).font(.caption)
-                            if let limit = sum.limit, limit > 0 {
-                                ProgressView(value: min(
-                                    NSDecimalNumber(decimal: sum.spent / limit).doubleValue,
-                                    1,
-                                ))
-                            }
-                        }
-                        Spacer(); Text(money(model.state.destinationLimits[destination.id])).font(.caption)
+                    destinationBudgetRow(icon: "mappin.and.ellipse",
+                                         summary: model.state.summary(destinationID: destination.id),
+                                         limit: model.state.destinationLimits[destination.id]) {
+                        GeographicName(query: .destinationName(destination))
                     }
                 }
+                .buttonStyle(.plain)
+                Divider().overlay(TripStyle.panel)
             }
             NavigationLink { BudgetView(trip: trip, general: true) } label: {
-                HStack {
-                    Image(systemName: "airplane").frame(width: 52, height: 52).background(
-                        TripStyle.panel,
-                        in: RoundedRectangle(cornerRadius: 10),
-                    )
-                    VStack(alignment: .leading) {
-                        Text(L10n.text("General")).bold()
-                        let general = model.state.summary(general: true)
-                        Text(L10n.format(
-                            "%@ spent · %@ planned",
-                            String(describing: money(general.spent)),
-                            String(describing: money(general.planned)),
-                        )).font(.caption)
-                    }
-                    Spacer(); Image(systemName: "chevron.right")
+                destinationBudgetRow(icon: "airplane", summary: model.state.summary(general: true),
+                                     limit: nil, showsLimit: false) {
+                    Text(L10n.text("General"))
                 }
             }
+            .buttonStyle(.plain)
             if let limit = model.state.limit {
                 let allocated = model.state.destinationLimits.values.reduce(0,+)
                 row(L10n.text("Unallocated before general expenses"), limit - allocated)
             }
         }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 20)).tripShadow()
+    }
+
+    private func destinationBudgetRow<Title: View>(
+        icon: String, summary: BudgetTotals, limit: Decimal?, showsLimit: Bool = true,
+        @ViewBuilder title: () -> Title
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.title3)
+                    .foregroundStyle(TripStyle.blue)
+                    .frame(width: 26, height: 30)
+                VStack(alignment: .leading, spacing: 6) {
+                    title().font(.system(size: 15, weight: .semibold)).foregroundStyle(TripStyle.ink)
+                    Text(L10n.format("%@ spent · %@ planned", money(summary.spent), money(summary.planned)))
+                        .font(.caption).foregroundStyle(TripStyle.secondary)
+                }
+                Spacer(minLength: 8)
+                if showsLimit {
+                    if let limit {
+                        Text(money(limit)).font(.caption).foregroundStyle(TripStyle.ink)
+                    } else {
+                        Text(L10n.text("Not set"))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(TripStyle.secondary)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .background(TripStyle.background, in: Capsule())
+                    }
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(TripStyle.secondary)
+            }
+            if let limit, limit > 0 {
+                ProgressView(value: min(max(NSDecimalNumber(decimal: summary.spent / limit).doubleValue, 0), 1))
+                    .tint(summary.spent > limit ? .orange : TripStyle.blue)
+                    .controlSize(.small)
+                    .padding(.leading, 38)
+            }
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
     }
 
     private var categories: some View {
@@ -300,18 +352,12 @@ struct BudgetView: View {
                             +,
                         )
                     HStack {
-                        Circle().fill(item.color)
-                            .frame(
-                                width: 8,
-                                height: 8,
-                            ); Text(
-                                L10n
-                                    .text(
-                                        item
-                                            .rawValue,
-                                    ),
-                            ); Spacer(); Text(money(sum)); Text((NSDecimalNumber(decimal: sum / totals.spent)
-                                    .doubleValue).formatted(.percent.precision(.fractionLength(0)).locale(L10n.locale)))
+                        BudgetCategoryIcon(category: item, compact: true)
+                        Text(L10n.text(item.rawValue))
+                        Spacer()
+                        Text(money(sum))
+                        Text((NSDecimalNumber(decimal: sum / totals.spent).doubleValue)
+                            .formatted(.percent.precision(.fractionLength(0)).locale(L10n.locale)))
                     }
                     .font(.caption)
                 }
@@ -322,80 +368,133 @@ struct BudgetView: View {
         ).tripShadow()
     }
 
-    private var expensesSection: some View {
-        Section {
-            Text(L10n.text("All expenses")).font(.title3.bold())
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
+    private var expenseGroups: [(date: Date, items: [BudgetExpense])] {
+        Dictionary(grouping: expenses) { calendar.startOfDay(for: $0.date) }
+            .map { (date: $0.key, items: $0.value) }
+            .sorted { $0.date > $1.date }
+    }
+
+    private func filterLabel<Title: View>(active: Bool, @ViewBuilder title: () -> Title) -> some View {
+        HStack(spacing: 6) {
+            title().lineLimit(1)
+            Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
+        }
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(active ? TripStyle.selectedDayText : TripStyle.ink)
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(active ? TripStyle.selectedDayBackground : Color.white, in: Capsule())
+        .overlay(Capsule().strokeBorder(active ? TripStyle.blue.opacity(0.3) : Color.white, lineWidth: 1))
+        .tripShadow()
+    }
+
+    private var expenseFilters: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Menu {
                     Picker(L10n.text("Destination"), selection: $scope) {
                         Text(L10n.text("All destinations")).tag(BudgetDestinationFilter.all)
                         Text(L10n.text("General")).tag(BudgetDestinationFilter.general)
-                        ForEach(trip.destinations) { Text($0.name).tag(BudgetDestinationFilter.destination($0.id)) }
-                    }
-                    Picker(L10n.text("Category"), selection: $category) {
-                        Text(L10n.text("All categories"))
-                            .tag(ExpenseCategory?.none); ForEach(ExpenseCategory.allCases) {
-                                Text(L10n.text($0.rawValue)).tag(Optional($0))
+                        ForEach(trip.destinations) { destination in
+                            GeographicName(query: .destinationName(destination))
+                                .tag(BudgetDestinationFilter.destination(destination.id))
+                        }
+                    }.pickerStyle(.inline)
+                } label: {
+                    filterLabel(active: scope != .all) {
+                        switch scope {
+                        case .all: Text(L10n.text("Destination"))
+                        case .general: Text(L10n.text("General"))
+                        case let .destination(id):
+                            if let destination = trip.destinations.first(where: { $0.id == id }) {
+                                GeographicName(query: .destinationName(destination))
                             }
+                        }
                     }
+                }
+                Menu {
+                    Picker(L10n.text("Category"), selection: $category) {
+                        Text(L10n.text("All categories")).tag(ExpenseCategory?.none)
+                        ForEach(ExpenseCategory.allCases) {
+                            Label(L10n.text($0.rawValue), systemImage: $0.icon).tag(Optional($0))
+                        }
+                    }.pickerStyle(.inline)
+                } label: {
+                    filterLabel(active: category != nil) { Text(L10n.text(category?.rawValue ?? "Category")) }
+                }
+                Menu {
                     Picker(L10n.text("Status"), selection: $status) {
-                        Text(L10n.text("All statuses")).tag(ExpenseStatus?.none); ForEach(
-                            ExpenseStatus.allCases,
-                            id: \.self,
-                        ) { Text(L10n.text($0.rawValue.capitalized)).tag(Optional($0)) }
-                    }
-                }.buttonStyle(.bordered).buttonBorderShape(.capsule)
-            }
-            if expenses
-                .isEmpty
-            {
-                Text(L10n.text("No expenses. Add your first expense.")).foregroundStyle(TripStyle.secondary)
-            }
-            ForEach(expenses) { expense in
-                Button { expenseEditor = BudgetExpenseDraft(expense: expense) } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(expense.name)
-                                .bold(); Spacer(); Text(
-                                    expense.amount
-                                        .formatted(.currency(code: expense.currency).locale(L10n.locale)),
-                                )
+                        Text(L10n.text("All statuses")).tag(ExpenseStatus?.none)
+                        ForEach(ExpenseStatus.allCases, id: \.self) {
+                            Text(L10n.text($0.rawValue.capitalized)).tag(Optional($0))
                         }
-                        Text(
-                            "\(L10n.text(expense.category.rawValue)) · \(L10n.text(expense.status.rawValue.capitalized)) · \(expense.date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(L10n.locale)))",
-                        )
-                        .font(.caption)
-                        if let date = expense.rateDate, let rate = expense.rate {
-                            Text(L10n.format(
-                                "Rate %@ · %@",
-                                String(describing: rate.formatted(.number.locale(L10n.locale))),
-                                String(describing: date),
-                            )).font(.caption2)
+                    }.pickerStyle(.inline)
+                } label: {
+                    filterLabel(active: status != nil) { Text(L10n.text(status?.rawValue.capitalized ?? "Status")) }
+                }
+            }.buttonStyle(.plain).padding(.vertical, 4)
+        }
+    }
+
+    @ViewBuilder private var expensesSection: some View {
+        expenseFilters
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        if expenses.isEmpty {
+            Text(L10n.text("No expenses. Add your first expense."))
+                .foregroundStyle(TripStyle.secondary)
+                .listRowBackground(Color.white)
+        }
+        ForEach(expenseGroups, id: \.date) { group in
+            Section {
+                ForEach(group.items) { expense in
+                    expenseRow(expense)
+                        .listRowBackground(Color.white)
+                        .listRowSeparatorTint(TripStyle.panel)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            Button(L10n.text("Delete"), role: .destructive) {
+                                guard let repository else { return }
+                                var next = model.state
+                                next.expenses.removeAll { $0.id == expense.id }
+                                _ = model.save(next, repository: repository, tripID: trip.id)
+                            }.tint(.red)
                         }
-                        if expense
-                            .converted(to: model.state.currency) ==
-                            nil
-                        {
-                            Text(L10n.text("Rate unavailable — excluded")).foregroundStyle(.orange).font(.caption)
-                        }
-                    }.foregroundStyle(TripStyle.ink)
-                }.buttonStyle(.plain)
-                    .accessibilityLabel(L10n.format("Edit expense: %@", String(describing: expense.name)))
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        Button(L10n.text("Delete"), role: .destructive) {
-                            guard let repository
-                            else {
-                                return
-                            }; var next = model.state; next.expenses
-                                .removeAll { $0.id == expense.id }; _ = model.save(
-                                    next,
-                                    repository: repository,
-                                    tripID: trip.id,
-                                )
-                        }.foregroundStyle(.red).tint(.red)
-                    }
+                }
+            } header: {
+                Text(group.date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(L10n.locale)))
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(TripStyle.secondary)
+                    .textCase(nil)
             }
         }
+    }
+
+    private func expenseRow(_ expense: BudgetExpense) -> some View {
+        Button { expenseEditor = BudgetExpenseDraft(expense: expense) } label: {
+            HStack(alignment: .center, spacing: 12) {
+                BudgetCategoryIcon(category: expense.category)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(expense.name).font(.system(size: 15, weight: .semibold))
+                    Text(L10n.text(expense.category.rawValue)).font(.caption).foregroundStyle(TripStyle.secondary)
+                    if let date = expense.rateDate, let rate = expense.rate {
+                        Text(L10n.format("Rate %@ · %@", rate.formatted(.number.locale(L10n.locale)), date))
+                            .font(.caption2).foregroundStyle(TripStyle.secondary)
+                    }
+                    if expense.converted(to: model.state.currency) == nil {
+                        Text(L10n.text("Rate unavailable — excluded")).foregroundStyle(.orange).font(.caption)
+                    }
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 6) {
+                    Text(expense.amount.formatted(.currency(code: expense.currency).locale(L10n.locale)))
+                        .font(.system(size: 15, weight: .semibold))
+                    ExpenseStatusBadge(status: expense.status)
+                }
+            }
+            .foregroundStyle(TripStyle.ink).padding(.vertical, 6)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.format("Edit expense: %@", expense.name))
     }
 
     private var settings: some View {
@@ -417,6 +516,33 @@ struct BudgetView: View {
             }
             return model.save(next, repository: repository, tripID: trip.id)
         }
+    }
+}
+
+private struct BudgetCategoryIcon: View {
+    let category: ExpenseCategory
+    var compact = false
+
+    var body: some View {
+        Image(systemName: category.icon)
+            .font(.system(size: compact ? 15 : 21))
+            .foregroundStyle(category.color)
+            .frame(width: compact ? 30 : 44, height: compact ? 30 : 44)
+            .background(category.iconBackground, in: RoundedRectangle(cornerRadius: compact ? 10 : 14))
+            .accessibilityHidden(true)
+    }
+}
+
+private struct ExpenseStatusBadge: View {
+    let status: ExpenseStatus
+
+    var body: some View {
+        Text(L10n.text(status.rawValue.capitalized))
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(status == .actual ? TripStyle.expenseActualText : TripStyle.expensePlannedText)
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background(status == .actual ? TripStyle.expenseActualBackground : TripStyle.expensePlannedBackground,
+                        in: Capsule())
     }
 }
 
@@ -490,7 +616,10 @@ struct ExpenseForm: View {
             HStack(alignment: .top, spacing: 12) {
                 Picker(L10n.text("Destination"), selection: $destination) {
                     Text(L10n.text("General"))
-                        .tag(UUID?.none); ForEach(destinations) { Text($0.name).tag(Optional($0.id)) }
+                        .tag(UUID?.none)
+                    ForEach(destinations) { destination in
+                        GeographicName(query: .destinationName(destination)).tag(Optional(destination.id))
+                    }
                 }
                 .onChange(of: destination) {
                     if let selected = places.first(where: { $0.id == place }),

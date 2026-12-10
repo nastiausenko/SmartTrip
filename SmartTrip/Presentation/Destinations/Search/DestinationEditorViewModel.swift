@@ -47,6 +47,8 @@ final class DestinationEditorViewModel {
     }
 
     var dateConflictMessage: String? { scheduleConflict?.localizedDescription }
+    var earliestArrivalDate: Date { TripSchedule().earliestEditableDate(original: original?.arrivalDate) }
+    var earliestDepartureDate: Date { TripSchedule().earliestEditableDate(original: original?.departureDate) }
     var arrivalLimits: TripSchedule.DateLimits { TripSchedule().limits(for: .arrival(draft.id), in: scheduleTrip) }
     var departureLimits: TripSchedule.DateLimits { TripSchedule().limits(for: .departure(draft.id), in: scheduleTrip) }
 

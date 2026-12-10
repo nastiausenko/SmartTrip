@@ -22,6 +22,11 @@ struct TripSchedule {
         let latest: Date?
     }
 
+    func earliestEditableDate(original: Date?, now: Date = Date()) -> Date {
+        let today = calendar.startOfDay(for: now)
+        return min(today, original.map(calendar.startOfDay) ?? today)
+    }
+
     func validateEditedDate(_ date: Date?, original: Date?, now: Date = Date()) throws {
         guard let date, original.map({ calendar.isDate($0, inSameDayAs: date) }) != true else {
             return

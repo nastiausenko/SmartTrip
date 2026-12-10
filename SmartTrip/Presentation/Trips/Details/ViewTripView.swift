@@ -38,6 +38,7 @@ struct ViewTripView: View {
                         .map {
                             var copy = $0; copy.name = geographicNames.name(.destinationName($0)); return copy
                         },
+                    showsFrame: false,
                 )
                 additionalDetails
             }

@@ -5,6 +5,14 @@ struct ChecklistForm: View {
     @State var draft: Checklist
     let onSave: (Checklist) throws -> Void
     @State private var error: String?
+    private let isPackingList: Bool
+
+    init(draft: Checklist, onSave: @escaping (Checklist) throws -> Void) {
+        _draft = State(initialValue: draft)
+        self.onSave = onSave
+        isPackingList = draft.type == .packing
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -12,7 +20,7 @@ struct ChecklistForm: View {
                 TextField(L10n.text("Description"), text: $draft.description, axis: .vertical)
                 Picker(L10n.text("Type"), selection: $draft.type) {
                     ForEach(ChecklistType.allCases) { type in Label(type.title, systemImage: type.icon).tag(type) }
-                }
+                }.disabled(isPackingList)
             }
             .navigationTitle(L10n.text("Checklist"))
             .navigationBarTitleDisplayMode(.inline)
@@ -84,7 +92,6 @@ struct ChecklistItemForm: View {
                     if !draft.isGeneral {
                         ForEach(destinations) { destination in
                             Toggle(
-                                destination.name,
                                 isOn: Binding(get: { draft.destinationIDs.contains(destination.id) }, set: { selected in
                                     if selected {
                                         draft.destinationIDs.append(destination.id)
@@ -92,7 +99,9 @@ struct ChecklistItemForm: View {
                                         draft.destinationIDs.removeAll { $0 == destination.id }
                                     }
                                 }),
-                            )
+                            ) {
+                                GeographicName(query: .destinationName(destination))
+                            }
                         }
                         if draft.destinationIDs.isEmpty {
                             Text(

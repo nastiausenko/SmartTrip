@@ -72,12 +72,16 @@ private struct SessionPackingService: PackingListGenerationService {
     let lifetime: SessionLifetime
     func generate(
         for trip: TripPlan,
+        scope: PackingListScope,
+        plannedActivities: [UUID: [String]],
         language: String,
         activities: [PackingActivity],
         calendar: Calendar,
     ) async throws -> Checklist {
         try await lifetime.run { try await base.generate(
             for: trip,
+            scope: scope,
+            plannedActivities: plannedActivities,
             language: language,
             activities: activities,
             calendar: calendar,
