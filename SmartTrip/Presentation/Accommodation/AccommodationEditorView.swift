@@ -1,22 +1,9 @@
 import SwiftUI
 
-private struct AccommodationRepositoryKey: EnvironmentKey {
-    static let defaultValue: (any AccommodationRepository)? = nil
-}
-
-private struct AccommodationSearchServiceKey: EnvironmentKey {
-    static let defaultValue: (any AccommodationSearchService)? = nil
-}
-
 extension EnvironmentValues {
-    var accommodationRepository: (any AccommodationRepository)? {
-        get { self[AccommodationRepositoryKey.self] }
-        set { self[AccommodationRepositoryKey.self] = newValue }
-    }
-    var accommodationSearchService: (any AccommodationSearchService)? {
-        get { self[AccommodationSearchServiceKey.self] }
-        set { self[AccommodationSearchServiceKey.self] = newValue }
-    }
+    @Entry var accommodationRepository: any AccommodationRepository?
+
+    @Entry var accommodationSearchService: any AccommodationSearchService? = nil
 }
 
 struct AccommodationEditorView: View {
@@ -26,46 +13,46 @@ struct AccommodationEditorView: View {
     let searchService: any AccommodationSearchService
     let destinationCoordinate: GeographicCoordinate?
     let onSave: () -> Void
+    var destination: DestinationPlan? = nil
+    var fallbackImage: UIImage? = nil
+    @Environment(\.placeEnrichmentRepository) private var enrichment
     @State private var retry = 0
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text(model.accommodation == nil ? "Add Accommodation" : "Edit Accommodation")
-                        .font(.system(size: 26, weight: .bold))
-                    Text("Search for accommodation within 30 km of this destination, then confirm its details.")
-                        .font(.system(size: 15)).foregroundStyle(TripStyle.secondary)
-                    SearchBar(placeholder: "Search accommodation", text: $model.query, background: TripStyle.panel)
-                        .onSubmit { retry += 1 }
-                    if model.isSearching {
-                        ProgressView("Searching…")
-                    } else if let error = model.searchError {
-                        Text(error).font(.callout).foregroundStyle(TripStyle.secondary)
-                        Button("Retry") { retry += 1 }
-                    } else if model.hasSearched && model.results.isEmpty {
-                        Text("No accommodation found. Try another name.")
-                            .font(.callout).foregroundStyle(TripStyle.secondary)
+                    Text(model.accommodation == nil ? L10n.text("Add Accommodation") : L10n.text("Edit Accommodation"))
+                        .font(.title2.bold())
+                    Text(
+                        L10n
+                            .text(
+                                "Search for accommodation within 30 km of this destination, then confirm its details.",
+                            ),
+                    )
+                    .font(.system(size: 15)).foregroundStyle(TripStyle.secondary)
+                    SearchBar(
+                        placeholder: L10n.text("Search accommodation"),
+                        text: $model.query,
+                        focus: $searchFocused,
+                        isLoading: model.isSearching,
+                        background: .white,
+                    )
+                    .onSubmit { retry += 1 }
+                    .modifier(SearchDropdown(isPresented: searchFocused && !model.isSearching && (model.hasSearched || model.searchError != nil || !model.results.isEmpty)) {
+                        searchSuggestions
+                    })
+                    .zIndex(10)
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(L10n.text("Accommodation")).font(.headline)
+                        field(L10n.text("Name"), text: $model.name, icon: "bed.double")
+                        Divider().overlay(TripStyle.panel)
+                        field(L10n.text("Address"), text: $model.address, icon: "mappin.and.ellipse")
                     }
-                    ForEach(model.results) { candidate in
-                        Button { model.select(candidate) } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "bed.double").foregroundStyle(TripStyle.blue)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(candidate.name).font(.system(size: 15, weight: .semibold))
-                                    if let address = candidate.address {
-                                        Text(address).font(.system(size: 12)).foregroundStyle(TripStyle.secondary)
-                                    }
-                                }
-                                Spacer()
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(14)
-                            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
-                        }.buttonStyle(.plain)
-                    }
-                    field("Name", text: $model.name, icon: "bed.double")
-                    field("Address", text: $model.address, icon: "mappin.and.ellipse")
+                    .padding(16)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 20))
+                    .tripShadow()
                     if let error = model.errorMessage {
                         Text(error).font(.callout).foregroundStyle(.red)
                     }
@@ -73,11 +60,11 @@ struct AccommodationEditorView: View {
                 .padding(24)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(TripStyle.background.ignoresSafeArea())
+            .background(alignment: .top) {
+                CornerPhotoBackground(photo: destinationPhoto, fallbackImage: fallbackImage)
+            }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
+                Button(L10n.text("Cancel")) { dismiss() }
             }
             .safeAreaInset(edge: .bottom) {
                 Button {
@@ -86,16 +73,16 @@ struct AccommodationEditorView: View {
                         dismiss()
                     }
                 } label: {
-                    Text("Save Accommodation")
+                    Text(L10n.text("Save Accommodation"))
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity).frame(height: 54)
-                        .background(TripStyle.blue, in: Capsule())
+                        .background(TripStyle.blue, in: Capsule()).tripShadow()
                 }
                 .buttonStyle(.plain)
                 .disabled(!model.canSave)
                 .opacity(model.canSave ? 1 : 0.55)
-                .padding(.horizontal, 24).padding(.vertical, 12)
+                .padding(.horizontal, 16).padding(.vertical, 12)
                 .background(TripStyle.background)
             }
         }
@@ -109,9 +96,28 @@ struct AccommodationEditorView: View {
         .onDisappear { model.cancelSearch() }
     }
 
+    private var searchSuggestions: some View {
+        LocationSearchSuggestions(
+            results: model.results,
+            error: model.searchError,
+            emptyMessage: L10n.text("No accommodation found. Try another name."),
+            retry: { retry += 1 },
+            select: { candidate in
+                model.select(candidate)
+                searchFocused = false
+            }
+        )
+    }
+
+    private var destinationPhoto: PlacePhoto? {
+        guard let destination,
+              let photos = enrichment?.cachedPhotos(for: .destinationName(destination)) else { return nil }
+        return photos.primary ?? photos.additional.first
+    }
+
     private func field(_ title: String, text: Binding<String>, icon: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.system(size: 16, weight: .semibold))
+            Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(TripStyle.secondary)
             HStack(spacing: 12) {
                 Image(systemName: icon).foregroundStyle(TripStyle.blue)
                 TextField(title, text: text, axis: .vertical)
@@ -119,8 +125,7 @@ struct AccommodationEditorView: View {
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()
             }
-            .padding(16)
-            .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+            .padding(.vertical, 4)
         }
     }
 }

@@ -1,5 +1,5 @@
-import XCTest
 @testable import SmartTrip
+import XCTest
 
 @MainActor
 final class BackendHTTPClientTests: XCTestCase {
@@ -13,7 +13,7 @@ final class BackendHTTPClientTests: XCTestCase {
         return BackendHTTPClient(
             configuration: BackendConfiguration(baseURL: "http://127.0.0.1:5080"),
             session: URLSession(configuration: configuration),
-            bearerToken: { token }
+            bearerToken: { token },
         )
     }
 
@@ -27,12 +27,17 @@ final class BackendHTTPClientTests: XCTestCase {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [BackendStubProtocol.self]
         BackendStubProtocol.handler = { _ in XCTFail("Inactive session sent a request"); return nil }
-        let client = BackendHTTPClient(configuration: BackendConfiguration(baseURL: "https://example.com"),
-                                       session: URLSession(configuration: configuration), bearerToken: {
-            await withCheckedContinuation { continuation = $0 }
-        })
+        let client = BackendHTTPClient(
+            configuration: BackendConfiguration(baseURL: "https://example.com"),
+            session: URLSession(configuration: configuration),
+            bearerToken: {
+                await withCheckedContinuation { continuation = $0 }
+            },
+        )
         let request = Task { try await client.data(path: "/test") }
-        while continuation == nil { await Task.yield() }
+        while continuation == nil {
+            await Task.yield()
+        }
         client.invalidate()
         continuation?.resume(returning: "old-token")
         do { _ = try await request.value; XCTFail("Expected cancellation") }
@@ -47,14 +52,35 @@ final class BackendHTTPClientTests: XCTestCase {
         BackendStubProtocol.handler = { request in
             calls += 1
             XCTAssertEqual(request.httpMethod, "POST")
-            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), calls == 1 ? "Bearer expired" : "Bearer fresh")
-            return (401, ["Content-Type": "application/problem+json", "WWW-Authenticate": "Bearer"], Data(#"{"code":"unauthorized"}"#.utf8))
+            XCTAssertEqual(
+                request.value(forHTTPHeaderField: "Authorization"),
+                calls == 1 ? "Bearer expired" : "Bearer fresh",
+            )
+            return (
+                401,
+                ["Content-Type": "application/problem+json", "WWW-Authenticate": "Bearer"],
+                Data(#"{"code":"unauthorized"}"#.utf8),
+            )
         }
-        let client = BackendHTTPClient(configuration: BackendConfiguration(baseURL: "https://example.com"),
-            session: URLSession(configuration: configuration), bearerToken: { "expired" },
-            refreshBearerToken: { refreshes += 1; return "fresh" })
-        do { _ = try await client.data(path: "/api/v1/ai/packing-list", method: .post, body: Data("{}".utf8)); XCTFail("Expected unauthorized") }
-        catch { guard case BackendHTTPError.http(status: 401, problem: _, retryAfter: _) = error else { return XCTFail("Unexpected error") } }
+        let client = BackendHTTPClient(
+            configuration: BackendConfiguration(baseURL: "https://example.com"),
+            session: URLSession(configuration: configuration),
+            bearerToken: { "expired" },
+            refreshBearerToken: { refreshes += 1; return "fresh" },
+        )
+        do {
+            _ = try await client
+                .data(
+                    path: "/api/v1/ai/packing-list",
+                    method: .post,
+                    body: Data("{}".utf8),
+                ); XCTFail("Expected unauthorized")
+        } catch {
+            guard case BackendHTTPError.http(status: 401, problem: _, retryAfter: _) = error
+            else {
+                return XCTFail("Unexpected error")
+            }
+        }
         XCTAssertEqual(calls, 2)
         XCTAssertEqual(refreshes, 1)
     }
@@ -65,11 +91,14 @@ final class BackendHTTPClientTests: XCTestCase {
             let configuration = URLSessionConfiguration.ephemeral
             configuration.protocolClasses = [BackendStubProtocol.self]
             BackendStubProtocol.handler = { _ in calls += 1; return (status, [:], Data()) }
-            let client = BackendHTTPClient(configuration: BackendConfiguration(baseURL: "https://example.com"),
-                session: URLSession(configuration: configuration), bearerToken: { "token" },
-                refreshBearerToken: { XCTFail("Unexpected refresh"); return "fresh" })
+            let client = BackendHTTPClient(
+                configuration: BackendConfiguration(baseURL: "https://example.com"),
+                session: URLSession(configuration: configuration),
+                bearerToken: { "token" },
+                refreshBearerToken: { XCTFail("Unexpected refresh"); return "fresh" },
+            )
             do { _ = try await client.data(path: "/api/v1/ai/packing-list", method: .post); XCTFail("Expected error") }
-            catch { }
+            catch {}
             XCTAssertEqual(calls, 1)
         }
     }
@@ -88,14 +117,20 @@ final class BackendHTTPClientTests: XCTestCase {
                 var bytes = [UInt8](repeating: 0, count: 256)
                 let count = stream.read(&bytes, maxLength: bytes.count)
                 XCTAssertGreaterThan(count, 0)
-                XCTAssertEqual(try JSONDecoder().decode(Payload.self, from: Data(bytes.prefix(max(0, count)))), Payload(value: "request"))
+                XCTAssertEqual(
+                    try JSONDecoder().decode(Payload.self, from: Data(bytes.prefix(max(0, count)))),
+                    Payload(value: "request"),
+                )
             } else {
-                XCTAssertEqual(try JSONDecoder().decode(Payload.self, from: XCTUnwrap(request.httpBody)), Payload(value: "request"))
+                XCTAssertEqual(
+                    try JSONDecoder().decode(Payload.self, from: XCTUnwrap(request.httpBody)),
+                    Payload(value: "request"),
+                )
             }
             return (200, ["Content-Type": "application/json"], Data(#"{"value":"response"}"#.utf8))
         }
         let result = try await client(token: "test-token").json(
-            Payload.self, path: "/test", method: .post, body: Payload(value: "request")
+            Payload.self, path: "/test", method: .post, body: Payload(value: "request"),
         )
         XCTAssertEqual(result, Payload(value: "response"))
     }
@@ -118,13 +153,17 @@ final class BackendHTTPClientTests: XCTestCase {
         do {
             _ = try await client().data(path: "/test")
             XCTFail("Expected missing token")
-        } catch BackendHTTPError.missingBearerToken { }
+        } catch BackendHTTPError.missingBearerToken {}
     }
 
     func testProblemDetailsPreservesStatusAndRetryAfter() async throws {
         BackendStubProtocol.handler = { _ in
             let body = #"{"type":"about:blank","title":"Limited","status":429,"detail":"Wait","instance":"/test","code":"rate_limited","traceId":"trace","errors":{"field":["Invalid"]}}"#
-            return (429, ["Content-Type": "application/problem+json; charset=utf-8", "Retry-After": "12"], Data(body.utf8))
+            return (
+                429,
+                ["Content-Type": "application/problem+json; charset=utf-8", "Retry-After": "12"],
+                Data(body.utf8),
+            )
         }
         do {
             _ = try await client().data(path: "/test", requiresAuthorization: false)
@@ -158,7 +197,7 @@ final class BackendHTTPClientTests: XCTestCase {
         do {
             _ = try await client().json(Payload.self, path: "/test", requiresAuthorization: false)
             XCTFail("Expected decoding error")
-        } catch BackendHTTPError.decoding { }
+        } catch BackendHTTPError.decoding {}
     }
 
     func testNetworkTimeoutAndCancellationMapping() async throws {
@@ -193,7 +232,7 @@ final class BackendHTTPClientTests: XCTestCase {
         do {
             _ = try await task.value
             XCTFail("Expected cancellation")
-        } catch is CancellationError { }
+        } catch is CancellationError {}
         await fulfillment(of: [stopped], timeout: 2)
     }
 
@@ -212,15 +251,20 @@ private final class BackendStubProtocol: URLProtocol {
     nonisolated(unsafe) static var handler: ((URLRequest) throws -> (Int, [String: String], Data)?)?
     nonisolated(unsafe) static var onStop: (() -> Void)?
 
-    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canInit(with _: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
         do {
-            guard let handler = Self.handler else { throw URLError(.unknown) }
-            guard let (status, headers, body) = try handler(request) else { return }
+            guard let handler = Self.handler else {
+                throw URLError(.unknown)
+            }
+            guard let (status, headers, body) = try handler(request) else {
+                return
+            }
             guard let url = request.url,
-                  let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers) else {
+                  let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers)
+            else {
                 throw URLError(.badServerResponse)
             }
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)

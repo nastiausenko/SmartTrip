@@ -25,7 +25,7 @@ struct TripPlan: Identifiable, Hashable {
         coverAssetName: String? = nil,
         coverPhotoData: Data? = nil,
         budgetAmount: Double? = nil,
-        budgetCurrencyCode: String? = nil
+        budgetCurrencyCode: String? = nil,
     ) {
         self.id = id
         self.name = name
@@ -44,7 +44,9 @@ struct TripPlan: Identifiable, Hashable {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw TripValidationError.emptyName
         }
-        guard travelersCount > 0 else { throw TripValidationError.invalidTravelersCount }
+        guard travelersCount > 0 else {
+            throw TripValidationError.invalidTravelersCount
+        }
         let schedule = TripSchedule(calendar: calendar)
         try schedule.validate(self)
         guard Set(destinations.map(\.id)).count == destinations.count else {
@@ -66,12 +68,12 @@ enum TripValidationError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .emptyName: "Enter a trip name."
-        case .invalidTravelersCount: "A trip needs at least one traveler."
-        case .invalidDates: "The end date cannot be earlier than the start date."
-        case .duplicateDestinations: "The same stop cannot appear twice in the route."
-        case .emptyDestinationName: "Enter a destination name."
-        case .invalidCoordinate: "The destination coordinates are invalid."
+        case .emptyName: L10n.text("Enter a trip name.")
+        case .invalidTravelersCount: L10n.text("A trip needs at least one traveler.")
+        case .invalidDates: L10n.text("The end date cannot be earlier than the start date.")
+        case .duplicateDestinations: L10n.text("The same stop cannot appear twice in the route.")
+        case .emptyDestinationName: L10n.text("Enter a destination name.")
+        case .invalidCoordinate: L10n.text("The destination coordinates are invalid.")
         }
     }
 }

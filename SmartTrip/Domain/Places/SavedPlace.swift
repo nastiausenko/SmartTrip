@@ -21,7 +21,7 @@ struct SavedPlace: Identifiable, Hashable, Codable {
         category: PlaceCategory = .other,
         priority: PlacePriority = .wantToVisit,
         tags: [String] = [],
-        providerPlaceID: String? = nil
+        providerPlaceID: String? = nil,
     ) {
         self.id = id
         self.destinationID = destinationID
@@ -36,9 +36,10 @@ struct SavedPlace: Identifiable, Hashable, Codable {
 
     func validate() throws {
         guard !name.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        ).isEmpty,
-              coordinate.isValid else {
+                  in: .whitespacesAndNewlines,
+              ).isEmpty,
+              coordinate.isValid
+        else {
             throw PlaceError.invalidDetails
         }
     }

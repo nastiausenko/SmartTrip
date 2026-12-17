@@ -11,9 +11,9 @@ enum PlaceEnrichmentReference: Hashable {
     case mapKitPlace(String)
 }
 
-struct PlaceEnrichmentQuery {
-    enum Kind: String, Encodable { case city, place }
-    enum TypeHint: String, Encodable { case museum, landmark, nature, food, cafe, university }
+struct PlaceEnrichmentQuery: Hashable {
+    enum Kind: String, Encodable, Hashable { case city, place }
+    enum TypeHint: String, Encodable, Hashable { case museum, landmark, nature, food, cafe, university }
 
     var name: String
     var kind: Kind
@@ -24,7 +24,7 @@ struct PlaceEnrichmentQuery {
     var adminName: String?
     var typeHint: TypeHint?
     var knownIdentity: PlaceEntityIdentity?
-    // Local association only. Never serialized or sent to the shared server catalog.
+    /// Local association only. Never serialized or sent to the shared server catalog.
     var reference: PlaceEnrichmentReference?
 }
 
@@ -84,8 +84,11 @@ struct PlacePhotoEnrichment {
 
 @MainActor
 protocol PlaceEnrichmentRepository {
-    func resolve(_ query: PlaceEnrichmentQuery) async throws -> PlaceResolution
-    func photos(for identity: PlaceEntityIdentity, language: String) async throws -> PlacePhotoEnrichment
+    func cachedName(for query: PlaceEnrichmentQuery, language: String) -> String?
+    func cachedPhotos(for query: PlaceEnrichmentQuery) -> PlacePhotoEnrichment?
+    func details(for query: PlaceEnrichmentQuery) async throws -> PlaceDetailsEnrichment?
+    func localizedNames(_ queries: [PlaceEnrichmentQuery], language: String) async throws -> [Int: String]
+    func resetAssociation(for reference: PlaceEnrichmentReference)
     func invalidate()
 }
 
@@ -93,4 +96,21 @@ enum PlaceEnrichmentError: Error {
     case invalidQuery
     case invalidResponse
     case busy
+}
+
+extension PlaceEnrichmentRepository {
+    func resetAssociation(for _: PlaceEnrichmentReference) {}
+    func cachedName(for _: PlaceEnrichmentQuery, language _: String) -> String? { nil }
+    func localizedNames(_: [PlaceEnrichmentQuery], language _: String) async throws -> [Int: String] { [:] }
+    func details(for _: PlaceEnrichmentQuery) async throws -> PlaceDetailsEnrichment? { nil }
+    func cachedPhotos(for _: PlaceEnrichmentQuery) -> PlacePhotoEnrichment? { nil }
+}
+
+struct PlaceDetailsEnrichment {
+    let photos: PlacePhotoEnrichment
+    let description: String?
+    let wikipediaURL: URL?
+    let language: String?
+    var identity: PlaceEntityIdentity?
+    var localizedName: String?
 }

@@ -18,7 +18,7 @@ enum TripSchemaV1: VersionedSchema {
         var budgetAmount: Double?
         var budgetCurrencyCode: String?
         @Relationship(deleteRule: .cascade) var notes: [Note]
-        
+
         init(
             name: String,
             tripDescription: String?,
@@ -30,7 +30,7 @@ enum TripSchemaV1: VersionedSchema {
             coverPhotoData: Data? = nil,
             budgetAmount: Double? = nil,
             budgetCurrencyCode: String? = nil,
-            notes: [Note] = []
+            notes: [Note] = [],
         ) {
             self.name = name
             self.tripDescription = tripDescription
@@ -54,14 +54,14 @@ enum TripSchemaV1: VersionedSchema {
         var arrivalDate: Date?
         var departureDate: Date?
         var coverAssetName: String?
-        
+
         init(
             name: String,
             places: [Place] = [],
             country: String? = nil,
             arrivalDate: Date? = nil,
             departureDate: Date? = nil,
-            coverAssetName: String? = nil
+            coverAssetName: String? = nil,
         ) {
             self.name = name
             self.places = places
@@ -78,7 +78,7 @@ enum TripSchemaV1: VersionedSchema {
         var latitude: Double
         var longtitude: Double
         var category: Category
-        
+
         init(name: String, latitude: Double, longtitude: Double, category: Category) {
             self.name = name
             self.latitude = latitude
@@ -90,10 +90,9 @@ enum TripSchemaV1: VersionedSchema {
     @Model
     class Note {
         var text: String
-        
+
         init(text: String) {
             self.text = text
         }
     }
-
 }

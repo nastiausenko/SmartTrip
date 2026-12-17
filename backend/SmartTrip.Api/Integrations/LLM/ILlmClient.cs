@@ -1,4 +1,8 @@
+#region
+
 using System.Text.Json;
+
+#endregion
 
 namespace SmartTrip.Api.Integrations.LLM;
 

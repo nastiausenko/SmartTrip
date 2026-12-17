@@ -16,7 +16,7 @@ struct DestinationPlan: Identifiable, Hashable, Codable {
         arrivalDate: Date? = nil,
         departureDate: Date? = nil,
         coverAssetName: String? = nil,
-        coordinate: GeographicCoordinate? = nil
+        coordinate: GeographicCoordinate? = nil,
     ) {
         self.id = id
         self.name = name
@@ -32,7 +32,9 @@ struct DestinationPlan: Identifiable, Hashable, Codable {
             throw TripValidationError.emptyDestinationName
         }
         try TripSchedule(calendar: calendar).validate(destination: self)
-        if let coordinate, !coordinate.isValid { throw TripValidationError.invalidCoordinate }
+        if let coordinate, !coordinate.isValid {
+            throw TripValidationError.invalidCoordinate
+        }
     }
 }
 
@@ -42,6 +44,6 @@ struct GeographicCoordinate: Hashable, Codable {
 
     var isValid: Bool {
         latitude.isFinite && longitude.isFinite
-            && (-90...90).contains(latitude) && (-180...180).contains(longitude)
+            && (-90 ... 90).contains(latitude) && (-180 ... 180).contains(longitude)
     }
 }

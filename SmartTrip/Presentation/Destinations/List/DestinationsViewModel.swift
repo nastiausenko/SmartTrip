@@ -1,5 +1,5 @@
-import SwiftUI
 import Observation
+import SwiftUI
 
 @MainActor
 @Observable
@@ -31,18 +31,20 @@ final class DestinationsViewModel {
             try persist(updated)
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = L10n.error(error)
             return false
         }
     }
 
     func reload(using repository: any TripRepository) {
         do {
-            guard let updated = try repository.fetchTrip(id: trip.id) else { throw TripRepositoryError.tripNotFound }
+            guard let updated = try repository.fetchTrip(id: trip.id) else {
+                throw TripRepositoryError.tripNotFound
+            }
             trip = updated
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = L10n.error(error)
         }
     }
 
@@ -59,7 +61,7 @@ final class DestinationsViewModel {
             try persist(updated)
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = L10n.error(error)
             return false
         }
     }

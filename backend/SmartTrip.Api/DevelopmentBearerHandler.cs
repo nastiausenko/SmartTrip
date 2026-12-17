@@ -1,3 +1,5 @@
+#region
+
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Claims;
@@ -7,14 +9,17 @@ using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
+#endregion
+
 namespace SmartTrip.Api;
 
-internal sealed class DevelopmentBearerHandler(
-    IOptionsMonitor<AuthenticationSchemeOptions> options,
+internal sealed class DevelopmentBearerHandler(IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
     IHostEnvironment environment,
-    IConfiguration configuration) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    IConfiguration configuration
+)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     internal const string SchemeName = "DevelopmentBearer";
 
@@ -27,7 +32,7 @@ internal sealed class DevelopmentBearerHandler(
             return Task.FromResult(AuthenticateResult.NoResult());
         }
 
-        var token = configuration["DevAccess:Token"];
+        string? token = configuration["DevAccess:Token"];
         if (string.IsNullOrWhiteSpace(token) ||
             !AuthenticationHeaderValue.TryParse(Request.Headers.Authorization, out var header) ||
             !header.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase) ||
@@ -38,7 +43,8 @@ internal sealed class DevelopmentBearerHandler(
         }
 
         var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "local-development")], SchemeName);
-        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
+        return Task.FromResult(
+            AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
     }
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
@@ -48,5 +54,8 @@ internal sealed class DevelopmentBearerHandler(
         return Task.CompletedTask;
     }
 
-    private static byte[] Hash(string value) => SHA256.HashData(Encoding.UTF8.GetBytes(value));
+    private static byte[] Hash(string value)
+    {
+        return SHA256.HashData(Encoding.UTF8.GetBytes(value));
+    }
 }

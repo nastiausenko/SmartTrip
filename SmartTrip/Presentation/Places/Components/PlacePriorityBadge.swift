@@ -6,15 +6,15 @@ struct PlacePriorityBadge: View {
     var body: some View {
         Label(
             priority.title,
-            systemImage: priority.systemImage
+            systemImage: priority.systemImage,
         )
-        .font(.system(size: 11, weight: .medium))
+        .font(.system(size: 11, weight: .semibold))
         .foregroundStyle(priority.color)
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
         .background(
-            priority.color.opacity(0.10),
-            in: Capsule()
+            priority.color.opacity(0.08),
+            in: Capsule(),
         )
     }
 }

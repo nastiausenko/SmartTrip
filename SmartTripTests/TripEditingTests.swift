@@ -1,13 +1,34 @@
-import XCTest
 @testable import SmartTrip
+import XCTest
 
 @MainActor
 final class TripEditingTests: XCTestCase {
-    func testImmediateDestinationChangesPersistOrderAndPreserveStateOnFailure() async throws {
+    func testUndatedTripUsesExistingDestinationDatesWhenEditing() async throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let yesterday = try XCTUnwrap(calendar.date(byAdding: .day, value: -1, to: today))
+        let tomorrow = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: today))
+        let trip = TripPlan(name: "In progress", destinations: [
+            DestinationPlan(name: "Vienna", arrivalDate: yesterday, departureDate: tomorrow)
+        ])
+        var saved: TripPlan?
+        let editor = TripEditorViewModel(trip: trip) { saved = $0 }
+        XCTAssertEqual(editor.earliestStartDate, yesterday)
+        XCTAssertNil(editor.draft.startDate)
+        XCTAssertTrue(editor.save())
+        XCTAssertNil(saved?.startDate, "Editing must not fill optional dates automatically")
+        editor.draft.startDate = yesterday
+        XCTAssertTrue(editor.save(), "The existing inferred start date is valid")
+        XCTAssertEqual(saved?.startDate, yesterday)
+        editor.draft.startDate = try XCTUnwrap(calendar.date(byAdding: .day, value: -2, to: today))
+        XCTAssertFalse(editor.save(), "An unrelated new past date is still rejected")
+    }
+
+    func testImmediateDestinationChangesPersistOrderAndPreserveStateOnFailure() throws {
         enum Failure: Error { case unavailable }
-        let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(inMemory: true))
+        let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(inMemory: true))
         var original = TripPlan(name: "Route", destinations: [
-            DestinationPlan(name: "Rome"), DestinationPlan(name: "Paris"), DestinationPlan(name: "Vienna")
+            DestinationPlan(name: "Rome"), DestinationPlan(name: "Paris"), DestinationPlan(name: "Vienna"),
         ])
         try repository.save(original)
         original = try XCTUnwrap(repository.fetchTrip(id: original.id))
@@ -15,7 +36,9 @@ final class TripEditingTests: XCTestCase {
         parent.load()
         var rejectSave = true
         let model = DestinationsViewModel(trip: original) { trip in
-            if rejectSave { throw Failure.unavailable }
+            if rejectSave {
+                throw Failure.unavailable
+            }
             try parent.save(trip)
         }
 
@@ -30,7 +53,7 @@ final class TripEditingTests: XCTestCase {
         rejectSave = false
         XCTAssertTrue(model.moveDestinations(from: IndexSet(integer: 0), to: 3))
         XCTAssertEqual(model.trip.destinations.map(\.id), [
-            original.destinations[1].id, original.destinations[2].id, original.destinations[0].id
+            original.destinations[1].id, original.destinations[2].id, original.destinations[0].id,
         ])
         XCTAssertEqual(try repository.fetchTrip(id: original.id), model.trip)
         XCTAssertEqual(parent.trips, [model.trip])
@@ -46,10 +69,10 @@ final class TripEditingTests: XCTestCase {
         XCTAssertEqual(model.trip.destinations.first?.coordinate, edited.coordinate)
     }
 
-    func testDraftIsIndependentAndSavingPreservesIdentityOrderAndCoordinates() async throws {
-        let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(inMemory: true))
+    func testDraftIsIndependentAndSavingPreservesIdentityOrderAndCoordinates() throws {
+        let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(inMemory: true))
         var original = TripPlan(name: "Original", destinations: [
-            DestinationPlan(name: "Rome"), DestinationPlan(name: "Paris"), DestinationPlan(name: "Berlin")
+            DestinationPlan(name: "Rome"), DestinationPlan(name: "Paris"), DestinationPlan(name: "Berlin"),
         ])
         try repository.save(original)
         original = try XCTUnwrap(repository.fetchTrip(id: original.id))
@@ -69,7 +92,10 @@ final class TripEditingTests: XCTestCase {
         try editor.updateDestination(paris)
         editor.moveDestination(id: paris.id, by: -1)
         editor.removeDestination(id: original.destinations[2].id)
-        let newStop = DestinationPlan(name: "Vienna", coordinate: GeographicCoordinate(latitude: 48.2, longitude: 16.37))
+        let newStop = DestinationPlan(
+            name: "Vienna",
+            coordinate: GeographicCoordinate(latitude: 48.2, longitude: 16.37),
+        )
         try editor.updateDestination(newStop)
         XCTAssertEqual(try repository.fetchTrip(id: original.id), original)
         XCTAssertTrue(editor.save())
@@ -80,15 +106,17 @@ final class TripEditingTests: XCTestCase {
         XCTAssertEqual(list.trips, [saved])
     }
 
-    func testFailedSaveKeepsDraftAndStoredTripUntilSuccessfulRetry() async throws {
+    func testFailedSaveKeepsDraftAndStoredTripUntilSuccessfulRetry() throws {
         enum Failure: Error { case unavailable }
-        let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(inMemory: true))
+        let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(inMemory: true))
         var original = TripPlan(name: "Saved")
         try repository.save(original)
         original = try XCTUnwrap(repository.fetchTrip(id: original.id))
         var rejectSave = true
         let editor = TripEditorViewModel(trip: original) { trip in
-            if rejectSave { throw Failure.unavailable }
+            if rejectSave {
+                throw Failure.unavailable
+            }
             try repository.save(trip)
         }
         editor.draft.name = "Changed"
@@ -104,7 +132,11 @@ final class TripEditingTests: XCTestCase {
 
     func testLocationSelectionRejectsStaleResultsAndClearsCoordinatesAfterNameChange() async throws {
         let service = ControlledLocationSearchService()
-        let original = DestinationPlan(name: "Rome", country: "Italy", coordinate: GeographicCoordinate(latitude: 41.9, longitude: 12.5))
+        let original = DestinationPlan(
+            name: "Rome",
+            country: "Italy",
+            coordinate: GeographicCoordinate(latitude: 41.9, longitude: 12.5),
+        )
         let editor = DestinationEditorViewModel(destination: original, searchService: service)
         let arrival = Date(timeIntervalSince1970: 1_800_000_000)
         editor.draft.arrivalDate = arrival
@@ -116,9 +148,21 @@ final class TripEditingTests: XCTestCase {
         let search = Task { await editor.search() }
         defer { search.cancel(); service.complete(with: []) }
         await fulfillment(of: [started], timeout: 3)
-        let paris = LocationCandidate(id: UUID(), name: "Paris", country: "France", address: nil, coordinate: GeographicCoordinate(latitude: 48.86, longitude: 2.35))
+        let paris = LocationCandidate(
+            id: UUID(),
+            name: "Paris",
+            country: "France",
+            address: nil,
+            coordinate: GeographicCoordinate(latitude: 48.86, longitude: 2.35),
+        )
         await editor.select(paris)
-        service.complete(with: [LocationCandidate(id: UUID(), name: "Kyiv", country: "Ukraine", address: nil, coordinate: GeographicCoordinate(latitude: 50.45, longitude: 30.52))])
+        service.complete(with: [LocationCandidate(
+            id: UUID(),
+            name: "Kyiv",
+            country: "Ukraine",
+            address: nil,
+            coordinate: GeographicCoordinate(latitude: 50.45, longitude: 30.52),
+        )])
         await search.value
         XCTAssertTrue(editor.results.isEmpty)
         let selected = try XCTUnwrap(editor.destinationToSave())
@@ -132,16 +176,28 @@ final class TripEditingTests: XCTestCase {
         XCTAssertNil(unresolved.coordinate)
         XCTAssertNil(unresolved.country)
         XCTAssertEqual(unresolved.id, original.id)
-        await editor.select(LocationCandidate(id: UUID(), name: "Invalid", country: nil, address: nil, coordinate: GeographicCoordinate(latitude: 100, longitude: 0)))
+        await editor.select(LocationCandidate(
+            id: UUID(),
+            name: "Invalid",
+            country: nil,
+            address: nil,
+            coordinate: GeographicCoordinate(latitude: 100, longitude: 0),
+        ))
         XCTAssertNil(editor.draft.coordinate)
         XCTAssertNotNil(editor.resolutionErrorMessage)
     }
 
-    func testAutocompleteResolvesOnlySelectedSuggestionAndIgnoresLateCoordinates() async throws {
+    func testAutocompleteResolvesOnlySelectedSuggestionAndIgnoresLateCoordinates() async {
         let service = ControlledLocationSearchService()
         let editor = DestinationEditorViewModel(destination: nil, searchService: service)
         let kyiv = LocationCandidate(id: UUID(), name: "Київ", country: nil, address: "Україна", coordinate: nil)
-        let kyivka = LocationCandidate(id: UUID(), name: "Київка", country: nil, address: "Київська область, Україна", coordinate: nil)
+        let kyivka = LocationCandidate(
+            id: UUID(),
+            name: "Київка",
+            country: nil,
+            address: "Київська область, Україна",
+            coordinate: nil,
+        )
         editor.updateQuery("Ки")
         let started = expectation(description: "Suggestions requested")
         service.onStart = { started.fulfill() }
@@ -165,7 +221,13 @@ final class TripEditingTests: XCTestCase {
         XCTAssertFalse(editor.canSave)
         XCTAssertNil(editor.destinationToSave())
         let coordinate = GeographicCoordinate(latitude: 50.45, longitude: 30.52)
-        service.completeResolution(with: LocationCandidate(id: kyiv.id, name: kyiv.name, country: "Україна", address: kyiv.address, coordinate: coordinate))
+        service.completeResolution(with: LocationCandidate(
+            id: kyiv.id,
+            name: kyiv.name,
+            country: "Україна",
+            address: kyiv.address,
+            coordinate: coordinate,
+        ))
         await selection.value
         XCTAssertEqual(editor.destinationToSave()?.coordinate, coordinate)
         XCTAssertEqual(editor.draft.country, "Україна")
@@ -175,7 +237,13 @@ final class TripEditingTests: XCTestCase {
         let lateSelection = Task { await editor.select(kyivka) }
         await fulfillment(of: [resolvingAgain], timeout: 3)
         editor.updateQuery("London")
-        service.completeResolution(with: LocationCandidate(id: kyivka.id, name: kyivka.name, country: "Україна", address: kyivka.address, coordinate: coordinate))
+        service.completeResolution(with: LocationCandidate(
+            id: kyivka.id,
+            name: kyivka.name,
+            country: "Україна",
+            address: kyivka.address,
+            coordinate: coordinate,
+        ))
         await lateSelection.value
         XCTAssertEqual(editor.draft.name, "London")
         XCTAssertNil(editor.draft.coordinate)
@@ -191,7 +259,7 @@ private final class ControlledLocationSearchService: LocationSearchService {
     private var continuation: CheckedContinuation<[LocationCandidate], Error>?
     private var resolutionContinuation: CheckedContinuation<LocationCandidate, Error>?
 
-    func search(query: String) async throws -> [LocationCandidate] {
+    func search(query _: String) async throws -> [LocationCandidate] {
         try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
             onStart?()
@@ -205,7 +273,9 @@ private final class ControlledLocationSearchService: LocationSearchService {
 
     func resolve(_ candidate: LocationCandidate) async throws -> LocationCandidate {
         if let coordinate = candidate.coordinate {
-            guard coordinate.isValid else { throw LocationSearchError.locationUnavailable }
+            guard coordinate.isValid else {
+                throw LocationSearchError.locationUnavailable
+            }
             return candidate
         }
         return try await withCheckedThrowingContinuation { continuation in

@@ -158,7 +158,7 @@ namespace SmartTrip.Api.Data.PlaceEnrichment.Migrations
                         {
                             t.HasCheckConstraint("CK_EntityName_Provenance", "length(btrim(\"SourceId\")) > 0 AND \"SourceUrl\" LIKE 'https://%' AND length(btrim(\"License\")) > 0 AND \"LicenseUrl\" LIKE 'https://%'");
 
-                            t.HasCheckConstraint("CK_EntityName_Source", "\"SourceProvider\" IN ('Wikidata')");
+                            t.HasCheckConstraint("CK_EntityName_Source", "\"SourceProvider\" IN ('Wikidata','Wikipedia')");
 
                             t.HasCheckConstraint("CK_EntityName_Ttl", "\"ExpiresAt\" > \"RetrievedAt\"");
 
@@ -197,7 +197,7 @@ namespace SmartTrip.Api.Data.PlaceEnrichment.Migrations
                         {
                             t.HasCheckConstraint("CK_EntitySitelink_Provenance", "length(btrim(\"SourceId\")) > 0 AND \"SourceUrl\" LIKE 'https://%' AND length(btrim(\"License\")) > 0 AND \"LicenseUrl\" LIKE 'https://%'");
 
-                            t.HasCheckConstraint("CK_EntitySitelink_Source", "\"SourceProvider\" IN ('Wikidata')");
+                            t.HasCheckConstraint("CK_EntitySitelink_Source", "\"SourceProvider\" IN ('Wikidata','Wikipedia')");
 
                             t.HasCheckConstraint("CK_EntitySitelink_Ttl", "\"ExpiresAt\" > \"RetrievedAt\"");
 
@@ -305,6 +305,15 @@ namespace SmartTrip.Api.Data.PlaceEnrichment.Migrations
                     b.Property<double?>("Longitude")
                         .HasColumnType("double precision");
 
+                    b.Property<string>("TypeHierarchyJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValue("[]");
+
+                    b.Property<string>("WikipediaMetadataJson")
+                        .HasColumnType("jsonb");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AdminEntityId");
@@ -325,7 +334,7 @@ namespace SmartTrip.Api.Data.PlaceEnrichment.Migrations
 
                             t.HasCheckConstraint("CK_GeoEntity_Provenance", "length(btrim(\"SourceId\")) > 0 AND \"SourceUrl\" LIKE 'https://%' AND length(btrim(\"License\")) > 0 AND \"LicenseUrl\" LIKE 'https://%'");
 
-                            t.HasCheckConstraint("CK_GeoEntity_Source", "\"SourceProvider\" IN ('Wikidata')");
+                            t.HasCheckConstraint("CK_GeoEntity_Source", "\"SourceProvider\" IN ('Wikidata','Wikipedia')");
 
                             t.HasCheckConstraint("CK_GeoEntity_Ttl", "\"ExpiresAt\" > \"RetrievedAt\"");
                         });

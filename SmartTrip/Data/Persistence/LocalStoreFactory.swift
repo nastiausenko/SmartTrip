@@ -30,10 +30,16 @@ final class LocalStoreFactory {
     }
 
     static func live() throws -> LocalStoreFactory {
-        let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                                  appropriateFor: nil, create: true)
-        return LocalStoreFactory(root: support.appending(path: "LocalStores"),
-                                 legacyURL: ModelConfiguration().url)
+        let support = try FileManager.default.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true,
+        )
+        return LocalStoreFactory(
+            root: support.appending(path: "LocalStores"),
+            legacyURL: ModelConfiguration().url,
+        )
     }
 
     func storeURL(for scope: LocalDataScope) -> URL {
@@ -49,25 +55,36 @@ final class LocalStoreFactory {
     }
 
     private func createDirectory(_ url: URL) throws {
-        try files.createDirectory(at: url, withIntermediateDirectories: true,
-                                  attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        try files.createDirectory(
+            at: url,
+            withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+        )
     }
 
     private func prepareGuest() throws {
         let guest = storeURL(for: .guest).deletingLastPathComponent()
         let marker = guest.appending(path: "migration-complete")
-        if files.fileExists(atPath: marker.path) { return }
-        guard !files.fileExists(atPath: guest.path) else { throw StoreError.uncommittedGuest }
+        if files.fileExists(atPath: marker.path) {
+            return
+        }
+        guard !files.fileExists(atPath: guest.path) else {
+            throw StoreError.uncommittedGuest
+        }
         try createDirectory(root)
         let staging = root.appending(path: "guest-staging")
-        if files.fileExists(atPath: staging.path) { try files.removeItem(at: staging) }
+        if files.fileExists(atPath: staging.path) {
+            try files.removeItem(at: staging)
+        }
         try createDirectory(staging)
         defer { try? files.removeItem(at: staging) }
         if files.fileExists(atPath: legacyURL.path) {
             let backup = root.appending(path: "legacy-backup")
             if !files.fileExists(atPath: backup.path) {
                 let pending = root.appending(path: "backup-staging")
-                if files.fileExists(atPath: pending.path) { try files.removeItem(at: pending) }
+                if files.fileExists(atPath: pending.path) {
+                    try files.removeItem(at: pending)
+                }
                 try createDirectory(pending)
                 try snapshot(to: pending)
                 try files.moveItem(at: pending, to: backup)
@@ -91,10 +108,21 @@ final class LocalStoreFactory {
         let target = directory.appending(path: "default.store")
         try Self.withDatabase(legacyURL, flags: SQLITE_OPEN_READONLY) { source in
             try Self.withDatabase(target, flags: SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE) { destination in
-                guard let backup = sqlite3_backup_init(destination, "main", source, "main") else { throw StoreError.database("backup init", sqlite3_errcode(destination)) }
+                guard let backup = sqlite3_backup_init(destination, "main", source, "main")
+                else {
+                    throw StoreError.database(
+                        "backup init",
+                        sqlite3_errcode(destination),
+                    )
+                }
                 let result = sqlite3_backup_step(backup, -1)
                 let finish = sqlite3_backup_finish(backup)
-                guard result == SQLITE_DONE, finish == SQLITE_OK else { throw StoreError.database("backup step/finish", result == SQLITE_DONE ? finish : result) }
+                guard result == SQLITE_DONE, finish == SQLITE_OK else {
+                    throw StoreError.database(
+                        "backup step/finish",
+                        result == SQLITE_DONE ? finish : result,
+                    )
+                }
             }
         }
         // Core Data external binary storage is a sibling hidden support directory.
@@ -115,7 +143,8 @@ final class LocalStoreFactory {
             }
             defer { sqlite3_finalize(statement) }
             guard sqlite3_step(statement) == SQLITE_ROW,
-                  let value = sqlite3_column_text(statement, 0), String(cString: value) == "ok" else {
+                  let value = sqlite3_column_text(statement, 0), String(cString: value) == "ok"
+            else {
                 throw StoreError.database("integrity result", sqlite3_errcode(database))
             }
         }
@@ -124,8 +153,14 @@ final class LocalStoreFactory {
     private static func withDatabase(_ url: URL, flags: Int32, operation: (OpaquePointer) throws -> Void) throws {
         var database: OpaquePointer?
         let result = sqlite3_open_v2(url.path, &database, flags, nil)
-        defer { if let database { sqlite3_close(database) } }
-        guard result == SQLITE_OK, let database else { throw StoreError.database("open", result) }
+        defer {
+            if let database {
+                sqlite3_close(database)
+            }
+        }
+        guard result == SQLITE_OK, let database else {
+            throw StoreError.database("open", result)
+        }
         try operation(database)
     }
 
@@ -133,7 +168,7 @@ final class LocalStoreFactory {
         case database(String, Int32), uncommittedGuest
 
         var errorDescription: String? {
-            "Couldn’t prepare local storage. Existing data has been preserved. Please try again."
+            L10n.text("Couldn’t prepare local storage. Existing data has been preserved. Please try again.")
         }
     }
 }

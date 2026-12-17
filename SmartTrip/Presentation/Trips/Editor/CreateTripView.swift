@@ -1,5 +1,5 @@
 //
-//  NewTrip.swift
+//  CreateTripView.swift
 //  SmartTrip
 //
 //  Created by Анастасія on 18.09.2026.
@@ -19,7 +19,7 @@ struct CreateTripView: View {
         self.locationSearchService = locationSearchService
         _editor = State(initialValue: TripEditorViewModel(
             trip: TripPlan(name: "", travelersCount: 2),
-            onSave: onCreateTrip
+            onSave: onCreateTrip,
         ))
     }
 
@@ -31,13 +31,16 @@ struct CreateTripView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Create a Trip")
+                            Text(L10n.text("Create a Trip"))
                                 .font(.system(size: 26, weight: .bold))
                                 .foregroundStyle(TripStyle.ink)
 
-                            Text(currentStep == 1 ? "Let's plan your next adventure" : "What's the plan?")
-                                .font(.system(size: 16))
-                                .foregroundStyle(TripStyle.secondary)
+                            Text(
+                                currentStep == 1 ? L10n.text("Let's plan your next adventure") : L10n
+                                    .text("What's the plan?"),
+                            )
+                            .font(.system(size: 16))
+                            .foregroundStyle(TripStyle.secondary)
                         }
 
                         if currentStep == 1 {
@@ -61,11 +64,15 @@ struct CreateTripView: View {
                 nextButton
             }
             .toolbar(.hidden, for: .navigationBar)
-            .alert("Couldn't save trip", isPresented: Binding(
+            .alert(L10n.text("Couldn't save trip"), isPresented: Binding(
                 get: { editor.errorMessage != nil },
-                set: { if !$0 { editor.errorMessage = nil } }
+                set: {
+                    if !$0 {
+                        editor.errorMessage = nil
+                    }
+                },
             )) {
-                Button("OK", role: .cancel) { }
+                Button("OK", role: .cancel) {}
             } message: {
                 Text(editor.errorMessage ?? "")
             }
@@ -87,7 +94,7 @@ struct CreateTripView: View {
                     .foregroundStyle(TripStyle.secondary)
                     .frame(width: 44, height: 44, alignment: .leading)
             }
-            .accessibilityLabel(currentStep == 1 ? "Close" : "Back")
+            .accessibilityLabel(currentStep == 1 ? L10n.text("Close") : L10n.text("Back"))
 
             StepProgressView(currentStep: currentStep, totalSteps: totalSteps)
 
@@ -105,12 +112,12 @@ struct CreateTripView: View {
                 dismiss()
             }
         } label: {
-            Text(currentStep == totalSteps ? "Create Trip" : "Next")
+            Text(currentStep == totalSteps ? L10n.text("Create Trip") : L10n.text("Next"))
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: 54)
-                .background(TripStyle.blue, in: Capsule())
+                .background(TripStyle.blue, in: Capsule()).tripShadow()
         }
         .buttonStyle(.plain)
         .disabled(!editor.canSave)
@@ -123,7 +130,7 @@ struct CreateTripView: View {
 }
 
 #if DEBUG
-#Preview {
-    CreateTripView(locationSearchService: PreviewLocationSearchService(), onCreateTrip: { _ in })
-}
+    #Preview {
+        CreateTripView(locationSearchService: PreviewLocationSearchService(), onCreateTrip: { _ in })
+    }
 #endif

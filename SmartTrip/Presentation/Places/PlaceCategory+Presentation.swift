@@ -3,16 +3,16 @@ import SwiftUI
 extension PlaceCategory {
     var title: String {
         switch self {
-        case .landmark: "Landmarks"
-        case .museum: "Museums"
-        case .nature: "Nature"
-        case .food: "Restaurants"
-        case .cafe: "Cafés"
-        case .shopping: "Shopping"
-        case .entertainment: "Entertainment"
-        case .nightlife: "Nightlife"
-        case .viewpoint: "Viewpoints"
-        case .other: "Other"
+        case .landmark: L10n.text("Landmarks")
+        case .museum: L10n.text("Museums")
+        case .nature: L10n.text("Nature")
+        case .food: L10n.text("Restaurants")
+        case .cafe: L10n.text("Cafés")
+        case .shopping: L10n.text("Shopping")
+        case .entertainment: L10n.text("Entertainment")
+        case .nightlife: L10n.text("Nightlife")
+        case .viewpoint: L10n.text("Viewpoints")
+        case .other: L10n.text("Other")
         }
     }
 

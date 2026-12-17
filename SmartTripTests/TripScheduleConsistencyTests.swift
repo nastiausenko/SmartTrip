@@ -1,16 +1,25 @@
-import XCTest
 @testable import SmartTrip
+import XCTest
 
 @MainActor
 final class TripScheduleConsistencyTests: XCTestCase {
     private var calendar: Calendar { WeatherPlanning.calendar }
     private func date(_ value: String) throws -> Date { try XCTUnwrap(WeatherPlanning.parse(value)) }
     private func stop(_ name: String, _ arrival: String?, _ departure: String?) throws -> DestinationPlan {
-        DestinationPlan(name: name, country: "Ukraine", arrivalDate: try arrival.map(date), departureDate: try departure.map(date))
+        try DestinationPlan(
+            name: name,
+            country: "Ukraine",
+            arrivalDate: arrival.map(date),
+            departureDate: departure.map(date),
+        )
     }
 
-    func testTransferDayAndGapsAreAllowedAndDurationIsInclusiveWholePeriod() async throws {
-        let stops = try [stop("Kyiv", "2026-03-01", "2026-03-03"), stop("Lviv", "2026-03-03", "2026-03-04"), stop("Odesa", "2026-03-08", "2026-03-10")]
+    func testTransferDayAndGapsAreAllowedAndDurationIsInclusiveWholePeriod() throws {
+        let stops = try [
+            stop("Kyiv", "2026-03-01", "2026-03-03"),
+            stop("Lviv", "2026-03-03", "2026-03-04"),
+            stop("Odesa", "2026-03-08", "2026-03-10"),
+        ]
         let trip = TripPlan(name: "Route", destinations: stops)
         let schedule = TripSchedule(calendar: calendar)
         try schedule.validate(trip)
@@ -18,19 +27,31 @@ final class TripScheduleConsistencyTests: XCTestCase {
         XCTAssertEqual(schedule.nights(for: trip), 9)
         XCTAssertEqual(schedule.availableRange(for: trip).start, try date("2026-03-01"))
         XCTAssertEqual(schedule.availableRange(for: trip).end, try date("2026-03-10"))
-        let request = try PackingListContextBuilder(calendar: calendar).makeRequest(trip: trip, language: "uk", activities: [])
+        let request = try PackingListContextBuilder(calendar: calendar).makeRequest(
+            trip: trip,
+            language: "uk",
+            activities: [],
+        )
         XCTAssertEqual(request.durationDays, 10)
         XCTAssertNil(trip.startDate)
         XCTAssertNil(trip.endDate)
     }
 
-    func testOverlapsAndTripBoundsProduceSpecificConflictsAndPickerLimits() async throws {
+    func testOverlapsAndTripBoundsProduceSpecificConflictsAndPickerLimits() throws {
         let first = try stop("Kyiv", "2026-03-02", "2026-03-05")
         let second = try stop("Lviv", "2026-03-04", "2026-03-09")
         let schedule = TripSchedule(calendar: calendar)
-        var trip = TripPlan(name: "Route", destinations: [first, second], startDate: try date("2026-03-01"), endDate: try date("2026-03-08"))
+        var trip = try TripPlan(
+            name: "Route",
+            destinations: [first, second],
+            startDate: date("2026-03-01"),
+            endDate: date("2026-03-08"),
+        )
         let conflicts = schedule.conflicts(in: trip)
-        XCTAssertTrue(conflicts.contains { $0.destinationIDs == [first.id, second.id] && $0.message.contains("arrival") })
+        XCTAssertTrue(
+            conflicts
+                .contains { $0.destinationIDs == [first.id, second.id] && $0.message.contains("arrival") },
+        )
         XCTAssertTrue(conflicts.contains { $0.destinationIDs == [second.id] && $0.message.contains("trip end") })
         XCTAssertEqual(schedule.limits(for: .arrival(second.id), in: trip).earliest, try date("2026-03-05"))
         XCTAssertEqual(schedule.limits(for: .departure(first.id), in: trip).latest, try date("2026-03-04"))
@@ -39,31 +60,52 @@ final class TripScheduleConsistencyTests: XCTestCase {
         XCTAssertThrowsError(try trip.validate(calendar: calendar))
         XCTAssertEqual(trip.destinations[1].arrivalDate, second.arrivalDate)
         trip.startDate = try date("2026-03-03")
-        XCTAssertTrue(schedule.conflicts(in: trip).contains { $0.destinationIDs == [first.id] && $0.message.contains("trip start") })
+        XCTAssertTrue(
+            schedule.conflicts(in: trip)
+                .contains { $0.destinationIDs == [first.id] && $0.message.contains("trip start") },
+        )
     }
 
-    func testPartialBoundsAndUndatedOuterStopsUseAllAvailableKnownDates() async throws {
+    func testPartialBoundsAndUndatedOuterStopsUseAllAvailableKnownDates() throws {
         let known = try stop("Kyiv", "2026-03-28", "2026-03-30")
-        var trip = TripPlan(name: "Partial", destinations: [DestinationPlan(name: "Undated first", country: "Ukraine"), known, DestinationPlan(name: "Undated last", country: "Ukraine")])
+        var trip = TripPlan(
+            name: "Partial",
+            destinations: [
+                DestinationPlan(name: "Undated first", country: "Ukraine"),
+                known,
+                DestinationPlan(name: "Undated last", country: "Ukraine"),
+            ],
+        )
         let schedule = TripSchedule(calendar: calendar)
         XCTAssertEqual(schedule.days(for: trip), 3)
-        var request = try PackingListContextBuilder(calendar: calendar).makeRequest(trip: trip, language: "uk", activities: [])
+        var request = try PackingListContextBuilder(calendar: calendar).makeRequest(
+            trip: trip,
+            language: "uk",
+            activities: [],
+        )
         XCTAssertEqual(request.durationDays, 3)
         XCTAssertNil(request.destinations[0].arrivalDate)
         XCTAssertNil(request.destinations[2].departureDate)
         trip.startDate = try date("2026-03-27")
         XCTAssertEqual(schedule.days(for: trip), 4)
-        request = try PackingListContextBuilder(calendar: calendar).makeRequest(trip: trip, language: "uk", activities: [])
+        request = try PackingListContextBuilder(calendar: calendar).makeRequest(
+            trip: trip,
+            language: "uk",
+            activities: [],
+        )
         XCTAssertEqual(request.durationDays, 4)
         trip.startDate = nil
         trip.endDate = try date("2026-03-31")
         XCTAssertEqual(schedule.days(for: trip), 4)
-        let halfDates = TripPlan(name: "Half dates", destinations: [try stop("First", nil, "2026-03-28"), try stop("Second", "2026-03-30", nil)])
+        let halfDates = try TripPlan(
+            name: "Half dates",
+            destinations: [stop("First", nil, "2026-03-28"), stop("Second", "2026-03-30", nil)],
+        )
         try schedule.validate(halfDates)
         XCTAssertEqual(schedule.days(for: halfDates), 3)
     }
 
-    func testReorderRejectsConflictAndDoesNotPersistOrChangeDates() async throws {
+    func testReorderRejectsConflictAndDoesNotPersistOrChangeDates() throws {
         let a = try stop("Kyiv", "2026-03-01", "2026-03-03")
         let b = try stop("Lviv", "2026-03-05", "2026-03-07")
         let trip = TripPlan(name: "Route", destinations: [a, b])
@@ -79,28 +121,41 @@ final class TripScheduleConsistencyTests: XCTestCase {
         XCTAssertEqual(saves, 0)
     }
 
-    func testLegacyTenDayTripWithEightySevenDayRouteFailsBeforeAIRequest() async throws {
-        let trip = TripPlan(name: "Synthetic regression", destinations: [
-            try stop("First", "2026-08-01", "2026-08-03"), try stop("Second", "2026-10-25", "2026-10-26")
-        ], startDate: try date("2026-08-01"), endDate: try date("2026-08-10"))
+    func testLegacyTenDayTripWithEightySevenDayRouteFailsBeforeAIRequest() throws {
+        let trip = try TripPlan(name: "Synthetic regression", destinations: [
+            stop("First", "2026-08-01", "2026-08-03"), stop("Second", "2026-10-25", "2026-10-26"),
+        ], startDate: date("2026-08-01"), endDate: date("2026-08-10"))
         let schedule = TripSchedule(calendar: calendar)
         let conflict = try XCTUnwrap(schedule.conflicts(in: trip).first)
         XCTAssertTrue(conflict.message.contains("Second"))
         XCTAssertTrue(conflict.message.contains("trip end"))
-        XCTAssertThrowsError(try PackingListContextBuilder(calendar: calendar).makeRequest(trip: trip, language: "uk", activities: [])) { error in
+        XCTAssertThrowsError(try PackingListContextBuilder(calendar: calendar).makeRequest(
+            trip: trip,
+            language: "uk",
+            activities: [],
+        )) { error in
             XCTAssertEqual(error as? TripSchedule.Conflict, conflict)
         }
         var corrected = trip
         corrected.endDate = try date("2026-10-26")
-        let request = try PackingListContextBuilder(calendar: calendar).makeRequest(trip: corrected, language: "uk", activities: [])
+        let request = try PackingListContextBuilder(calendar: calendar).makeRequest(
+            trip: corrected,
+            language: "uk",
+            activities: [],
+        )
         XCTAssertEqual(request.durationDays, 87)
         XCTAssertEqual(trip.endDate, try date("2026-08-10"))
     }
 
-    func testRepositoryRejectsConflictingCreateAndEditWithoutChangingStoredDates() async throws {
-        let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(inMemory: true))
+    func testRepositoryRejectsConflictingCreateAndEditWithoutChangingStoredDates() throws {
+        let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(inMemory: true))
         let destination = try stop("Kyiv", "2026-03-02", "2026-03-04")
-        let original = TripPlan(name: "Route", destinations: [destination], startDate: try date("2026-03-01"), endDate: try date("2026-03-05"))
+        let original = try TripPlan(
+            name: "Route",
+            destinations: [destination],
+            startDate: date("2026-03-01"),
+            endDate: date("2026-03-05"),
+        )
         try repository.save(original)
         var edited = original
         edited.destinations[0].departureDate = try date("2026-03-06")
@@ -108,20 +163,24 @@ final class TripScheduleConsistencyTests: XCTestCase {
         let stored = try XCTUnwrap(repository.fetchTrip(id: original.id))
         XCTAssertEqual(stored.destinations[0].departureDate, destination.departureDate)
         XCTAssertEqual(stored.endDate, original.endDate)
-        let invalidNewTrip = TripPlan(name: "Invalid", destinations: [destination], endDate: try date("2026-03-03"))
+        let invalidNewTrip = try TripPlan(name: "Invalid", destinations: [destination], endDate: date("2026-03-03"))
         XCTAssertThrowsError(try repository.save(invalidNewTrip))
         XCTAssertNil(try repository.fetchTrip(id: invalidNewTrip.id))
     }
 
-    func testDestinationEditorReportsRouteConflictWithoutChangingOtherDate() async throws {
+    func testDestinationEditorReportsRouteConflictWithoutChangingOtherDate() throws {
         let first = try stop("First", "2026-03-01", "2026-03-05")
         let second = try stop("Second", "2026-03-05", "2026-03-08")
         let trip = TripPlan(name: "Route", destinations: [first, second])
-        let editor = DestinationEditorViewModel(destination: second, searchService: PreviewLocationSearchService(), trip: trip)
+        let editor = DestinationEditorViewModel(
+            destination: second,
+            searchService: PreviewLocationSearchService(),
+            trip: trip,
+        )
         editor.draft.arrivalDate = try date("2026-03-04")
         XCTAssertNil(editor.destinationToSave())
         XCTAssertTrue(editor.saveErrorMessage?.contains("First") == true)
         XCTAssertEqual(editor.draft.departureDate, second.departureDate)
-        XCTAssertEqual(editor.arrivalLimits.earliest, Calendar.current.startOfDay(for: try date("2026-03-05")))
+        XCTAssertEqual(editor.arrivalLimits.earliest, try Calendar.current.startOfDay(for: date("2026-03-05")))
     }
 }

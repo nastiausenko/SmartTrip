@@ -1,3 +1,10 @@
+#region
+
 using SmartTrip.Api;
 
-await SmartTripHost.Build(new WebApplicationOptions { Args = args }).RunAsync();
+#endregion
+
+await SmartTripHost.Build(new WebApplicationOptions
+{
+    Args = args,
+}).RunAsync();

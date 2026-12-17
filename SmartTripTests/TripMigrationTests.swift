@@ -1,10 +1,10 @@
-import XCTest
-import SwiftData
 @testable import SmartTrip
+import SwiftData
+import XCTest
 
 @MainActor
 final class TripMigrationTests: XCTestCase {
-    func testLegacyRelocationPreservesExternalPhotoAndBackupAndRunsOnlyOnce() async throws {
+    func testLegacyRelocationPreservesExternalPhotoAndBackupAndRunsOnlyOnce() throws {
         let directory = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let legacy = directory.appending(path: "default.store")
@@ -13,7 +13,7 @@ final class TripMigrationTests: XCTestCase {
         let factory = LocalStoreFactory(root: root, legacyURL: legacy)
         let original = try Data(contentsOf: legacy)
         let migrated = try autoreleasepool {
-            let repository = SwiftDataTripRepository(container: try factory.open(.guest))
+            let repository = try SwiftDataTripRepository(container: factory.open(.guest))
             let trips = try repository.fetchTrips()
             XCTAssertEqual(trips.count, 2)
             let trip = try XCTUnwrap(trips.first { $0.name == "Legacy Europe" })
@@ -27,14 +27,14 @@ final class TripMigrationTests: XCTestCase {
         let backup = root.appending(path: "legacy-backup/default.store")
         XCTAssertTrue(FileManager.default.fileExists(atPath: backup.path))
         let backupData = try Data(contentsOf: backup)
-        let reopened = SwiftDataTripRepository(container: try factory.open(.guest))
+        let reopened = try SwiftDataTripRepository(container: factory.open(.guest))
         XCTAssertEqual(try reopened.fetchTrip(id: migrated.id), migrated)
         XCTAssertEqual(try Data(contentsOf: backup), backupData)
-        let account = SwiftDataTripRepository(container: try factory.open(.account(projectID: "dev", uid: "A")))
+        let account = try SwiftDataTripRepository(container: factory.open(.account(projectID: "dev", uid: "A")))
         XCTAssertTrue(try account.fetchTrips().isEmpty)
     }
 
-    func testInterruptedPublicationRetriesFromBackupWithoutMergingLegacy() async throws {
+    func testInterruptedPublicationRetriesFromBackupWithoutMergingLegacy() throws {
         let directory = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let legacy = directory.appending(path: "default.store")
@@ -47,13 +47,13 @@ final class TripMigrationTests: XCTestCase {
         let staging = root.appending(path: "guest-staging")
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
         try Data("partial".utf8).write(to: staging.appending(path: "default.store"))
-        let repository = SwiftDataTripRepository(container: try factory.open(.guest))
+        let repository = try SwiftDataTripRepository(container: factory.open(.guest))
         XCTAssertEqual(try repository.fetchTrips().count, 2)
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.appending(path: "guest/migration-complete").path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: staging.path))
     }
 
-    func testUnversionedStoreMigrationPreservesDataAndStableIdentityAfterReopening() async throws {
+    func testUnversionedStoreMigrationPreservesDataAndStableIdentityAfterReopening() throws {
         let directory = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let url = directory.appending(path: "default.store")
@@ -90,28 +90,31 @@ final class TripMigrationTests: XCTestCase {
         }
 
         try autoreleasepool {
-            let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(url: url))
+            let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(url: url))
             XCTAssertEqual(try repository.fetchTrip(id: migrated.id), migrated)
             XCTAssertEqual(try repository.fetchTrips().count, 2)
         }
     }
 
-    func testFreshStoreReopensWithOptionalDatesCoordinatesAndExplicitOrder() async throws {
+    func testFreshStoreReopensWithOptionalDatesCoordinatesAndExplicitOrder() throws {
         let directory = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let url = directory.appending(path: "default.store")
         var trip = TripPlan(name: "Undated", destinations: [
-            DestinationPlan(name: "Second alphabetically", coordinate: GeographicCoordinate(latitude: 41, longitude: 12)),
-            DestinationPlan(name: "First alphabetically")
+            DestinationPlan(
+                name: "Second alphabetically",
+                coordinate: GeographicCoordinate(latitude: 41, longitude: 12),
+            ),
+            DestinationPlan(name: "First alphabetically"),
         ])
         try autoreleasepool {
-            let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(url: url))
+            let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(url: url))
             try repository.save(trip)
             trip = try XCTUnwrap(repository.fetchTrip(id: trip.id))
             XCTAssertEqual(trip.checklists.count, 3)
         }
         try autoreleasepool {
-            let repository = SwiftDataTripRepository(container: try TripPersistence.makeContainer(url: url))
+            let repository = try SwiftDataTripRepository(container: TripPersistence.makeContainer(url: url))
             XCTAssertEqual(try repository.fetchTrip(id: trip.id), trip)
         }
     }
@@ -125,16 +128,36 @@ final class TripMigrationTests: XCTestCase {
     private func seedUnversionedStore(at url: URL) throws {
         try autoreleasepool {
             let schema = Schema(TripSchemaV1.models)
-            let container = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url)])
+            let container = try ModelContainer(
+                for: schema,
+                configurations: [ModelConfiguration(schema: schema, url: url)],
+            )
             let context = ModelContext(container)
             let start = Date(timeIntervalSince1970: 1_800_000_000)
             context.insert(TripSchemaV1.Trip(
                 name: "Legacy Europe",
                 tripDescription: "Preserve my plan",
                 destinations: [
-                    TripSchemaV1.Destination(name: "Paris", places: [TripSchemaV1.Place(name: "Museum", latitude: 48.86, longtitude: 2.34, category: .museum)], country: "France", arrivalDate: start.addingTimeInterval(86_400), departureDate: start.addingTimeInterval(172_800), coverAssetName: "Image 1"),
-                    TripSchemaV1.Destination(name: "Rome", country: "Italy", arrivalDate: start, departureDate: start.addingTimeInterval(86_400)),
-                    TripSchemaV1.Destination(name: "Undated")
+                    TripSchemaV1.Destination(
+                        name: "Paris",
+                        places: [TripSchemaV1.Place(
+                            name: "Museum",
+                            latitude: 48.86,
+                            longtitude: 2.34,
+                            category: .museum,
+                        )],
+                        country: "France",
+                        arrivalDate: start.addingTimeInterval(86400),
+                        departureDate: start.addingTimeInterval(172_800),
+                        coverAssetName: "Image 1",
+                    ),
+                    TripSchemaV1.Destination(
+                        name: "Rome",
+                        country: "Italy",
+                        arrivalDate: start,
+                        departureDate: start.addingTimeInterval(86400),
+                    ),
+                    TripSchemaV1.Destination(name: "Undated"),
                 ],
                 startDate: start,
                 endDate: start.addingTimeInterval(259_200),
@@ -143,9 +166,15 @@ final class TripMigrationTests: XCTestCase {
                 coverPhotoData: Data(repeating: 65, count: 1_100_000),
                 budgetAmount: 1234.5,
                 budgetCurrencyCode: "EUR",
-                notes: [TripSchemaV1.Note(text: "Keep this note")]
+                notes: [TripSchemaV1.Note(text: "Keep this note")],
             ))
-            context.insert(TripSchemaV1.Trip(name: "Other trip", tripDescription: nil, startDate: start, endDate: start, travelersCount: 1))
+            context.insert(TripSchemaV1.Trip(
+                name: "Other trip",
+                tripDescription: nil,
+                startDate: start,
+                endDate: start,
+                travelersCount: 1,
+            ))
             try context.save()
         }
     }

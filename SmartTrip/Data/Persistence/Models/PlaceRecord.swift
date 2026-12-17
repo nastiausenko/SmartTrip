@@ -8,7 +8,7 @@ extension TripSchemaV2 {
         var latitude: Double
         var longtitude: Double
         var category: Category
-        
+
         init(name: String, latitude: Double, longtitude: Double, category: Category) {
             self.name = name
             self.latitude = latitude

@@ -7,8 +7,8 @@ struct PlaceCategoryFilter: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 PlaceFilterChip(
-                    title: "All",
-                    isSelected: selection.isEmpty
+                    title: L10n.text("All"),
+                    isSelected: selection.isEmpty,
                 ) {
                     selection.removeAll()
                 }
@@ -16,21 +16,14 @@ struct PlaceCategoryFilter: View {
                 ForEach(PlaceCategory.allCases) { category in
                     PlaceFilterChip(
                         title: category.title,
-                        isSelected: selection.contains(category)
+                        isSelected: selection.contains(category),
                     ) {
-                        toggle(category)
+                        selection = [category]
                     }
                 }
             }
         }
         .scrollIndicators(.hidden)
-    }
-
-    private func toggle(_ category: PlaceCategory) {
-        if selection.contains(category) {
-            selection.remove(category)
-        } else {
-            selection.insert(category)
-        }
+        .scrollClipDisabled()
     }
 }

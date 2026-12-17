@@ -10,6 +10,7 @@ struct TripOptionsMenu: View {
     let onEdit: () -> Void
     let onDelete: () -> Void
     var showsBackground = false
+    var usesHeaderStyle = false
 
     @State private var isPresented = false
     @State private var showShareSheet = false
@@ -18,20 +19,31 @@ struct TripOptionsMenu: View {
         Button {
             isPresented = true
         } label: {
+            if usesHeaderStyle {
+                TripHeaderIcon(systemName: "ellipsis")
+            } else if showsBackground {
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(TripStyle.ink)
+                    .frame(width: 34)
+                    .modifier(TripCardPill(horizontalPadding: 0))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            } else {
             Image(systemName: "ellipsis")
                 .font(.system(size: showsBackground ? 16 : 18, weight: showsBackground ? .bold : .semibold))
-                .foregroundStyle(TripStyle.ink)
+                .foregroundStyle(showsBackground ? Color.white : TripStyle.ink)
                 .frame(width: showsBackground ? 30 : 44, height: showsBackground ? 30 : 44)
                 .background {
                     if showsBackground {
-                        Circle().fill(.white)
+                        Circle().fill(.white.opacity(0.2))
                     }
                 }
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
+            }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Trip options")
+        .accessibilityLabel(L10n.text("Trip options"))
         .background {
             TripMenuPopover(isPresented: $isPresented, content: menuContent)
         }
@@ -46,13 +58,13 @@ struct TripOptionsMenu: View {
             Button {
                 close(onEdit)
             } label: {
-                menuRow("Edit Trip", icon: "pencil")
+                menuRow(L10n.text("Edit Trip"), icon: "pencil")
             }
 
             Button {
                 close { showShareSheet = true }
             } label: {
-                menuRow("Share Trip", icon: "square.and.arrow.up")
+                menuRow(L10n.text("Share Trip"), icon: "square.and.arrow.up")
             }
 
             Divider()
@@ -62,7 +74,7 @@ struct TripOptionsMenu: View {
             Button(role: .destructive) {
                 close(onDelete)
             } label: {
-                menuRow("Delete Trip", icon: "trash", color: .red)
+                menuRow(L10n.text("Delete Trip"), icon: "trash", color: .red)
             }
         }
         .buttonStyle(.plain)
@@ -97,7 +109,7 @@ private struct TripMenuPopover<Content: View>: UIViewControllerRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    func makeUIViewController(context: Context) -> UIViewController {
+    func makeUIViewController(context _: Context) -> UIViewController {
         let controller = UIViewController()
         controller.view.backgroundColor = .clear
         return controller
@@ -127,7 +139,7 @@ private struct TripMenuPopover<Content: View>: UIViewControllerRepresentable {
                     x: controller.view.bounds.midX,
                     y: controller.view.bounds.midY + host.preferredContentSize.height / 2 + 15,
                     width: 0,
-                    height: 0
+                    height: 0,
                 )
             }
             coordinator.host = host
@@ -145,17 +157,19 @@ private struct TripMenuPopover<Content: View>: UIViewControllerRepresentable {
         init(_ parent: TripMenuPopover) { self.parent = parent }
 
         func close(action: @escaping () -> Void) {
-            guard let host else { return }
+            guard let host else {
+                return
+            }
             self.host = nil
             parent.isPresented = false
             host.dismiss(animated: true, completion: action)
         }
 
-        func adaptivePresentationStyle(for controller: UIPresentationController) -> UIModalPresentationStyle {
+        func adaptivePresentationStyle(for _: UIPresentationController) -> UIModalPresentationStyle {
             .none
         }
 
-        func popoverPresentationControllerDidDismissPopover(_ controller: UIPopoverPresentationController) {
+        func popoverPresentationControllerDidDismissPopover(_: UIPopoverPresentationController) {
             host = nil
             parent.isPresented = false
         }
@@ -165,12 +179,12 @@ private struct TripMenuPopover<Content: View>: UIViewControllerRepresentable {
 private final class TripPopoverBackground: UIPopoverBackgroundView {
     override var arrowOffset: CGFloat {
         get { 0 }
-        set { }
+        set {}
     }
 
     override var arrowDirection: UIPopoverArrowDirection {
         get { [] }
-        set { }
+        set {}
     }
 
     override class func arrowBase() -> CGFloat { 0 }
@@ -191,9 +205,9 @@ private final class TripPopoverBackground: UIPopoverBackgroundView {
 private struct TripShareSheet: UIViewControllerRepresentable {
     let text: String
 
-    func makeUIViewController(context: Context) -> UIActivityViewController {
+    func makeUIViewController(context _: Context) -> UIActivityViewController {
         UIActivityViewController(activityItems: [text], applicationActivities: nil)
     }
 
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) { }
+    func updateUIViewController(_: UIActivityViewController, context _: Context) {}
 }

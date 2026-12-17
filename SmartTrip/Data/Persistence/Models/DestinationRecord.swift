@@ -14,7 +14,7 @@ extension TripSchemaV2 {
         var arrivalDate: Date?
         var departureDate: Date?
         var coverAssetName: String?
-        
+
         init(
             id: UUID = UUID(),
             name: String,
@@ -25,9 +25,9 @@ extension TripSchemaV2 {
             coverAssetName: String? = nil,
             sortIndex: Int? = nil,
             latitude: Double? = nil,
-            longitude: Double? = nil
+            longitude: Double? = nil,
         ) {
-            self.stableID = id
+            stableID = id
             self.sortIndex = sortIndex
             self.latitude = latitude
             self.longitude = longitude

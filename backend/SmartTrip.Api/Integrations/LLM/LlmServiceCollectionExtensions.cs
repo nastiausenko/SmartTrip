@@ -1,5 +1,9 @@
+#region
+
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
+
+#endregion
 
 namespace SmartTrip.Api.Integrations.LLM;
 
@@ -9,7 +13,8 @@ public static class LlmServiceCollectionExtensions
     {
         services.AddOptions<LlmOptions>().BindConfiguration("Ai")
             .Validate(options => string.Equals(options.Provider, "Gemini", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(options.Provider, "OpenAI", StringComparison.OrdinalIgnoreCase), "Ai:Provider must be Gemini or OpenAI.")
+                    string.Equals(options.Provider, "OpenAI", StringComparison.OrdinalIgnoreCase),
+                "Ai:Provider must be Gemini or OpenAI.")
             .ValidateOnStart();
         services.AddOptions<GeminiOptions>().Configure<IConfiguration>((options, configuration) =>
             {
@@ -17,10 +22,14 @@ public static class LlmServiceCollectionExtensions
                 configuration.GetSection("Ai").Bind(options);
                 configuration.GetSection("Ai:Gemini").Bind(options);
             })
-            .Validate(options => !string.IsNullOrWhiteSpace(options.Model) && Regex.IsMatch(options.Model, @"\Agemini-[a-zA-Z0-9._-]+\z"),
+            .Validate(
+                options => !string.IsNullOrWhiteSpace(options.Model) &&
+                    Regex.IsMatch(options.Model, @"\Agemini-[a-zA-Z0-9._-]+\z"),
                 "Ai:Gemini:Model must be a Gemini model ID.")
-            .Validate(options => ValidTimeout(options.TimeoutSeconds), "Gemini timeout must be greater than zero and at most 300.")
-            .Validate(options => ValidTokens(options.MaxOutputTokens), "Gemini output token limit must be between 1 and 65536.")
+            .Validate(options => ValidTimeout(options.TimeoutSeconds),
+                "Gemini timeout must be greater than zero and at most 300.")
+            .Validate(options => ValidTokens(options.MaxOutputTokens),
+                "Gemini output token limit must be between 1 and 65536.")
             .Validate(options => ValidKey(options.ApiKey), "Ai:Gemini:ApiKey contains invalid characters.")
             .ValidateOnStart();
         services.AddOptions<OpenAIOptions>().Configure<IConfiguration>((options, configuration) =>
@@ -29,10 +38,14 @@ public static class LlmServiceCollectionExtensions
                 options.MaxOutputTokens = configuration.GetValue("Ai:MaxOutputTokens", options.MaxOutputTokens);
                 configuration.GetSection("Ai:OpenAI").Bind(options);
             })
-            .Validate(options => !string.IsNullOrWhiteSpace(options.Model) && Regex.IsMatch(options.Model, @"\A[a-zA-Z0-9][a-zA-Z0-9._:-]{0,99}\z"),
+            .Validate(
+                options => !string.IsNullOrWhiteSpace(options.Model) &&
+                    Regex.IsMatch(options.Model, @"\A[a-zA-Z0-9][a-zA-Z0-9._:-]{0,99}\z"),
                 "Ai:OpenAI:Model must be a model ID.")
-            .Validate(options => ValidTimeout(options.TimeoutSeconds), "OpenAI timeout must be greater than zero and at most 300.")
-            .Validate(options => ValidTokens(options.MaxOutputTokens), "OpenAI output token limit must be between 1 and 65536.")
+            .Validate(options => ValidTimeout(options.TimeoutSeconds),
+                "OpenAI timeout must be greater than zero and at most 300.")
+            .Validate(options => ValidTokens(options.MaxOutputTokens),
+                "OpenAI output token limit must be between 1 and 65536.")
             .Validate(options => ValidKey(options.ApiKey), "Ai:OpenAI:ApiKey contains invalid characters.")
             .ValidateOnStart();
 
@@ -45,17 +58,34 @@ public static class LlmServiceCollectionExtensions
             {
                 "GEMINI" => provider.GetRequiredService<GeminiLlmClient>(),
                 "OPENAI" => provider.GetRequiredService<OpenAILlmClient>(),
-                _ => throw new InvalidOperationException("Unsupported Ai:Provider.")
+                _ => throw new InvalidOperationException("Unsupported Ai:Provider."),
             });
         return services;
     }
 
-    private static void ConfigureTransport(IHttpClientBuilder builder) => builder
-        .ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan)
-        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
-        .RemoveAllLoggers();
+    private static void ConfigureTransport(IHttpClientBuilder builder)
+    {
+        builder
+            .ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false, UseCookies = false,
+            })
+            .RemoveAllLoggers();
+    }
 
-    private static bool ValidTimeout(double value) => double.IsFinite(value) && value is > 0 and <= 300;
-    private static bool ValidTokens(int value) => value is > 0 and <= 65536;
-    private static bool ValidKey(string? key) => key is null || key.All(character => character is >= '!' and <= '~');
+    private static bool ValidTimeout(double value)
+    {
+        return double.IsFinite(value) && value is > 0 and <= 300;
+    }
+
+    private static bool ValidTokens(int value)
+    {
+        return value is > 0 and <= 65536;
+    }
+
+    private static bool ValidKey(string? key)
+    {
+        return key is null || key.All(character => character is >= '!' and <= '~');
+    }
 }

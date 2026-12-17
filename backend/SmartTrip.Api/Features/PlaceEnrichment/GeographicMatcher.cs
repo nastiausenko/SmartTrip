@@ -2,57 +2,134 @@ namespace SmartTrip.Api.Features.PlaceEnrichment;
 
 public static class GeographicMatcher
 {
-    private const double CityCandidateRadiusMeters = 30_000;
-    private const double PlaceCandidateRadiusMeters = 500;
-    private const double CityConfirmationRadiusMeters = 10_000;
-    private const double PlaceConfirmationRadiusMeters = 100;
-    // Deliberately bounded taxonomy. Unknown classes require review, not a guessed identity.
-    private static readonly HashSet<string> CityTypes = ["Q515", "Q5119", "Q1549591", "Q3957", "Q200250", "Q174844"];
-    private static readonly Dictionary<string, HashSet<string>> PlaceTypes = new()
+    public static GeoEntityKind? Kind(GeographicEntitySnapshot entity)
     {
-        ["museum"] = ["Q33506", "Q207694"],
-        ["landmark"] = ["Q56242215","Q570116", "Q4989906", "Q41176", "Q16970", "Q2977", "Q23413", "Q12280", "Q174782", "Q811979", "Q1370598", "Q55488", "Q1248784"],
-        ["nature"] = ["Q22698", "Q8502", "Q40080"], ["food"] = ["Q11707"], ["cafe"] = ["Q30022"], ["university"] = ["Q3918"]
-    };
-    public static GeoEntityKind? Kind(WikidataEntity entity) => entity.Types.Any(CityTypes.Contains) ? GeoEntityKind.City :
-        entity.Types.Any(type => PlaceTypes.Values.Any(types => types.Contains(type))) ? GeoEntityKind.Place : null;
-
-    public static (string Status, WikidataEntity[] Candidates) Match(ResolveRequest request, IEnumerable<WikidataEntity> entities, bool truncated = false)
-    {
-        var name = CatalogCacheKey.NormalizeName(request.Name);
-        var matches = new List<(WikidataEntity Entity, bool Strong)>();
-        foreach (var entity in entities.DistinctBy(x => x.Qid))
-        {
-            if (request.KnownIdentity is { } identity && entity.Qid != identity.ExternalId) continue;
-            if (request.EntityId is { } catalogId && entity.CatalogId is { } candidateId && catalogId != candidateId) continue;
-            var known = request.KnownIdentity?.ExternalId == entity.Qid || request.EntityId is { } id && entity.CatalogId == id;
-            if (!known && !entity.Names.Any(x => CatalogCacheKey.NormalizeName(x.Value) == name)) continue;
-            var kind = Kind(entity);
-            if (kind is not null && (kind == GeoEntityKind.City) != (request.Kind == "city")) continue;
-            if (request.TypeHint is { } hint && kind is not null && !entity.Types.Any(PlaceTypes[hint].Contains)) continue;
-            if (request.CountryCode is { } country && entity.CountryCode is { } actualCountry && country != actualCountry) continue;
-            if (request.AdminQid is { } admin && entity.AdminQids.Length > 0 && !entity.AdminQids.Contains(admin)) continue;
-            if (request.AdminName is { } adminName && entity.AdminNames.Length > 0 &&
-                !entity.AdminNames.Any(x => CatalogCacheKey.NormalizeName(x) == CatalogCacheKey.NormalizeName(adminName))) continue;
-            var distance = request.Coordinate is { } point && entity.Coordinate is { } candidatePoint ? Distance(point, candidatePoint) : (double?)null;
-            if (distance > (request.Kind == "city" ? CityCandidateRadiusMeters : PlaceCandidateRadiusMeters)) continue;
-            var strong = kind is not null &&
-                (request.CountryCode is null || entity.CountryCode == request.CountryCode) &&
-                (request.AdminQid is null || entity.AdminQids.Contains(request.AdminQid)) &&
-                (request.AdminName is null || entity.AdminNames.Any(x => CatalogCacheKey.NormalizeName(x) == CatalogCacheKey.NormalizeName(request.AdminName))) &&
-                (distance <= (request.Kind == "city" ? CityConfirmationRadiusMeters : PlaceConfirmationRadiusMeters) || known || request.CountryCode is not null && (request.AdminQid is not null || request.AdminName is not null));
-            matches.Add((entity, strong));
-        }
-        if (matches.Count == 1 && matches[0].Strong && !truncated) return ("resolved", [matches[0].Entity]);
-        return (matches.Count > 0 || truncated ? "ambiguous" : "notFound", matches.Take(8).Select(x => x.Entity).ToArray());
+        return entity.CatalogKind;
     }
 
-    private static double Distance(ResolveCoordinate a, ResolveCoordinate b)
+    public static (string Status, GeographicEntitySnapshot[] Candidates) Match(
+        ResolveRequest request,
+        IEnumerable<GeographicEntitySnapshot> entities,
+        bool truncated = false)
     {
+        var best = RankPlaces(request, entities).FirstOrDefault();
+        return best is null ? ("notFound", []) : ("resolved", [best]);
+    }
+
+    internal enum NameQuality
+    {
+        None,
+        QualifiedName,
+        ExactName,
+    }
+
+    internal static NameQuality NameRank(ResolveRequest request, GeographicEntitySnapshot entity)
+    {
+        return entity.Names
+            .Select(name => CatalogCacheKey.NormalizeName(name.Value) == CatalogCacheKey.NormalizeName(request.Name)
+                ? NameQuality.ExactName
+                : NamesMatch(name.Value, request.Name, true)
+                    ? NameQuality.QualifiedName
+                    : NameQuality.None)
+            .DefaultIfEmpty(NameQuality.None).Max();
+    }
+
+    internal static IEnumerable<GeographicEntitySnapshot> RankPlaces(
+        ResolveRequest request,
+        IEnumerable<GeographicEntitySnapshot> entities)
+    {
+        return entities
+            .Where(entity => RejectionReason(request, entity) is null)
+            .OrderByDescending(entity => NameRank(request, entity))
+            .ThenBy(entity => DistanceMeters(request, entity.Coordinate) ?? double.PositiveInfinity)
+            .ThenBy(entity => entity.Qid, StringComparer.Ordinal)
+            .DistinctBy(entity => entity.Qid);
+    }
+
+    public static double? DistanceMeters(ResolveRequest request, ResolveCoordinate? point)
+    {
+        if (request.Coordinate is not { } origin || point is null)
+        {
+            return null;
+        }
+
         const double radians = Math.PI / 180;
-        var latitude = (b.Latitude - a.Latitude) * radians;
-        var longitude = (b.Longitude - a.Longitude) * radians;
-        var h = Math.Pow(Math.Sin(latitude / 2), 2) + Math.Cos(a.Latitude * radians) * Math.Cos(b.Latitude * radians) * Math.Pow(Math.Sin(longitude / 2), 2);
-        return 6_371_000 * 2 * Math.Asin(Math.Sqrt(Math.Clamp(h, 0, 1)));
+        double h = Math.Pow(Math.Sin((point.Latitude - origin.Latitude) * radians / 2), 2) +
+            Math.Cos(origin.Latitude * radians) * Math.Cos(point.Latitude * radians) *
+            Math.Pow(Math.Sin((point.Longitude - origin.Longitude) * radians / 2), 2);
+        return 6371000 * 2 * Math.Asin(Math.Sqrt(Math.Clamp(h, 0, 1)));
+    }
+
+    public static string? RejectionReason(ResolveRequest request, GeographicEntitySnapshot entity)
+    {
+        if (request.KnownIdentity is not null && entity.Qid != request.KnownIdentity.ExternalId)
+        {
+            return "qid_conflict";
+        }
+
+        if (request.EntityId is not null && entity.CatalogId is not null && request.EntityId != entity.CatalogId)
+        {
+            return "catalog_id_conflict";
+        }
+
+        if (request.KnownIdentity?.ExternalId != entity.Qid &&
+            !(request.EntityId is not null && request.EntityId == entity.CatalogId) &&
+            !entity.Names.Any(n => NamesMatch(n.Value, request.Name, request.Kind == "place")))
+        {
+            return "name_mismatch";
+        }
+
+        if (entity.CatalogKind != (request.Kind == "city" ? GeoEntityKind.City : GeoEntityKind.Place))
+        {
+            return "kind_mismatch";
+        }
+
+        if (request.CountryCode is not null && entity.CountryCode is not null &&
+            entity.CountryCode != request.CountryCode)
+        {
+            return "country_conflict";
+        }
+
+        return WithinCandidateArea(request, entity) ? null : "missing_or_outside_coordinates";
+    }
+
+    internal static bool NameMatchesForDiagnostics(string candidate, string requested, bool allowQualifier)
+    {
+        return NamesMatch(candidate, requested, allowQualifier);
+    }
+
+    internal static bool NamesMatch(string candidate, string requested, bool allowQualifier)
+    {
+        string left = CatalogCacheKey.NormalizeName(candidate);
+        string right = CatalogCacheKey.NormalizeName(requested);
+        if (left == right)
+        {
+            return true;
+        }
+
+        if (!allowQualifier)
+        {
+            return false;
+        }
+
+        // A title qualifier is not the geographic name. Country and distance
+        // remain mandatory; search order is not a ranking signal.
+        return NameWithoutQualifier(left) == NameWithoutQualifier(right);
+    }
+
+    public static string NameWithoutQualifier(string normalizedName)
+    {
+        int start = normalizedName.LastIndexOf(" (", StringComparison.Ordinal);
+        return start > 0 && normalizedName.EndsWith(')') ? normalizedName[..start] : normalizedName;
+    }
+
+    public static bool WithinCandidateArea(ResolveRequest request, GeographicEntitySnapshot entity)
+    {
+        return entity.Coordinate is { } point && WithinCandidateArea(request, point);
+    }
+
+    public static bool WithinCandidateArea(ResolveRequest request, ResolveCoordinate b)
+    {
+        return DistanceMeters(request, b) is { } distance && distance <= (request.Kind == "city" ? 10000 : 200);
     }
 }

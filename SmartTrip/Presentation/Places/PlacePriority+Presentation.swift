@@ -3,9 +3,9 @@ import SwiftUI
 extension PlacePriority {
     var title: String {
         switch self {
-        case .mustVisit: "Must visit"
-        case .wantToVisit: "Want to visit"
-        case .optional: "Optional"
+        case .mustVisit: L10n.text("Must visit")
+        case .wantToVisit: L10n.text("Want to visit")
+        case .optional: L10n.text("Optional")
         }
     }
 
@@ -19,9 +19,9 @@ extension PlacePriority {
 
     var color: Color {
         switch self {
-        case .mustVisit: .orange
-        case .wantToVisit: TripStyle.blue
-        case .optional: TripStyle.secondary
+        case .mustVisit: .yellow
+        case .wantToVisit: .pink
+        case .optional: .gray
         }
     }
 }

@@ -8,8 +8,14 @@ struct Accommodation: Identifiable, Hashable, Codable {
     var coordinate: GeographicCoordinate
     var providerPlaceID: String?
 
-    init(id: UUID = UUID(), destinationID: UUID, name: String, address: String,
-         coordinate: GeographicCoordinate, providerPlaceID: String? = nil) {
+    init(
+        id: UUID = UUID(),
+        destinationID: UUID,
+        name: String,
+        address: String,
+        coordinate: GeographicCoordinate,
+        providerPlaceID: String? = nil,
+    ) {
         self.id = id
         self.destinationID = destinationID
         self.name = name
@@ -21,7 +27,10 @@ struct Accommodation: Identifiable, Hashable, Codable {
     func validate() throws {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              coordinate.isValid else { throw AccommodationError.invalidDetails }
+              coordinate.isValid
+        else {
+            throw AccommodationError.invalidDetails
+        }
     }
 }
 
@@ -42,9 +51,9 @@ enum AccommodationError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidDetails: "Enter a name, address and valid accommodation location."
-        case .destinationNotFound: "This destination is no longer available in this trip."
-        case .identityConflict: "This accommodation belongs to another destination."
+        case .invalidDetails: L10n.text("Enter a name, address and valid accommodation location.")
+        case .destinationNotFound: L10n.text("This destination is no longer available in this trip.")
+        case .identityConflict: L10n.text("This accommodation belongs to another destination.")
         }
     }
 }

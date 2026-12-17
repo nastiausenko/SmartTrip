@@ -5,24 +5,34 @@ struct TripCard: View {
     let trip: TripPlan
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(alignment: .center, spacing: 14) {
             coverImage
                 .resizable()
                 .scaledToFill()
                 .frame(width: 82, height: 82)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
+                .tripShadow()
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(trip.name)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(TripStyle.ink)
                     .lineLimit(1)
 
-                Text(trip.tripDescription ?? "")
-                    .font(.system(size: 13))
+                if let description = trip.tripDescription,
+                   !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(description).font(.system(size: 13)).lineLimit(2)
+                }
 
-                Text(TripDateFormatting.range(start: TripSchedule().availableRange(for: trip).start, end: TripSchedule().availableRange(for: trip).end))
+                if TripSchedule().availableRange(for: trip).start != nil || TripSchedule().availableRange(for: trip)
+                    .end != nil
+                {
+                    Text(TripDateFormatting.range(
+                        start: TripSchedule().availableRange(for: trip).start,
+                        end: TripSchedule().availableRange(for: trip).end,
+                    ))
                     .font(.system(size: 12))
+                }
             }
             .foregroundStyle(TripStyle.secondary)
 

@@ -5,27 +5,45 @@ struct PlaceCard: View {
     let address: String?
     let category: PlaceCategory
 
-    var distance: Double? = nil
-    var distanceReference: String = "city center"
-    var priority: PlacePriority? = nil
+    var distance: Double?
+    var distanceReference: String = L10n.text("city center")
+    var priority: PlacePriority?
     var tags: [String] = []
 
     var isSaved = false
     var isSelected = false
 
-    var onAdd: (() -> Void)? = nil
-    var onOpen: (() -> Void)? = nil
-    var onPriorityChange: ((PlacePriority) -> Void)? = nil
+    var onOpen: (() -> Void)?
+    var onAdd: (() -> Void)?
+    var onPriorityChange: ((PlacePriority) -> Void)?
+
+    var nameQuery: PlaceEnrichmentQuery?
+
+    @State private var showsPriorityOptions = false
 
     var body: some View {
+        if let onOpen {
+            content.contentShape(Rectangle()).onTapGesture(perform: onOpen)
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         HStack(alignment: .center, spacing: 14) {
             categoryImage
 
             VStack(alignment: .leading, spacing: 5) {
-                Text(name)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(TripStyle.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+                Group {
+                    if let nameQuery {
+                        GeographicName(query: nameQuery)
+                    } else {
+                        Text(name)
+                    }
+                }
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(TripStyle.ink)
+                .fixedSize(horizontal: false, vertical: true)
 
                 Text(category.title)
                     .font(.system(size: 13))
@@ -59,21 +77,15 @@ struct PlaceCard: View {
         .padding(14)
         .background(
             isSelected ? TripStyle.panel : Color.white,
-            in: RoundedRectangle(cornerRadius: 20)
+            in: RoundedRectangle(cornerRadius: 20),
         )
         .overlay { RoundedRectangle(cornerRadius: 20).stroke(isSelected ? TripStyle.blue : .clear, lineWidth: 2) }
+        .tripShadow()
     }
 
     private var categoryImage: some View {
-        RoundedRectangle(cornerRadius: 16)
-            .fill(TripStyle.panel)
-            .frame(width: 76, height: 76)
-            .overlay {
-                Image(systemName: category.systemImage)
-                    .font(.system(size: 29, weight: .light))
-                    .foregroundStyle(TripStyle.blue)
-            }
-            .accessibilityHidden(true)
+        Image(systemName: category.systemImage).font(.title2).foregroundStyle(TripStyle.blue)
+            .frame(width: 44, height: 52).background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 12))
     }
 
     @ViewBuilder
@@ -81,7 +93,7 @@ struct PlaceCard: View {
         if let onAdd {
             Button(action: onAdd) {
                 Image(
-                    systemName: isSaved ? "checkmark.circle.fill" : "plus.circle"
+                    systemName: isSaved ? "checkmark.circle.fill" : "plus.circle",
                 )
                 .font(.system(size: 28, weight: .light))
                 .foregroundStyle(TripStyle.blue)
@@ -90,7 +102,7 @@ struct PlaceCard: View {
             .buttonStyle(.plain)
             .disabled(isSaved)
             .accessibilityLabel(
-                isSaved ? "Already saved" : "Save place"
+                isSaved ? L10n.text("Already saved") : L10n.text("Save place"),
             )
         } else if let onOpen {
             Button(action: onOpen) {
@@ -100,30 +112,39 @@ struct PlaceCard: View {
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Edit place")
+            .accessibilityLabel(L10n.text("Edit place"))
         }
     }
 
     @ViewBuilder
     private func priorityBadge(
-        _ priority: PlacePriority
+        _ priority: PlacePriority,
     ) -> some View {
         if let onPriorityChange {
-            Menu {
-                ForEach(PlacePriority.allCases) { option in
-                    Button {
-                        onPriorityChange(option)
-                    } label: {
-                        Label(
-                            option.title,
-                            systemImage: option == priority
-                                ? "checkmark"
-                                : option.systemImage
-                        )
-                    }
-                }
+            Button {
+                showsPriorityOptions = true
             } label: {
                 PlacePriorityBadge(priority: priority)
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $showsPriorityOptions) {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(PlacePriority.allCases) { option in
+                        Button {
+                            onPriorityChange(option)
+                            showsPriorityOptions = false
+                        } label: {
+                            Label(option.title, systemImage: option == priority ? "checkmark" : option.systemImage)
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(option.color)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(12)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(8)
+                .presentationCompactAdaptation(.popover)
             }
         } else {
             PlacePriorityBadge(priority: priority)
@@ -140,16 +161,16 @@ struct PlaceCard: View {
     private func distanceText(_ meters: Double) -> String {
         let measurement = Measurement(
             value: meters,
-            unit: UnitLength.meters
+            unit: UnitLength.meters,
         )
 
         let formatted = measurement.formatted(
             .measurement(
                 width: .abbreviated,
-                usage: .road
-            )
+                usage: .road,
+            ).locale(L10n.locale),
         )
 
-        return "\(formatted) from \(distanceReference)"
+        return L10n.format("%@ from %@", String(describing: formatted), String(describing: distanceReference))
     }
 }

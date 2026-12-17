@@ -14,7 +14,7 @@ struct EditView: View {
     init(
         trip: TripPlan,
         locationSearchService: any LocationSearchService,
-        onSaveTrip: @escaping (TripPlan) throws -> Void
+        onSaveTrip: @escaping (TripPlan) throws -> Void,
     ) {
         self.locationSearchService = locationSearchService
         _editor = State(initialValue: TripEditorViewModel(trip: trip, onSave: onSaveTrip))
@@ -23,10 +23,10 @@ struct EditView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Text("Edit Trip")
+                Text(L10n.text("Edit Trip"))
                     .font(.system(size: 26, weight: .bold))
                     .foregroundStyle(TripStyle.ink)
-                TripDetailsStepView(trip: $editor.draft)
+                TripDetailsStepView(trip: $editor.draft, earliestStartDate: editor.earliestStartDate, earliestEndDate: editor.earliestEndDate)
                 TripDestinationsStepView(editor: editor, locationSearchService: locationSearchService)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -39,14 +39,16 @@ struct EditView: View {
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack {
-                Button("Cancel") { dismiss() }
+                Button(L10n.text("Cancel")) { dismiss() }
                 Spacer()
-                Text("Edit Trip")
+                Text(L10n.text("Edit Trip"))
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(TripStyle.ink)
                 Spacer()
-                Button("Save") {
-                    if editor.save() { dismiss() }
+                Button(L10n.text("Save")) {
+                    if editor.save() {
+                        dismiss()
+                    }
                 }
                 .fontWeight(.semibold)
                 .disabled(!editor.canSave)
@@ -56,11 +58,15 @@ struct EditView: View {
             .background(TripStyle.background)
         }
         .preference(key: TripTabBarHiddenKey.self, value: true)
-        .alert("Couldn't save trip", isPresented: Binding(
+        .alert(L10n.text("Couldn't save trip"), isPresented: Binding(
             get: { editor.errorMessage != nil },
-            set: { if !$0 { editor.errorMessage = nil } }
+            set: {
+                if !$0 {
+                    editor.errorMessage = nil
+                }
+            },
         )) {
-            Button("OK", role: .cancel) { }
+            Button("OK", role: .cancel) {}
         } message: {
             Text(editor.errorMessage ?? "")
         }

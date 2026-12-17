@@ -7,14 +7,14 @@ struct UpcomingTripsView: View {
 
     var body: some View {
         TripSectionView(
-            title: "Upcoming trips",
+            title: L10n.text("Upcoming trips"),
             trips: trips,
             emptyIcon: "calendar",
-            emptyTitle: "No upcoming trips",
+            emptyTitle: L10n.text("No upcoming trips"),
             emptyMessage: hasCurrentTrip
-                ? "Add another trip to keep\nexploring the world."
-                : "Time to plan your next adventure!",
-            onOpenTrip: onOpenTrip
+                ? L10n.text("Add another trip to keep\nexploring the world.")
+                : L10n.text("Time to plan your next adventure!"),
+            onOpenTrip: onOpenTrip,
         )
     }
 }

@@ -10,7 +10,9 @@ final class MapKitLocationSearchService: LocationSearchService {
     func search(query: String) async throws -> [LocationCandidate] {
         try Task.checkCancellation()
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return [] }
+        guard !query.isEmpty else {
+            return []
+        }
         let request = MapKitCompletionRequest()
         async let cityMatches = try? searchCities(query: query)
         let suggestions: [MKLocalSearchCompletion]
@@ -19,7 +21,9 @@ final class MapKitLocationSearchService: LocationSearchService {
         } catch {
             let cities = await cityMatches ?? []
             try Task.checkCancellation()
-            if !cities.isEmpty { return cities }
+            if !cities.isEmpty {
+                return cities
+            }
             throw error
         }
         let cities = await cityMatches ?? []
@@ -30,15 +34,26 @@ final class MapKitLocationSearchService: LocationSearchService {
             let name = completion.title.trimmingCharacters(in: .whitespacesAndNewlines)
             let context = completion.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty,
-                  seen.insert(name.lowercased() + "\n" + context.lowercased()).inserted else { return nil }
+                  seen.insert(name.lowercased() + "\n" + context.lowercased()).inserted
+            else {
+                return nil
+            }
             let id = UUID()
             completions[id] = completion
             completionOrder.append(id)
-            return LocationCandidate(id: id, name: name, country: nil, address: context.isEmpty ? nil : context, coordinate: nil)
+            return LocationCandidate(
+                id: id,
+                name: name,
+                country: nil,
+                address: context.isEmpty ? nil : context,
+                coordinate: nil,
+            )
         }
         // Keep native completion objects only for recent suggestions, including concurrently open forms.
         let expiredCount = max(0, completionOrder.count - max(maximumCachedCompletions, candidates.count))
-        for id in completionOrder.prefix(expiredCount) { completions[id] = nil }
+        for id in completionOrder.prefix(expiredCount) {
+            completions[id] = nil
+        }
         completionOrder.removeFirst(expiredCount)
         let ranked = candidates.enumerated().sorted { lhs, rhs in
             let left = Self.matchRank(name: lhs.element.name, query: query)
@@ -49,7 +64,9 @@ final class MapKitLocationSearchService: LocationSearchService {
         return cities + ranked.filter { candidate in
             !cities.contains { city in
                 Self.normalized(city.name) == Self.normalized(candidate.name)
-                    && ((city.country != nil && Self.normalized(candidate.address ?? "").contains(Self.normalized(city.country ?? "")))
+                    &&
+                    ((city.country != nil && Self.normalized(candidate.address ?? "")
+                            .contains(Self.normalized(city.country ?? "")))
                         || (candidate.address?.isEmpty == false
                             && Self.normalized(city.address ?? "").contains(Self.normalized(candidate.address ?? ""))))
             }
@@ -57,19 +74,26 @@ final class MapKitLocationSearchService: LocationSearchService {
     }
 
     private static func normalized(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "uk_UA"))
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        text.folding(
+            options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+            locale: Locale(identifier: "uk_UA"),
+        )
+        .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func matchRank(name: String, query: String) -> Int {
         let name = normalized(String(name.split(separator: ",", maxSplits: 1).first ?? Substring(name)))
         let query = normalized(query)
-        if name == query { return 0 }
+        if name == query {
+            return 0
+        }
         return name.hasPrefix(query) ? 1 : 2
     }
 
     private func searchCities(query: String) async throws -> [LocationCandidate] {
-        guard query.count >= 3 else { return [] }
+        guard query.count >= 3 else {
+            return []
+        }
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = query
         request.resultTypes = .address
@@ -84,13 +108,23 @@ final class MapKitLocationSearchService: LocationSearchService {
         }
         try Task.checkCancellation()
         return response.mapItems.compactMap { item in
-            guard let name = item.name, let city = item.addressRepresentations?.cityName else { return nil }
+            guard let name = item.name, let city = item.addressRepresentations?.cityName else {
+                return nil
+            }
             let normalizedName = Self.normalized(name)
             let normalizedCity = Self.normalized(city)
             // Street and POI names differ from their containing city; retain only city-level hits.
-            guard normalizedName == normalizedCity || normalizedCity.hasSuffix(", " + normalizedName) else { return nil }
-            let coordinate = GeographicCoordinate(latitude: item.location.coordinate.latitude, longitude: item.location.coordinate.longitude)
-            guard coordinate.isValid else { return nil }
+            guard normalizedName == normalizedCity || normalizedCity.hasSuffix(", " + normalizedName)
+            else {
+                return nil
+            }
+            let coordinate = GeographicCoordinate(
+                latitude: item.location.coordinate.latitude,
+                longitude: item.location.coordinate.longitude,
+            )
+            guard coordinate.isValid else {
+                return nil
+            }
             let country = item.addressRepresentations?.regionName
             let displayContext = item.addressRepresentations?.cityWithContext(.full)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -100,15 +134,19 @@ final class MapKitLocationSearchService: LocationSearchService {
             }
             return LocationCandidate(
                 id: UUID(), name: name, country: country,
-                address: context, coordinate: coordinate
+                address: context, coordinate: coordinate,
             )
         }
     }
 
     func resolve(_ candidate: LocationCandidate) async throws -> LocationCandidate {
         try Task.checkCancellation()
-        if candidate.coordinate?.isValid == true { return candidate }
-        guard let completion = completions[candidate.id] else { throw LocationSearchError.suggestionExpired }
+        if candidate.coordinate?.isValid == true {
+            return candidate
+        }
+        guard let completion = completions[candidate.id] else {
+            throw LocationSearchError.suggestionExpired
+        }
         let request = MKLocalSearch.Request(completion: completion)
         request.resultTypes = .address
         request.addressFilter = MKAddressFilter(including: [.locality, .administrativeArea, .subAdministrativeArea])
@@ -119,18 +157,22 @@ final class MapKitLocationSearchService: LocationSearchService {
             Task { @MainActor in search.cancel() }
         }
         try Task.checkCancellation()
-        guard let item = response.mapItems.first else { throw LocationSearchError.locationUnavailable }
+        guard let item = response.mapItems.first else {
+            throw LocationSearchError.locationUnavailable
+        }
         let coordinate = GeographicCoordinate(
             latitude: item.location.coordinate.latitude,
-            longitude: item.location.coordinate.longitude
+            longitude: item.location.coordinate.longitude,
         )
-        guard coordinate.isValid else { throw LocationSearchError.locationUnavailable }
+        guard coordinate.isValid else {
+            throw LocationSearchError.locationUnavailable
+        }
         return LocationCandidate(
             id: candidate.id,
             name: candidate.name,
             country: item.addressRepresentations?.regionName,
             address: candidate.address ?? item.address?.shortAddress,
-            coordinate: coordinate
+            coordinate: coordinate,
         )
     }
 }

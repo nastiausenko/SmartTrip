@@ -8,10 +8,12 @@ struct ItineraryGenerationOptions: Codable {
     var minimizeTravelTime = true
     var keepExistingActivities = true
 }
+
 enum ItineraryPlaceSelection: String, Codable, CaseIterable, Identifiable {
     case myPlaces, recommendedPlaces, combined
     var id: String { rawValue }
 }
+
 struct ItineraryGenerationSettings: Codable {
     let scope: ItineraryGenerationScope
     let selectedDate: String?
@@ -19,6 +21,7 @@ struct ItineraryGenerationSettings: Codable {
     let options: ItineraryGenerationOptions
     var placeSelection: ItineraryPlaceSelection = .myPlaces
 }
+
 struct ItineraryGenerationInput: Codable {
     let repositoryScopeID: UUID
     let tripID: UUID
@@ -30,6 +33,7 @@ struct ItineraryGenerationInput: Codable {
     let accommodation: Accommodation?
     let timeZoneID: String
 }
+
 struct ItineraryProposalChange {
     enum Kind { case added, moved, removed, timeChanged, reordered }
     let activityID: UUID
@@ -37,6 +41,7 @@ struct ItineraryProposalChange {
     let fromDate: String?
     let toDate: String?
 }
+
 struct ItineraryProposal {
     let input: ItineraryGenerationInput
     let settings: ItineraryGenerationSettings
@@ -47,18 +52,26 @@ struct ItineraryProposal {
     let responseData: Data
     var recommendedPlaces: [ItineraryItem] = []
 }
+
 enum ItineraryGenerationError: LocalizedError {
     case invalidContext, invalidResponse, staleProposal, accessDenied, recommendationsUnavailable
     var errorDescription: String? {
         switch self {
-        case .invalidContext: "Check destination dates, time zone and itinerary context."
-        case .invalidResponse: "The itinerary proposal couldn't be verified."
-        case .staleProposal: "The trip has changed. Generate and review a new proposal."
-        case .recommendationsUnavailable: "No suitable recommendations could be verified. Try again or use My places."
-        case .accessDenied: "Sign in to generate an itinerary."
+        case .invalidContext: L10n.text("Check destination dates, time zone and itinerary context.")
+        case .invalidResponse: L10n.text("The itinerary proposal couldn't be verified.")
+        case .staleProposal: L10n.text("The trip has changed. Generate and review a new proposal.")
+        case .recommendationsUnavailable: L10n
+            .text("No suitable recommendations could be verified. Try again or use My places.")
+        case .accessDenied: L10n.text("Sign in to generate an itinerary.")
         }
     }
 }
+
 @MainActor protocol ItineraryGenerationService {
-    func generate(tripID: UUID, destinationID: UUID, timeZoneID: String, settings: ItineraryGenerationSettings) async throws -> ItineraryProposal
+    func generate(
+        tripID: UUID,
+        destinationID: UUID,
+        timeZoneID: String,
+        settings: ItineraryGenerationSettings,
+    ) async throws -> ItineraryProposal
 }

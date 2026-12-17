@@ -19,10 +19,11 @@ struct TripHeroView: View {
                 firstTrip
             }
         }
-        .frame(height: 330)
+        .frame(height: 290)
         .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .contentShape(RoundedRectangle(cornerRadius: 20))
+        .tripShadow()
     }
 
     private var firstTrip: some View {
@@ -30,16 +31,16 @@ struct TripHeroView: View {
             Spacer(minLength: 0)
 
             VStack(spacing: 10) {
-                Text("No trips yet")
+                Text(L10n.text("No trips yet"))
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(TripStyle.ink)
 
-                Text("Plan your first trip and keep\nall your destinations, places\nand notes in one place.")
+                Text(L10n.text("Plan your first trip and keep\nall your destinations, places\nand notes in one place."))
                     .font(.system(size: 14))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(TripStyle.secondary)
 
-                createButton("Create your first trip", filled: true)
+                createButton(L10n.text("Create your first trip"), filled: true)
                     .padding(.top, 4)
             }
             .padding(20)
@@ -60,13 +61,13 @@ struct TripHeroView: View {
         VStack(alignment: .leading, spacing: 8) {
             Spacer()
 
-            Text("Your travel memories")
+            Text(L10n.text("Your travel memories"))
                 .font(.system(size: 23, weight: .bold))
 
-            Text("Revisit your past adventures\nor plan a new one.")
+            Text(L10n.text("Revisit your past adventures\nor plan a new one."))
                 .font(.system(size: 15))
 
-            createButton("Plan a new trip", filled: false)
+            createButton(L10n.text("Plan a new trip"), filled: false)
                 .padding(.top, 8)
         }
         .foregroundStyle(.white)
@@ -94,54 +95,56 @@ struct TripHeroView: View {
 
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(status(for: trip))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(isCurrent(trip) ? Color.teal : TripStyle.blue)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 7)
-                    .background(.white, in: Capsule())
+                HStack {
+                    TripStatusBadge(
+                        status: TripSchedule().status(for: trip, now: Date()),
+                        title: status(for: trip),
+                    )
+
+                    Spacer()
+                }
 
                 Spacer()
             }
 
             Spacer()
 
-            VStack(alignment: .leading, spacing: 5) {
-                Text(trip.name)
-                    .font(.system(size: 25, weight: .bold))
+            HStack(alignment: .bottom, spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(trip.name)
+                        .font(.system(size: 25, weight: .bold))
+                        .lineLimit(2)
 
-                Text(trip.tripDescription ?? "")
-                    .font(.system(size: 15))
+                    if let description = trip.tripDescription,
+                       !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    {
+                        Text(description)
+                            .font(.system(size: 15))
+                            .lineLimit(2)
+                    }
 
-                Text(TripDateFormatting.range(start: TripSchedule().availableRange(for: trip).start, end: TripSchedule().availableRange(for: trip).end))
+                    Text(
+                        TripDateFormatting.range(
+                            start: TripSchedule().availableRange(for: trip).start,
+                            end: TripSchedule().availableRange(for: trip).end,
+                        ),
+                    )
                     .font(.system(size: 14))
-            }
-            .foregroundStyle(.white)
-
-            HStack(spacing: 6) {
-                ForEach(Array(destinationNames.prefix(3).enumerated()), id: \.offset) { destination in
-                    Image(systemName: "mappin.and.ellipse")
-                        .font(.system(size: 19))
-                        .foregroundStyle(.white)
-                        .frame(width: 42, height: 42)
-                        .background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 10))
-                        .accessibilityLabel(destination.element)
+                    .foregroundStyle(.white.opacity(0.9))
                 }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                Spacer(minLength: 0)
+                HStack(spacing: 8) {
+                    Text(L10n.count("%lld places", destinationNames.count))
 
-                HStack(spacing: 12) {
-                    Text("\(destinationNames.count) places")
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .semibold))
                 }
-                .font(.system(size: 14))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-                .background(.white.opacity(0.2), in: Capsule())
+                .foregroundStyle(TripStyle.ink)
+                .modifier(TripCardPill(opacity: 0.65, weight: .medium))
+                .fixedSize()
             }
-            .padding(.top, 12)
         }
         .padding(18)
         .background { coverPhoto(named: coverAssetName, data: trip.coverPhotoData) }
@@ -155,7 +158,7 @@ struct TripHeroView: View {
             endDate: trip.endDate,
             onEdit: { onEditTrip(trip) },
             onDelete: onDeleteTrip,
-            showsBackground: true
+            showsBackground: true,
         )
     }
 
@@ -168,16 +171,16 @@ struct TripHeroView: View {
                     Image(assetName).resizable()
                 }
             }
-                .scaledToFill()
-                .frame(width: geometry.size.width, height: geometry.size.height)
-                .clipped()
-                .overlay {
-                    LinearGradient(
-                        colors: [.clear, .black.opacity(0.15), .black.opacity(0.85)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
+            .scaledToFill()
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .clipped()
+            .overlay {
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.15), .black.opacity(0.85)],
+                    startPoint: .top,
+                    endPoint: .bottom,
+                )
+            }
         }
         .allowsHitTesting(false)
     }
@@ -208,18 +211,19 @@ struct TripHeroView: View {
         let now = Date()
         switch schedule.status(for: trip, now: now) {
         case .planning:
-            return "Planning"
+            return L10n.text("Planning")
         case .completed:
-            return "Completed"
+            return L10n.text("Completed")
         case .inProgress:
             if let day = schedule.currentDay(of: trip, now: now),
-               let total = schedule.days(for: trip) {
-                return "Day \(day) of \(total)"
+               let total = schedule.days(for: trip)
+            {
+                return L10n.format("Day %@ of %@", String(describing: day), String(describing: total))
             }
-            return "In progress"
+            return L10n.text("In progress")
         case .upcoming:
-            let days = schedule.daysUntilStart(of: trip, now: now) ?? 0
-            return days == 1 ? "In 1 day" : "In \(days) days"
+            guard let start = schedule.availableRange(for: trip).start else { return L10n.text("Planning") }
+            return TripDateFormatting.countdown(to: start, now: now, calendar: schedule.calendar)
         }
     }
 }

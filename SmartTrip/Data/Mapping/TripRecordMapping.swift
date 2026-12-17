@@ -2,12 +2,14 @@ import Foundation
 
 enum TripRecordMapping {
     static func plan(from record: TripRecord) throws -> TripPlan {
-        guard let id = record.stableID else { throw TripRepositoryError.invalidStoredIdentity }
-        return TripPlan(
+        guard let id = record.stableID else {
+            throw TripRepositoryError.invalidStoredIdentity
+        }
+        return try TripPlan(
             id: id,
             name: record.name,
             tripDescription: record.tripDescription,
-            destinations: try record.destinations.sorted {
+            destinations: record.destinations.sorted {
                 let lhs = $0.sortIndex ?? .max
                 let rhs = $1.sortIndex ?? .max
                 return lhs == rhs
@@ -20,17 +22,18 @@ enum TripRecordMapping {
             coverAssetName: record.coverAssetName,
             coverPhotoData: record.coverPhotoData,
             budgetAmount: record.budgetAmount,
-            budgetCurrencyCode: record.budgetCurrencyCode
+            budgetCurrencyCode: record.budgetCurrencyCode,
         )
     }
 
-    private static func destination(from record: DestinationRecord) throws -> DestinationPlan {
-        guard let id = record.stableID else { throw TripRepositoryError.invalidStoredIdentity }
-        let coordinate: GeographicCoordinate?
-        if let latitude = record.latitude, let longitude = record.longitude {
-            coordinate = GeographicCoordinate(latitude: latitude, longitude: longitude)
+    static func destination(from record: DestinationRecord) throws -> DestinationPlan {
+        guard let id = record.stableID else {
+            throw TripRepositoryError.invalidStoredIdentity
+        }
+        let coordinate: GeographicCoordinate? = if let latitude = record.latitude, let longitude = record.longitude {
+            GeographicCoordinate(latitude: latitude, longitude: longitude)
         } else {
-            coordinate = nil
+            nil
         }
         return DestinationPlan(
             id: id,
@@ -39,7 +42,7 @@ enum TripRecordMapping {
             arrivalDate: record.arrivalDate,
             departureDate: record.departureDate,
             coverAssetName: record.coverAssetName,
-            coordinate: coordinate
+            coordinate: coordinate,
         )
     }
 }

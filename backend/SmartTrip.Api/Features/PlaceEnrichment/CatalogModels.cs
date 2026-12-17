@@ -1,10 +1,39 @@
 namespace SmartTrip.Api.Features.PlaceEnrichment;
 
-public enum CatalogProvider { Wikidata, Wikipedia, WikimediaCommons, Unsplash }
-public enum GeoEntityKind { City, Place, Region }
-public enum ImageRole { PlacePhoto, DestinationCover, TripCover }
-public enum ImageRelation { DepictsEntity, CityContext, DecorativeCover }
-public enum FetchOutcome { Available, NotFound }
+public enum CatalogProvider
+{
+    Wikidata,
+    Wikipedia,
+    WikimediaCommons,
+    Unsplash,
+}
+
+public enum GeoEntityKind
+{
+    City,
+    Place,
+    Region,
+}
+
+public enum ImageRole
+{
+    PlacePhoto,
+    DestinationCover,
+    TripCover,
+}
+
+public enum ImageRelation
+{
+    DepictsEntity,
+    CityContext,
+    DecorativeCover,
+}
+
+public enum FetchOutcome
+{
+    Available,
+    NotFound,
+}
 
 // Only independently licensed provider data belongs in this catalog.
 public sealed class Provenance
@@ -22,6 +51,8 @@ public sealed class GeoEntity
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public GeoEntityKind Kind { get; set; }
+    public string? WikipediaMetadataJson { get; set; }
+    public string TypeHierarchyJson { get; set; } = "[]";
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public string? CountryCode { get; set; }
@@ -68,7 +99,9 @@ public sealed class EntityFact
 public sealed class LocalizedDescription
 {
     public Guid EntityId { get; set; }
+
     public GeoEntity Entity { get; set; } = null!;
+
     // Actual source language, never the requested fallback language.
     public string Language { get; set; } = "";
     public string Text { get; set; } = "";
@@ -88,7 +121,9 @@ public sealed class ImageAsset
     public string? AltText { get; set; }
     public string Author { get; set; } = "";
     public string? AuthorUrl { get; set; }
+
     public string Attribution { get; set; } = "";
+
     // Provider checksum is evidence, not a cross-provider identity constraint.
     public string? Checksum { get; set; }
     public string? ChecksumAlgorithm { get; set; }

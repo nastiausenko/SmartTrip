@@ -1,11 +1,17 @@
+#region
+
 using System.Net;
 using System.Text.RegularExpressions;
+
+#endregion
 
 namespace SmartTrip.Api.Integrations.WikimediaCommons;
 
 public static partial class CommonsPhotoPolicy
 {
-    [GeneratedRegex(@"\b(logo|logos|coat of arms|coats of arms|flag|flags|map|maps|diagram|diagrams|illustration|illustrations|drawing|drawings|painting|paintings|engraving|engravings|icon|icons|seal|seals|montage|collage|screenshot|screenshots|locator)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"\b(logo|logos|coat of arms|coats of arms|flag|flags|map|maps|diagram|diagrams|illustration|illustrations|drawing|drawings|painting|paintings|engraving|engravings|icon|icons|seal|seals|montage|collage|screenshot|screenshots|locator)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ExcludedContent();
 
     [GeneratedRegex("<[^>]*>", RegexOptions.CultureInvariant)]
@@ -18,7 +24,7 @@ public static partial class CommonsPhotoPolicy
     {
         foreach (Match match in AnchorUrl().Matches(WebUtility.HtmlDecode(html)))
         {
-            var value = match.Groups["url"].Value;
+            string value = match.Groups["url"].Value;
             if (value.StartsWith("//", StringComparison.Ordinal))
             {
                 value = "https:" + value;
@@ -28,7 +34,8 @@ public static partial class CommonsPhotoPolicy
                 value = "https://commons.wikimedia.org" + value;
             }
 
-            if (value.Length <= 4096 && Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == "https" && string.IsNullOrEmpty(uri.UserInfo))
+            if (value.Length <= 4096 && Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == "https" &&
+                string.IsNullOrEmpty(uri.UserInfo))
             {
                 return uri.AbsoluteUri;
             }
@@ -42,16 +49,40 @@ public static partial class CommonsPhotoPolicy
         return HtmlTags().Replace(WebUtility.HtmlDecode(value), " ").Trim();
     }
 
-    public static bool IsPhotograph(string mime, string title, string categories, string description, bool photographicEvidence)
+    public static bool IsPhotograph(
+        string mime,
+        string title,
+        string categories,
+        string description,
+        bool photographicEvidence,
+        bool trustedPrimary = false)
+    {
+        return PhotographRejection(mime, title, categories, description, photographicEvidence, trustedPrimary) is null;
+    }
+
+    public static string? PhotographRejection(
+        string mime,
+        string title,
+        string categories,
+        string description,
+        bool photographicEvidence,
+        bool trustedPrimary = false)
     {
         if (mime is not ("image/jpeg" or "image/png" or "image/webp"))
         {
-            return false;
+            return "unsupported_media";
         }
 
-        // JPEG is a useful fallback for files without EXIF/structured photo classification.
-        return (photographicEvidence || mime == "image/jpeg") &&
-            !ExcludedContent().IsMatch(title.Replace('_', ' ') + " " + categories.Replace('_', ' ') + " " + description);
+        // Converted P18 photographs can legitimately have no camera EXIF.
+        // Explicit maps, flags, logos and illustrations remain excluded.
+        bool excludedCategory = categories.Split('|').Any(category =>
+            ExcludedContent().Match(category.Replace('_', ' ').Trim()) is { Success: true, Index: 0 });
+        if (excludedCategory || ExcludedContent().IsMatch(title.Replace('_', ' ') + " " + description))
+        {
+            return "excluded_content";
+        }
+
+        return photographicEvidence || mime == "image/jpeg" || trustedPrimary ? null : "photographic_evidence_missing";
     }
 
     public static string? LicenseUrl(string shortName, string suppliedUrl, string restrictions)
@@ -61,23 +92,27 @@ public static partial class CommonsPhotoPolicy
             return null;
         }
 
-        if (!Uri.TryCreate(suppliedUrl.StartsWith("//", StringComparison.Ordinal) ? "https:" + suppliedUrl : suppliedUrl, UriKind.Absolute, out var uri))
+        if (!Uri.TryCreate(
+            suppliedUrl.StartsWith("//", StringComparison.Ordinal) ? "https:" + suppliedUrl : suppliedUrl,
+            UriKind.Absolute, out var uri))
         {
             return null;
         }
 
-        if (shortName == "Public domain" && uri.Host == "commons.wikimedia.org" && uri.AbsolutePath == "/wiki/Help:Public_domain" && uri.Scheme == "https")
+        if (shortName == "Public domain" && uri.Host == "commons.wikimedia.org" &&
+            uri.AbsolutePath == "/wiki/Help:Public_domain" && uri.Scheme == "https")
         {
             return "https://commons.wikimedia.org/wiki/Help:Public_domain";
         }
 
-        if (uri.Host != "creativecommons.org" || uri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+        if (uri.Host != "creativecommons.org" || uri.Scheme is not ("http" or "https") ||
+            !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
         {
             return null;
         }
 
-        var path = uri.AbsolutePath.TrimEnd('/') + "/";
-        var expected = shortName switch
+        string path = uri.AbsolutePath.TrimEnd('/') + "/";
+        string? expected = shortName switch
         {
             "CC0" or "CC0 1.0" => "/publicdomain/zero/1.0/",
             "Public domain" => "/publicdomain/mark/1.0/",
@@ -87,7 +122,7 @@ public static partial class CommonsPhotoPolicy
             "CC BY-SA 2.0" => "/licenses/by-sa/2.0/",
             "CC BY-SA 3.0" => "/licenses/by-sa/3.0/",
             "CC BY-SA 4.0" => "/licenses/by-sa/4.0/",
-            _ => null
+            _ => null,
         };
 
         return path == expected ? "https://creativecommons.org" + expected : null;

@@ -2,7 +2,8 @@ import Foundation
 
 @MainActor
 protocol TripRepository {
-    func appendPackingItems(_ items: [ChecklistItem], tripID: UUID, checklistID: UUID?, createIfMissing: Bool) throws -> PackingListAdditionResult
+    func appendPackingItems(_ items: [ChecklistItem], tripID: UUID, checklistID: UUID?, createIfMissing: Bool) throws
+        -> PackingListAdditionResult
     func saveChecklist(_ checklist: Checklist, tripID: UUID) throws
     func deleteChecklist(id: UUID, tripID: UUID) throws
     func fetchTrips() throws -> [TripPlan]
@@ -19,10 +20,10 @@ enum TripRepositoryError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .tripNotFound: "This trip no longer exists."
-        case .destinationNotFound: "This destination is no longer available in this trip."
-        case .invalidStoredIdentity: "The stored trip data could not be read."
-        case .destinationBelongsToAnotherTrip: "This stop already belongs to another trip."
+        case .tripNotFound: L10n.text("This trip no longer exists.")
+        case .destinationNotFound: L10n.text("This destination is no longer available in this trip.")
+        case .invalidStoredIdentity: L10n.text("The stored trip data could not be read.")
+        case .destinationBelongsToAnotherTrip: L10n.text("This stop already belongs to another trip.")
         }
     }
 }

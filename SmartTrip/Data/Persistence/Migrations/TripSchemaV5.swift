@@ -4,7 +4,15 @@ import SwiftData
 enum TripSchemaV5: VersionedSchema {
     static let versionIdentifier = Schema.Version(5, 0, 0)
     static var models: [any PersistentModel.Type] {
-        [Trip.self, Destination.self, Place.self, Note.self, ChecklistRecord.self, ChecklistItemRecord.self, AccommodationRecord.self]
+        [
+            Trip.self,
+            Destination.self,
+            Place.self,
+            Note.self,
+            ChecklistRecord.self,
+            ChecklistItemRecord.self,
+            AccommodationRecord.self,
+        ]
     }
 }
 
@@ -36,9 +44,9 @@ extension TripSchemaV5 {
             coverPhotoData: Data? = nil,
             budgetAmount: Double? = nil,
             budgetCurrencyCode: String? = nil,
-            notes: [Note] = []
+            notes: [Note] = [],
         ) {
-            self.stableID = id
+            stableID = id
             self.name = name
             self.tripDescription = tripDescription
             self.startDate = startDate
@@ -102,9 +110,9 @@ extension TripSchemaV5 {
             coverAssetName: String? = nil,
             sortIndex: Int? = nil,
             latitude: Double? = nil,
-            longitude: Double? = nil
+            longitude: Double? = nil,
         ) {
-            self.stableID = id
+            stableID = id
             self.sortIndex = sortIndex
             self.latitude = latitude
             self.longitude = longitude
@@ -128,7 +136,7 @@ extension TripSchemaV5 {
         @Attribute(originalName: "longtitude")
         var longitude: Double
 
-        // Legacy category retained for migration.
+        /// Legacy category retained for migration.
         var category: Category
 
         var categoryCode: String?
@@ -147,9 +155,9 @@ extension TripSchemaV5 {
             priorityCode: String? = nil,
             address: String? = nil,
             tags: [String] = [],
-            providerPlaceID: String? = nil
+            providerPlaceID: String? = nil,
         ) {
-            self.stableID = id
+            stableID = id
             self.name = name
             self.latitude = latitude
             self.longitude = longitude

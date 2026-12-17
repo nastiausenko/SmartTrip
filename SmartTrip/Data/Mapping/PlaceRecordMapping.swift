@@ -13,7 +13,7 @@ enum PlaceRecordMapping {
             address: record.address,
             coordinate: GeographicCoordinate(
                 latitude: record.latitude,
-                longitude: record.longitude
+                longitude: record.longitude,
             ),
             category: record.categoryCode
                 .flatMap(PlaceCategory.init(rawValue:))
@@ -22,7 +22,7 @@ enum PlaceRecordMapping {
                 .flatMap(PlacePriority.init(rawValue:))
                 ?? .wantToVisit,
             tags: record.tags ?? [],
-            providerPlaceID: record.providerPlaceID
+            providerPlaceID: record.providerPlaceID,
         )
 
         try place.validate()
@@ -40,7 +40,7 @@ enum PlaceRecordMapping {
             priorityCode: place.priority.rawValue,
             address: place.address,
             tags: normalizedTags(place.tags),
-            providerPlaceID: place.providerPlaceID
+            providerPlaceID: place.providerPlaceID,
         )
     }
 
@@ -59,20 +59,20 @@ enum PlaceRecordMapping {
     static func category(from legacyCategory: Category) -> PlaceCategory {
         switch legacyCategory {
         case .enterteinment:
-            return .entertainment
+            .entertainment
         default:
-            return PlaceCategory(rawValue: legacyCategory.rawValue) ?? .other
+            PlaceCategory(rawValue: legacyCategory.rawValue) ?? .other
         }
     }
 
     private static func legacyCategory(from category: PlaceCategory) -> Category {
         switch category {
         case .entertainment:
-            return .enterteinment
+            .enterteinment
         case .other:
-            return .landmark
+            .landmark
         default:
-            return Category(rawValue: category.rawValue) ?? .landmark
+            Category(rawValue: category.rawValue) ?? .landmark
         }
     }
 

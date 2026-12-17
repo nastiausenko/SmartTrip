@@ -21,40 +21,52 @@ final class AuthSessionCoordinator {
     }
 
     func start() {
-        guard observation == nil else { return }
+        guard observation == nil else {
+            return
+        }
         let sessions = auth.sessions()
         observation = Task { [weak self] in
             for await session in sessions {
-                guard !Task.isCancelled, let self else { return }
-                guard !self.isBusy else { continue }
-                if self.state == .restoring, session == .guest, !self.preferences.bool(forKey: "continueAsGuest") {
-                    self.state = .welcome
-                } else if self.current != session || self.state == .restoring {
-                    self.activate(session)
+                guard !Task.isCancelled, let self else {
+                    return
+                }
+                guard !isBusy else {
+                    continue
+                }
+                if state == .restoring, session == .guest, !preferences.bool(forKey: "continueAsGuest") {
+                    state = .welcome
+                } else if current != session || state == .restoring {
+                    activate(session)
                 }
             }
         }
     }
 
     func continueAsGuest() {
-        guard !isBusy, current == .guest else { return }
+        guard !isBusy, current == .guest else {
+            return
+        }
         preferences.set(true, forKey: "continueAsGuest")
         error = nil
         activate(.guest)
     }
 
     func signIn() async {
-        guard !isBusy else { return }
+        guard !isBusy else {
+            return
+        }
         isBusy = true
         error = nil
         defer { isBusy = false }
-        do { activate(.authenticated(try await auth.signInWithGoogle())) }
-        catch is CancellationError { }
-        catch { self.error = error.localizedDescription }
+        do { try await activate(.authenticated(auth.signInWithGoogle())) }
+        catch is CancellationError {}
+        catch { self.error = L10n.error(error) }
     }
 
     func signOut() {
-        guard !isBusy else { return }
+        guard !isBusy else {
+            return
+        }
         isBusy = true
         error = nil
         state = .switching
@@ -66,7 +78,7 @@ final class AuthSessionCoordinator {
             activate(.guest)
         } catch {
             activate(current)
-            self.error = "Couldn't sign out. Please try again."
+            self.error = L10n.text("Couldn't sign out. Please try again.")
         }
     }
 
@@ -74,10 +86,9 @@ final class AuthSessionCoordinator {
         error = nil
         state = .switching
         current = session
-        let scope: LocalDataScope
-        switch session {
-        case .guest: scope = .guest
-        case let .authenticated(user): scope = .account(projectID: user.projectID, uid: user.uid)
+        let scope: LocalDataScope = switch session {
+        case .guest: .guest
+        case let .authenticated(user): .account(projectID: user.projectID, uid: user.uid)
         }
         dataSession.switchStore(to: scope)
         state = .active(session)

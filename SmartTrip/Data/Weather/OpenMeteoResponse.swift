@@ -18,23 +18,47 @@ struct OpenMeteoResponse: Decodable {
         daily = values
         guard TimeZone(identifier: timezone) != nil, Set(times).count == times.count,
               times.allSatisfy({ WeatherPlanning.parse($0) != nil }),
-              values.values.allSatisfy({ $0.count == times.count }) else { throw WeatherError.invalidResponse }
+              values.values.allSatisfy({ $0.count == times.count })
+        else {
+            throw WeatherError.invalidResponse
+        }
     }
+
     struct Key: CodingKey {
         var stringValue: String
         var intValue: Int? { nil }
         init(stringValue: String) { self.stringValue = stringValue }
-        init?(intValue: Int) { return nil }
+        init?(intValue _: Int) { nil }
     }
+
     func rows(source: WeatherSource) -> [DailyWeather] {
-        let fields: [(WeatherMetric, String)] = [(.minimumTemperature,"temperature_2m_min"),(.maximumTemperature,"temperature_2m_max"),(.precipitation,"precipitation_sum"),(.precipitationProbability,"precipitation_probability_max"),(.windSpeed,"wind_speed_10m_max"),(.uvIndex,"uv_index_max"),(.condition,"weather_code")]
+        let fields: [(WeatherMetric, String)] = [
+            (.minimumTemperature, "temperature_2m_min"),
+            (.maximumTemperature, "temperature_2m_max"),
+            (.precipitation, "precipitation_sum"),
+            (.precipitationProbability, "precipitation_probability_max"),
+            (.windSpeed, "wind_speed_10m_max"),
+            (.uvIndex, "uv_index_max"),
+            (.condition, "weather_code"),
+        ]
         return times.enumerated().map { index, day in
             var row = DailyWeather(date: day, source: source, values: [:])
             for (metric, key) in fields {
-                guard let values = daily[key], let value = values[index], value.isFinite else { continue }
-                guard metric == .minimumTemperature || metric == .maximumTemperature || value >= 0 else { continue }
-                if metric == .precipitationProbability && (source != .forecast || value > 100) { continue }
-                row.values[metric] = WeatherValue(value: value, source: source, observationDates: source == .forecast ? [] : [day], sampleCount: 1, expectedSamples: 1)
+                guard let values = daily[key], let value = values[index], value.isFinite,
+                      metric == .minimumTemperature || metric == .maximumTemperature || value >= 0
+                else {
+                    continue
+                }
+                if metric == .precipitationProbability, source != .forecast || value > 100 {
+                    continue
+                }
+                row.values[metric] = WeatherValue(
+                    value: value,
+                    source: source,
+                    observationDates: source == .forecast ? [] : [day],
+                    sampleCount: 1,
+                    expectedSamples: 1,
+                )
             }
             return row
         }

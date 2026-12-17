@@ -6,13 +6,14 @@ struct TripSectionView: View {
     let emptyIcon: String
     let emptyTitle: String
     let emptyMessage: String
+    var compactEmptyState = false
     let onOpenTrip: (TripPlan) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text(title)
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(TripStyle.ink)
 
                 Spacer()
@@ -34,20 +35,24 @@ struct TripSectionView: View {
                     }
                 } label: {
                     if !trips.isEmpty {
-                        Text("See all")
+                        Text(L10n.text("See all"))
                             .font(.system(size: 14))
                     }
                 }
             }
 
             if trips.isEmpty {
-                TripEmptyState(icon: emptyIcon, title: emptyTitle, message: emptyMessage)
+                TripEmptyState(icon: emptyIcon, title: emptyTitle, message: emptyMessage, isCompact: compactEmptyState)
             } else {
                 VStack(spacing: 12) {
                     tripRows(Array(trips.prefix(2)))
                 }
             }
         }
+        .padding(16)
+        .background(.white, in: RoundedRectangle(cornerRadius: 22))
+        .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.95), lineWidth: 1) }
+        .tripShadow()
     }
 
     private func tripRows(_ trips: [TripPlan]) -> some View {

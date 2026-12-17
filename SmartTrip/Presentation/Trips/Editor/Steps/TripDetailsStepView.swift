@@ -4,19 +4,21 @@
 //
 //  Created by Анастасія on 24.10.2026.
 //
-import SwiftUI
 import PhotosUI
+import SwiftUI
 
 struct TripDetailsStepView: View {
     @Binding var trip: TripPlan
+    var earliestStartDate: Date = Date()
+    var earliestEndDate: Date = Date()
 
     @State private var selectedPhoto: PhotosPickerItem?
-    private let coverPhotos = ["Image", "Image 1", "Image 2"]
+    private let coverPhotos = ["Image"] + (1...6).map { "Image \($0)" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             VStack(alignment: .leading, spacing: 8) {
-                fieldLabel("Trip name")
+                fieldLabel(L10n.text("Trip name"))
 
                 HStack(spacing: 12) {
                     Image(systemName: "suitcase.rolling")
@@ -25,44 +27,57 @@ struct TripDetailsStepView: View {
                     TextField(
                         "",
                         text: $trip.name,
-                        prompt: Text("e.g. Summer Europe").foregroundStyle(TripStyle.secondary)
+                        prompt: Text(L10n.text("e.g. Summer Europe")).foregroundStyle(TripStyle.secondary),
                     )
                     .textInputAutocapitalization(.words)
-                    .accessibilityLabel("Trip name")
+                    .accessibilityLabel(L10n.text("Trip name"))
                 }
                 .font(.system(size: 15))
                 .padding(14)
-                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14)).tripShadow()
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                fieldLabel("Description", optional: true)
+                fieldLabel(L10n.text("Description"), optional: true)
 
                 TextField(
                     "",
                     text: Binding(get: { trip.tripDescription ?? "" }, set: { trip.tripDescription = $0 }),
-                    prompt: Text("A few words about your trip...").foregroundStyle(TripStyle.secondary),
-                    axis: .vertical
+                    prompt: Text(L10n.text("A few words about your trip...")).foregroundStyle(TripStyle.secondary),
+                    axis: .vertical,
                 )
                 .font(.system(size: 15))
-                .lineLimit(3...4)
+                .lineLimit(3 ... 4)
                 .frame(minHeight: 60, alignment: .topLeading)
                 .padding(14)
-                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14))
-                .accessibilityLabel("Description (optional)")
+                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14)).tripShadow()
+                .accessibilityLabel(L10n.text("Description (optional)"))
             }
 
             HStack(alignment: .top, spacing: 16) {
-                OptionalDateField("Start date", date: $trip.startDate, latestDate: TripSchedule().limits(for: .tripStart, in: trip).latest ?? .distantFuture)
-                OptionalDateField("End date", date: $trip.endDate, earliestDate: TripSchedule().limits(for: .tripEnd, in: trip).earliest ?? .distantPast)
+                OptionalDateField(
+                    L10n.text("Start date"),
+                    date: $trip.startDate,
+                    earliestDate: earliestStartDate,
+                    latestDate: TripSchedule().limits(for: .tripStart, in: trip).latest ?? .distantFuture,
+                )
+                OptionalDateField(
+                    L10n.text("End date"),
+                    date: $trip.endDate,
+                    earliestDate: max(
+                        earliestEndDate,
+                        TripSchedule().limits(for: .tripEnd, in: trip).earliest ?? .distantPast,
+                    ),
+                )
             }
 
             if let conflict = TripSchedule().conflicts(in: trip).first {
-                Label(conflict.localizedDescription, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(.orange)
+                Label(L10n.error(conflict), systemImage: "exclamationmark.circle").font(.caption)
+                    .foregroundStyle(.orange)
             }
 
             VStack(alignment: .leading, spacing: 12) {
-                fieldLabel("Cover photo", optional: true)
+                fieldLabel(L10n.text("Cover photo"), optional: true)
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
@@ -71,14 +86,14 @@ struct TripDetailsStepView: View {
                                 Image(systemName: "plus")
                                     .font(.system(size: 25, weight: .light))
                                     .foregroundStyle(TripStyle.blue)
-                                Text("Add")
+                                Text(L10n.text("Add"))
                                     .font(.system(size: 13))
                                     .foregroundStyle(TripStyle.secondary)
                             }
                             .frame(width: 80, height: 90)
                             .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14))
                         }
-                        .accessibilityLabel("Add cover photo")
+                        .accessibilityLabel(L10n.text("Add cover photo"))
 
                         ForEach(coverPhotos, id: \.self) { name in
                             coverPhotoButton(name)
@@ -86,7 +101,8 @@ struct TripDetailsStepView: View {
 
                         if trip.coverAssetName == nil,
                            let coverPhotoData = trip.coverPhotoData,
-                           let image = UIImage(data: coverPhotoData) {
+                           let image = UIImage(data: coverPhotoData)
+                        {
                             Button {
                                 trip.coverPhotoData = nil
                                 selectedPhoto = nil
@@ -102,7 +118,7 @@ struct TripDetailsStepView: View {
                                             .padding(5)
                                     }
                             }
-                            .accessibilityLabel("Remove uploaded cover photo")
+                            .accessibilityLabel(L10n.text("Remove uploaded cover photo"))
                         }
                     }
                     .buttonStyle(.plain)
@@ -110,16 +126,16 @@ struct TripDetailsStepView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                fieldLabel("Travelers")
+                fieldLabel(L10n.text("Travelers"))
 
                 HStack(spacing: 14) {
                     Image(systemName: "person.2")
                         .foregroundStyle(TripStyle.blue)
 
-                    Text(trip.travelersCount.formatted())
+                    Text(trip.travelersCount.formatted(.number.locale(L10n.locale)))
                         .font(.system(size: 16))
                         .monospacedDigit()
-                        .accessibilityLabel("\(trip.travelersCount) travelers")
+                        .accessibilityLabel(L10n.count("%lld travelers", trip.travelersCount))
 
                     Spacer()
 
@@ -132,7 +148,7 @@ struct TripDetailsStepView: View {
                     }
                     .foregroundStyle(TripStyle.blue)
                     .disabled(trip.travelersCount <= 1)
-                    .accessibilityLabel("Remove traveler")
+                    .accessibilityLabel(L10n.text("Remove traveler"))
 
                     Button {
                         trip.travelersCount += 1
@@ -142,13 +158,13 @@ struct TripDetailsStepView: View {
                             .background(TripStyle.blue.opacity(0.05), in: RoundedRectangle(cornerRadius: 14))
                     }
                     .foregroundStyle(TripStyle.blue)
-                    .accessibilityLabel("Add traveler")
+                    .accessibilityLabel(L10n.text("Add traveler"))
                 }
                 .font(.system(size: 20))
                 .padding(.leading, 14)
                 .padding(.trailing, 4)
                 .padding(.vertical, 4)
-                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+                .background(TripStyle.panel, in: RoundedRectangle(cornerRadius: 14)).tripShadow()
                 .buttonStyle(.plain)
             }
         }
@@ -157,7 +173,10 @@ struct TripDetailsStepView: View {
         .task(id: selectedPhoto) {
             guard let photo = selectedPhoto,
                   let data = try? await photo.loadTransferable(type: Data.self),
-                  !Task.isCancelled, selectedPhoto == photo else { return }
+                  !Task.isCancelled, selectedPhoto == photo
+            else {
+                return
+            }
 
             trip.coverPhotoData = data
             trip.coverAssetName = nil
@@ -200,13 +219,13 @@ struct TripDetailsStepView: View {
                     }
                 }
         }
-        .accessibilityLabel("Cover photo \(name)")
+        .accessibilityLabel(L10n.format("Cover photo %@", String(describing: name)))
         .accessibilityAddTraits(trip.coverAssetName == name ? .isSelected : [])
     }
 }
 
 #if DEBUG
-#Preview {
-    CreateTripView(locationSearchService: PreviewLocationSearchService(), onCreateTrip: { _ in })
-}
+    #Preview {
+        CreateTripView(locationSearchService: PreviewLocationSearchService(), onCreateTrip: { _ in })
+    }
 #endif

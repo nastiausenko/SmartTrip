@@ -25,7 +25,13 @@ struct DailyWeather {
     var values: [WeatherMetric: WeatherValue]
     var historicalRainFrequency: Double?
     var isComplete: Bool {
-        let required: [WeatherMetric] = [.minimumTemperature, .maximumTemperature, .precipitation, .windSpeed, .condition]
+        let required: [WeatherMetric] = [
+            .minimumTemperature,
+            .maximumTemperature,
+            .precipitation,
+            .windSpeed,
+            .condition,
+        ]
         return required.allSatisfy { values[$0].map { $0.sampleCount == $0.expectedSamples } ?? false }
     }
 }
@@ -34,16 +40,19 @@ struct StayWeather {
     let timezone: String
     let days: [DailyWeather]
     let issues: [String]
-    let attribution = "Weather data by Open-Meteo (CC BY 4.0)"
-    // Celsius, millimetres, km/h, probability in percent, UV dimensionless, WMO condition codes.
+    let attribution = L10n.text("Weather data by Open-Meteo (CC BY 4.0)")
+    /// Celsius, millimetres, km/h, probability in percent, UV dimensionless, WMO condition codes.
     var summary: [WeatherMetric: Double] {
         var result: [WeatherMetric: Double] = [:]
         for metric in WeatherMetric.allCases where metric != .condition {
             let values = days.compactMap { $0.values[metric]?.value }
-            if !values.isEmpty { result[metric] = values.reduce(0, +) / Double(values.count) }
+            if !values.isEmpty {
+                result[metric] = values.reduce(0, +) / Double(values.count)
+            }
         }
         return result
     }
+
     var availableDays: Int { days.filter { !$0.values.isEmpty }.count }
 }
 
@@ -51,10 +60,10 @@ enum WeatherError: LocalizedError {
     case missingLocationOrDates, invalidPeriod, invalidResponse, http(Int)
     var errorDescription: String? {
         switch self {
-        case .missingLocationOrDates: "Weather requires coordinates and both stay dates."
-        case .invalidPeriod: "The weather period is invalid."
-        case .invalidResponse: "The weather service returned an invalid response."
-        case .http(let code): "Weather service returned HTTP \(code)."
+        case .missingLocationOrDates: L10n.text("Weather requires coordinates and both stay dates.")
+        case .invalidPeriod: L10n.text("The weather period is invalid.")
+        case .invalidResponse: L10n.text("The weather service returned an invalid response.")
+        case let .http(code): L10n.format("Weather service returned HTTP %@.", String(describing: code))
         }
     }
 }
