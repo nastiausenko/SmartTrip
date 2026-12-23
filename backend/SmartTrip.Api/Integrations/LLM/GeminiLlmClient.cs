@@ -125,6 +125,11 @@ public sealed class GeminiLlmClient(HttpClient httpClient,
             var envelope = JsonSerializer.Deserialize<GeminiResponse>(bytes, JsonOptions)
                 ?? throw new LlmException(LlmFailure.InvalidResponse);
             deadline.Token.ThrowIfCancellationRequested();
+            if (diagnosticsEnabled)
+            {
+                LlmDiagnostics.LogTokenUsage(logger, "Gemini", settings.Model, envelope.UsageMetadata);
+            }
+
             if (diagnosticsEnabled && envelope.Candidates is { Length: 1 } &&
                 envelope.Candidates[0]?.FinishReason == "MAX_TOKENS")
             {

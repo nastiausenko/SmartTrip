@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import OSLog
 
 struct PreparedItineraryContext {
     let input: ItineraryGenerationInput
@@ -14,6 +15,12 @@ struct PreparedItineraryContext {
 }
 
 struct ItineraryContextBuilder {
+    private func invalidContext(line: Int = #line) -> ItineraryGenerationError {
+        Logger(subsystem: "SmartTrip", category: "ItineraryPlanning")
+            .error("Context rejected: validationLine=\(line)")
+        return .invalidContext
+    }
+
     func prepare(
         _ input: ItineraryGenerationInput,
         settings: ItineraryGenerationSettings,
@@ -26,7 +33,7 @@ struct ItineraryContextBuilder {
                   .range(of: "\\A[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*\\z", options: .regularExpression) != nil,
               settings.language.count <= 35
         else {
-            throw ItineraryGenerationError.invalidContext
+            throw invalidContext()
         }
         var scheduleCalendar = Calendar(identifier: .gregorian); scheduleCalendar.timeZone = zone
         try TripSchedule(calendar: scheduleCalendar).validate(TripPlan(
@@ -38,27 +45,27 @@ struct ItineraryContextBuilder {
         guard let span = scheduleCalendar.dateComponents([.day], from: start, to: end).day,
               (0 ... 30).contains(span)
         else {
-            throw ItineraryGenerationError.invalidContext
+            throw invalidContext()
         }
         let dates = try calendar.dates(for: input.destination)
         guard (1 ... 31).contains(dates.count), input.days.count <= 181, input.places.count <= 100,
               Set(input.days.map(\.date)).count == input.days.count,
               Set(input.places.map(\.id)).count == input.places.count
         else {
-            throw ItineraryGenerationError.invalidContext
+            throw invalidContext()
         }
         let targets: Set<String>
         if settings.scope == .selectedDay {
             guard let date = settings.selectedDate,
                   dates.contains(date)
             else {
-                throw ItineraryGenerationError.invalidContext
+                throw invalidContext()
             }
             targets = [date]
         } else {
             guard settings.selectedDate == nil
             else {
-                throw ItineraryGenerationError.invalidContext
+                throw invalidContext()
             }; targets = Set(dates)
         }
         func validText(_ text: String) -> Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text
@@ -67,7 +74,7 @@ struct ItineraryContextBuilder {
         guard validText(input.destination.name), input.destination.country.map(validText) ?? true,
               input.days.allSatisfy({ $0.destinationID == input.destination.id && $0.timeZoneID == input.timeZoneID })
         else {
-            throw ItineraryGenerationError.invalidContext
+            throw invalidContext()
         }
         var placeMap: [String: ItineraryItem] = [:]
         var priorities: [String: String] = [:]
@@ -84,7 +91,7 @@ struct ItineraryContextBuilder {
             guard place.destinationID == input.destination.id,
                   validText(place.name)
             else {
-                throw ItineraryGenerationError.invalidContext
+                throw invalidContext()
             }
             if settings.placeSelection == .recommendedPlaces {
                 continue
@@ -111,13 +118,13 @@ struct ItineraryContextBuilder {
                 guard ids.insert(item.id).inserted,
                       validText(item.title)
                 else {
-                    throw ItineraryGenerationError.invalidContext
+                    throw invalidContext()
                 }
                 let ref = "a\(activityMap.count + 1)"
                 activityMap[ref] = item; activityDates[ref] = day.date
                 let saved = item.savedPlaceID.flatMap { id in input.places.first { $0.id == id } }
                 if item.savedPlaceID != nil, saved == nil {
-                    throw ItineraryGenerationError.invalidContext
+                    throw invalidContext()
                 }
                 let point = saved?.coordinate ?? item.placeCoordinate
                 let place = point != nil ? placeRef(saved.map { ItineraryItem(
@@ -139,10 +146,11 @@ struct ItineraryContextBuilder {
             existingDays.append(.init(date: day.date, activities: activities))
         }
         var recommendedRefs = Set<String>()
+        var uniqueRecommendations: [ItineraryItem] = []
         guard settings.placeSelection != .myPlaces || recommendations.isEmpty,
               recommendations.count <= 48
         else {
-            throw ItineraryGenerationError.invalidContext
+            throw invalidContext()
         }
         for item in recommendations {
             try item.validate()
@@ -150,7 +158,7 @@ struct ItineraryContextBuilder {
                   item.placeCategory != nil,
                   validText(item.title)
             else {
-                throw ItineraryGenerationError.invalidContext
+                throw invalidContext()
             }
             let own = input.places.map { ItineraryItem(
                 savedPlaceID: $0.id,
@@ -161,22 +169,26 @@ struct ItineraryContextBuilder {
             ) } + input.days.flatMap(\.items)
             guard !own.contains(where: { $0.referencesSamePlace(as: item) })
             else {
-                throw ItineraryGenerationError.invalidContext
+                throw invalidContext()
             }
             let ref = placeRef(item)
-            guard recommendedRefs.insert(ref).inserted else {
-                throw ItineraryGenerationError.invalidContext
+            if recommendedRefs.insert(ref).inserted {
+                uniqueRecommendations.append(item)
             }
         }
+        if uniqueRecommendations.count != recommendations.count {
+            Logger(subsystem: "SmartTrip", category: "ItineraryPlanning")
+                .info("Recommendations deduplicated: input=\(recommendations.count), unique=\(uniqueRecommendations.count)")
+        }
         guard activityMap.count <= 150, placeMap.count <= 100 else {
-            throw ItineraryGenerationError.invalidContext
+            throw invalidContext()
         }
         if let accommodation = input
             .accommodation
         {
             try accommodation.validate(); guard accommodation.destinationID == input.destination.id
             else {
-                throw ItineraryGenerationError.invalidContext
+                throw invalidContext()
             }
         }
         let request = ItineraryRequestDTO(
@@ -231,7 +243,7 @@ struct ItineraryContextBuilder {
         let fingerprint = try SHA256.hash(data: encoder.encode(Fingerprint(
             input: normalized,
             settings: settings,
-            recommendations: recommendations,
+            recommendations: uniqueRecommendations,
         ))).map { String(format: "%02x", $0) }.joined()
         return PreparedItineraryContext(
             input: input,
@@ -242,7 +254,7 @@ struct ItineraryContextBuilder {
             activityDates: activityDates,
             targetDates: targets,
             fingerprint: fingerprint,
-            recommendations: recommendations,
+            recommendations: uniqueRecommendations,
         )
     }
 }

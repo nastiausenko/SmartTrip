@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 struct ItineraryProposalValidator {
     func proposal(
@@ -7,9 +8,17 @@ struct ItineraryProposalValidator {
         newIDs: [String: UUID] = [:],
     ) throws -> ItineraryProposal {
         let response: ItineraryResponseDTO
-        do { response = try .decode(data) } catch { throw ItineraryGenerationError.invalidResponse }
-        func check(_ value: Bool) throws {
+        do {
+            response = try .decode(data)
+        } catch {
+            Logger(subsystem: "SmartTrip", category: "ItineraryPlanning")
+                .error("Proposal rejected: stage=decode, bytes=\(data.count)")
+            throw ItineraryGenerationError.invalidResponse
+        }
+        func check(_ value: Bool, line: Int = #line) throws {
             if !value {
+                Logger(subsystem: "SmartTrip", category: "ItineraryPlanning")
+                    .error("Proposal rejected: validationLine=\(line), scope=\(c.settings.scope.rawValue, privacy: .public), targetDays=\(c.targetDates.count)")
                 throw ItineraryGenerationError.invalidResponse
             }
         }

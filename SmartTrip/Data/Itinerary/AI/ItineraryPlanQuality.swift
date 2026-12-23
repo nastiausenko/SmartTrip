@@ -1,7 +1,6 @@
 import Foundation
 import OSLog
 
-/// Completeness and route checks are separate from reference/schema validation.
 @MainActor struct ItineraryPlanQuality {
     static let log = Logger(subsystem: "SmartTrip", category: "ItineraryPlanning")
     static func weatherComplete(_ day: DailyWeather) -> Bool {
@@ -34,10 +33,22 @@ import OSLog
             else {
                 throw ItineraryGenerationError.invalidResponse
             }
-            // Only fill spare capacity with verified, supplied candidates; never invent places.
+
             if context.settings.placeSelection != .myPlaces {
                 let target = min(4, activities.count + Int(ceil(Double(available.count) / Double(days.count - i))))
+                func cost(_ values: [[String: Any]]) -> Int {
+                    120 + values.reduce(0) { $0 + ($1["recommendedDurationMinutes"] as? Int ?? 90) }
+                        + max(0, values.count - 1) * 30
+                }
+                let original = context.request.existingDays.first { $0.date == days[i]["date"] as? String }?.activities ?? []
+                let baseline = 120 + original.reduce(0) { $0 + ($1.durationMinutes ?? 90) }
+                    + max(0, original.count - 1) * 30
+                let capacity = max(600, context.settings.options.keepExistingActivities ? baseline : 0)
                 while activities.count < target, !available.isEmpty {
+                    guard cost(activities) + 90 + (activities.isEmpty ? 0 : 30) <= capacity else {
+                        limited = true
+                        break
+                    }
                     let place = available.removeFirst()
                     let end = activities
                         .map {

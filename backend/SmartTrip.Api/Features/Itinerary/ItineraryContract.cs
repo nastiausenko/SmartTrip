@@ -34,7 +34,10 @@ internal static class ItineraryContract
                                         and optional when placePriorities is enabled. Do not treat priorities as guarantees that everything fits.
                                         selectedDay changes ONLY selectedDate. All other existing days are immutable context; never return or omit their activities.
                                         entireStay may redistribute activities only within arrivalDate/departureDate inclusive.
-                                        Return every target calendar day (including empty days), zero-based contiguous activity order within each day.
+                                        Return exactly the supplied targetDates, each once (including empty days), zero-based contiguous activity order within each day.
+                                        Daily capacity: sum(durationMinutes, treating null as 90) + 120 + 30 * max(0, visitCount - 1) must be <= 600 minutes.
+                                        If keepExistingActivities is true and existing activities already exceed 600, do not exceed their original daily capacity.
+                                        Leave lower-priority visits unscheduled rather than exceeding this capacity.
                                         Existing activities retain their activityRef and placeRef, including custom activities with null placeRef.
                                         New visits have null activityRef and a supplied nonnull placeRef. Never add a new visit for a place already present
                                         in ANY existing activity or another new visit. Existing intentional repeat visits retain their distinct activityRefs.
@@ -53,6 +56,17 @@ internal static class ItineraryContract
                                         Use warnings only from: partialWeather, unknownOpeningHours, travelTimeUnverified, outsideStayActivities, limitedCapacity.
                                         Never output invented explanations with factual assertions. An empty set of places and activities produces empty days.
                                         """;
+
+    internal static JsonElement SchemaFor(ItineraryRequest request)
+    {
+        var schema = System.Text.Json.Nodes.JsonNode.Parse(Schema.GetRawText())!;
+        var days = schema["properties"]!["days"]!;
+        var dates = ItineraryValidation.TargetDates(request).Order().ToArray();
+        days["minItems"] = dates.Length;
+        days["maxItems"] = dates.Length;
+        days["items"]!["properties"]!["date"]!["enum"] = JsonSerializer.SerializeToNode(dates);
+        return JsonSerializer.SerializeToElement(schema);
+    }
 
     internal static readonly JsonElement Schema = JsonSerializer.SerializeToElement(new
     {

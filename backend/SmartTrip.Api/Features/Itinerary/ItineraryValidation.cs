@@ -1,6 +1,7 @@
 #region
 
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using SmartTrip.Api.Integrations.LLM;
 
@@ -287,11 +288,13 @@ internal static class ItineraryValidation
 
     internal static void Validate(ItineraryResponse response, ItineraryRequest r)
     {
-        static void Check(bool condition)
+        static void Check(bool condition, [CallerArgumentExpression(nameof(condition))] string? rule = null)
         {
             if (!condition)
             {
-                throw new LlmException(LlmFailure.InvalidResponse);
+                var exception = new LlmException(LlmFailure.InvalidResponse);
+                exception.Data["ValidationRule"] = rule;
+                throw exception;
             }
         }
 

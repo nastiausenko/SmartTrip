@@ -8,6 +8,41 @@ namespace SmartTrip.Api.Integrations.LLM;
 
 internal static class LlmDiagnostics
 {
+    internal static void LogTokenUsage(ILogger? logger, string provider, string model, JsonElement usage)
+    {
+        static long? Count(JsonElement parent, string name)
+        {
+            return parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var value) &&
+                   value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long count) && count >= 0
+                ? count
+                : null;
+        }
+
+        static JsonElement Details(JsonElement parent, string name)
+        {
+            return parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var value)
+                ? value
+                : default;
+        }
+
+        bool gemini = provider == "Gemini";
+        long? input = Count(usage, gemini ? "promptTokenCount" : "input_tokens");
+        long? output = Count(usage, gemini ? "candidatesTokenCount" : "output_tokens");
+        long? total = Count(usage, gemini ? "totalTokenCount" : "total_tokens");
+        long? reasoning = gemini
+            ? Count(usage, "thoughtsTokenCount")
+            : Count(Details(usage, "output_tokens_details"), "reasoning_tokens");
+        long? cached = gemini
+            ? Count(usage, "cachedContentTokenCount")
+            : Count(Details(usage, "input_tokens_details"), "cached_tokens");
+
+        // Preserve provider counters: OpenAI output already includes reasoning; Gemini reports it separately.
+        // Missing or malformed telemetry is unknown, never an estimate or a generation failure.
+        logger?.LogInformation(
+            "LLM tokens provider={Provider} model={Model} input={InputTokens} output={OutputTokens} total={TotalTokens} reasoning={ReasoningTokens} cachedInput={CachedInputTokens}",
+            provider, model, input, output, total, reasoning, cached);
+    }
+
     private static readonly HashSet<string> StatusCodes = new(StringComparer.Ordinal)
     {
         "INVALID_ARGUMENT",

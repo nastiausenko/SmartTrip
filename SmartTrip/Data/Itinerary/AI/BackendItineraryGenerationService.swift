@@ -108,6 +108,7 @@ import OSLog
         try Task.checkCancellation()
         let body = try JSONEncoder().encode(context.request)
         guard body.count <= 32768 else {
+            ItineraryPlanQuality.log.error("Context exceeds request limit: bytes=\(body.count)")
             throw ItineraryGenerationError.invalidContext
         }
         let data = try await client.data(path: "/api/v1/ai/itinerary", method: .post, body: body)
@@ -149,6 +150,7 @@ import OSLog
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let data = try encoder.encode(context.request)
         guard data.count <= 32768 else {
+            ItineraryPlanQuality.log.error("Recommendation context exceeds request limit: bytes=\(data.count)")
             throw ItineraryGenerationError.invalidContext
         }
         let key = "verified:" + SHA256.hash(data: data + Data(context.fingerprint.utf8))

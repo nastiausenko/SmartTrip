@@ -165,6 +165,14 @@ internal static class ItineraryChecks
             string both = Result.Replace("}],\"omittedActivityRefs",
                 "},{\"date\":\"2026-12-11\",\"activities\":[]}],\"omittedActivityRefs");
             await Expect(all, both, 200);
+            Require(stub.Last!.Context.GetProperty("targetDates").GetArrayLength() == 2,
+                "Entire stay sends explicit target dates");
+            var daySchema = stub.Last.ResponseSchema.GetProperty("properties").GetProperty("days");
+            Require(daySchema.GetProperty("minItems").GetInt32() == 2 &&
+                    daySchema.GetProperty("maxItems").GetInt32() == 2 &&
+                    daySchema.GetProperty("items").GetProperty("properties").GetProperty("date")
+                        .GetProperty("enum").GetArrayLength() == 2,
+                "Entire stay schema restricts output to the target dates");
             string duplicateVisit = Result.Replace("}]}",
                 "},{\"activityRef\":null,\"placeRef\":\"p1\",\"order\":1,\"recommendedStartMinute\":700,\"recommendedDurationMinutes\":60}]}");
             await Expect(EmptyRequest, duplicateVisit, 502);

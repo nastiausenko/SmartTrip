@@ -26,6 +26,7 @@ internal static class GeminiDiagnosticChecks
     {
         await ConfigurationAndWireRequest();
         await SafeDiagnostics();
+        await TokenUsage();
         await HttpToProblemDetails();
         Console.WriteLine(
             "Gemini diagnostics checks passed: config precedence, exact request, bounded sanitized Development-only logs, real HTTP-to-Problem mapping. Stub HTTP only.");
@@ -125,6 +126,40 @@ internal static class GeminiDiagnosticChecks
                 ["Ai:Model"] = "gemini-4-neon",
             }).Build();
         Require(overrides["Ai:Model"] == "gemini-4-neon", "Later provider still wins");
+    }
+
+    private static async Task TokenUsage()
+    {
+        foreach (string environment in new[] { Environments.Development, Environments.Production })
+        {
+            foreach (string usage in new[] { """{"promptTokenCount":123,"candidatesTokenCount":45,"totalTokenCount":175,"thoughtsTokenCount":7,"cachedContentTokenCount":10}""", "null", """{"input_tokens":"private-user-context","promptTokenCount":-1}""" })
+            {
+                var body = System.Text.Json.Nodes.JsonNode.Parse("""{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}]}""")!;
+                body["usageMetadata"] = System.Text.Json.Nodes.JsonNode.Parse(usage);
+                var log = new CapturedLogger();
+                using var handler = new Handler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body.ToJsonString()) }));
+                using var http = Http(handler);
+                await new GeminiLlmClient(http, Options.Create(Settings()), log,
+                    new TestEnvironment { EnvironmentName = environment }).GenerateAsync(Request(), default);
+                string entries = string.Join('\n', log.Entries);
+                if (environment == Environments.Production)
+                {
+                    Require(log.Entries.Count == 0, "Token diagnostics disabled in Production");
+                }
+                else
+                {
+                    Require(entries.Contains("LLM tokens") && entries.Contains("provider=Gemini"),
+                        "Provider token usage is logged even when usage is absent");
+                    if (usage.Contains("123"))
+                    {
+                        Require(entries.Contains("input=123") && entries.Contains("output=45") &&
+                                entries.Contains("reasoning=7") && entries.Contains("cachedInput=10"),
+                            "Actual token counters and breakdown are mapped");
+                    }
+                    Require(!entries.Contains("private-user-context"), "Malformed telemetry cannot leak content");
+                }
+            }
+        }
     }
 
     private static async Task SafeDiagnostics()

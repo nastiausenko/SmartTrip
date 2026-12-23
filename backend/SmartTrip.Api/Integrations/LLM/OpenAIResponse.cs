@@ -9,6 +9,7 @@ namespace SmartTrip.Api.Integrations.LLM;
 
 internal sealed class OpenAIResponse
 {
+    public JsonElement Usage { get; init; }
     public string? Status { get; init; }
     public JsonElement Error { get; init; }
 
