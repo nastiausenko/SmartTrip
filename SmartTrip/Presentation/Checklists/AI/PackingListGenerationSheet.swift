@@ -147,11 +147,7 @@ struct PackingListGenerationSheet: View {
     private var generationActions: some View {
         VStack(spacing: 12) {
             if model.isLoading {
-                HStack(spacing: 10) {
-                    ProgressView()
-                    Text(L10n.text("Preparing your packing list…")).font(.subheadline)
-                }.accessibilityElement(children: .combine)
-                Button(L10n.text("Cancel generation"), action: model.cancel).frame(minHeight: 44)
+                GenerationProgressView(title: L10n.text("Preparing your packing list…"), onCancel: model.cancel)
             } else {
                 Button {
                     if model.state == .success, !model.hasChangedActivities {

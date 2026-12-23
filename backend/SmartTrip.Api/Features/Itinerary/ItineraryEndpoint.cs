@@ -61,6 +61,9 @@ public static class ItineraryEndpoint
         Dictionary<string, string[]> errors = ItineraryValidation.Validate(request);
         if (errors.Count > 0)
         {
+            httpRequest.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("ItineraryValidation")
+                .LogWarning("Itinerary request rejected: fields={Fields}", string.Join(",", errors.Keys.Order()));
             return Results.ValidationProblem(errors);
         }
 

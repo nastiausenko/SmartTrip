@@ -38,14 +38,6 @@ struct ItineraryOptimizationSheet: View {
                         preview(proposal)
                     } else {
                         options
-                        if model.state == .loading {
-                            VStack(spacing: 12) {
-                                ProgressView(); Text(L10n.text("Preparing your itinerary…")); Button(
-                                    L10n
-                                        .text("Cancel generation"),
-                                ) { model.cancel() }
-                            }.frame(maxWidth: .infinity).padding(24)
-                        }
                     }
                     if let message = model
                         .errorMessage
@@ -195,7 +187,9 @@ struct ItineraryOptimizationSheet: View {
                         }
                     }.disabled(!model.canApply)
                 }
-            } else if model.state != .loading {
+            } else if model.state == .loading {
+                GenerationProgressView(title: L10n.text("Preparing your itinerary…"), onCancel: model.cancel)
+            } else {
                 primary(model.state == .failed ? L10n.text("Try again") : L10n.text("Generate plan")) {
                     model.generate(language: locale.identifier.replacingOccurrences(
                         of: "_",

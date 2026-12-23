@@ -9,6 +9,13 @@ using SmartTrip.Api;
 
 #endregion
 
+if (args.Contains("--llm-only", StringComparer.Ordinal))
+{
+    await LlmChecks.RunAsync();
+    await OpenAIChecks.RunAsync();
+    return;
+}
+
 if (args.Contains("--packing-only", StringComparer.Ordinal))
 {
     await PackingListChecks.RunAsync();

@@ -5203,6 +5203,23 @@
         }
       }
     },
+    "Info" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Info"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Інформація"
+          }
+        }
+      }
+    },
     "Interests" : {
       "extractionState" : "manual",
       "localizations" : {

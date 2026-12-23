@@ -25,6 +25,59 @@ import XCTest
         XCTAssertFalse(ItineraryPlanQuality.weatherComplete(.init(date: day.date, source: .forecast, values: [:])))
     }
 
+    func testContextDeduplicatesRecommendationsUsingItineraryIdentity() throws {
+        let date = try XCTUnwrap(WeatherPlanning.parse("2026-12-10"))
+        let input = ItineraryGenerationInput(
+            repositoryScopeID: UUID(), tripID: UUID(),
+            destination: DestinationPlan(name: "City", arrivalDate: date, departureDate: date),
+            tripStartDate: nil, tripEndDate: nil, places: [], days: [], accommodation: nil, timeZoneID: "UTC"
+        )
+        let first = ItineraryItem(title: "Museum", placeCoordinate: .init(latitude: 0, longitude: 0),
+                                  placeCategory: .museum, providerPlaceID: "first", isAISuggested: true)
+        let sameProvider = ItineraryItem(title: "Other title", placeCoordinate: .init(latitude: 0, longitude: 0),
+                                         placeCategory: .museum, providerPlaceID: "first", isAISuggested: true)
+        // These candidates are over 30m apart but identify the same place under itinerary's existing rules.
+        let nearby = ItineraryItem(title: "MUSEUM", placeCoordinate: .init(latitude: 0.000199, longitude: 0.000199),
+                                   placeCategory: .museum, providerPlaceID: "second", isAISuggested: true)
+        let distinct = ItineraryItem(title: "Museum", placeCoordinate: .init(latitude: 1, longitude: 1),
+                                    placeCategory: .museum, providerPlaceID: "third", isAISuggested: true)
+        let settings = ItineraryGenerationSettings(scope: .entireStay, selectedDate: nil, language: "en",
+                                                   options: .init(weatherConditions: false), placeSelection: .recommendedPlaces)
+        let builder = ItineraryContextBuilder()
+        let context = try builder.prepare(input, settings: settings, recommendations: [first, sameProvider, nearby, distinct])
+        XCTAssertEqual(context.request.places.count, 2)
+        XCTAssertEqual(context.recommendations, [first, distinct])
+        XCTAssertTrue(context.request.places.allSatisfy(\.isRecommendation))
+        let unique = try builder.prepare(input, settings: settings, recommendations: [first, distinct])
+        XCTAssertEqual(context.fingerprint, unique.fingerprint)
+    }
+
+    func testCompletionDoesNotExceedDailyCapacityAfterLongVisit() async throws {
+        let date = try XCTUnwrap(WeatherPlanning.parse("2026-12-10"))
+        let input = ItineraryGenerationInput(
+            repositoryScopeID: UUID(), tripID: UUID(),
+            destination: DestinationPlan(name: "City", arrivalDate: date, departureDate: date),
+            tripStartDate: nil, tripEndDate: nil, places: [], days: [], accommodation: nil, timeZoneID: "UTC"
+        )
+        let recommendations = (0 ..< 4).map { index in
+            ItineraryItem(title: "Museum \(index)",
+                          placeCoordinate: GeographicCoordinate(latitude: 48 + Double(index) / 1000, longitude: 2),
+                          placeCategory: .museum, providerPlaceID: "id\(index)", isAISuggested: true)
+        }
+        let context = try ItineraryContextBuilder().prepare(
+            input,
+            settings: .init(scope: .entireStay, selectedDate: nil, language: "en",
+                            options: .init(weatherConditions: false), placeSelection: .recommendedPlaces),
+            recommendations: recommendations
+        )
+        let data = Data(#"{"days":[{"date":"2026-12-10","activities":[{"activityRef":null,"placeRef":"p1","order":0,"recommendedStartMinute":540,"recommendedDurationMinutes":360}]}],"omittedActivityRefs":[],"warnings":[]}"#.utf8)
+        _ = try ItineraryProposalValidator().proposal(data: data, context: context)
+        let checked = try await ItineraryPlanQuality().evaluate(data: data, context: context, directions: QualityStubDirections())
+        let proposal = try ItineraryProposalValidator().proposal(data: checked, context: context)
+        XCTAssertEqual(proposal.days.first?.items.count, 2)
+        XCTAssertTrue(proposal.warningCodes.contains("limitedCapacity"))
+    }
+
     func testMultiDayCompletionAndRouteConflicts() async throws {
         for count in [1, 4, 7] {
             let date = try XCTUnwrap(WeatherPlanning.parse("2026-12-10"))

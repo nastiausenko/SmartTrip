@@ -112,6 +112,11 @@ public sealed class OpenAILlmClient(HttpClient httpClient,
             var envelope = JsonSerializer.Deserialize<OpenAIResponse>(bytes, JsonOptions)
                 ?? throw new LlmException(LlmFailure.InvalidResponse);
             deadline.Token.ThrowIfCancellationRequested();
+            if (diagnosticsEnabled)
+            {
+                LlmDiagnostics.LogTokenUsage(logger, "OpenAI", settings.Model, envelope.Usage);
+            }
+
             if (diagnosticsEnabled && envelope.Status == "incomplete")
             {
                 string reason = envelope.IncompleteDetails?.Reason switch

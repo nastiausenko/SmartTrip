@@ -264,6 +264,7 @@ struct ItineraryView: View {
     @Environment(\.itineraryDirectionsService) private var directionsService
     @State private var planning = ItineraryPlanningModel()
     @State private var activityDraft: ItineraryActivityDraft?
+    @State private var selectedPlaceDetails: PlaceDetailsSelection?
     @State private var showNotes = false
     @State private var actionError: String?
     @State private var model = ItineraryViewModel()
@@ -362,6 +363,9 @@ struct ItineraryView: View {
                 points: planning.routePoints(day: model.selectedDay, destination: destination),
                 service: directionsService,
             )
+        }
+        .sheet(item: $selectedPlaceDetails) { selection in
+            PlaceDetailsSheet(selection: selection)
         }
         .sheet(item: $activityDraft) { draft in
             if let repository, let day = currentDay {
@@ -498,6 +502,29 @@ struct ItineraryView: View {
         }
     }
 
+    private func placeDetails(for item: ItineraryItem) -> PlaceDetailsSelection? {
+        if let savedPlace = planning.places.first(where: { $0.id == item.savedPlaceID }) {
+            return PlaceDetailsSelection(
+                query: .savedPlace(savedPlace),
+                address: savedPlace.address,
+                category: savedPlace.category
+            )
+        }
+        guard let coordinate = item.placeCoordinate, coordinate.isValid else {
+            return nil
+        }
+        return PlaceDetailsSelection(
+            query: PlaceEnrichmentQuery(
+                name: item.title,
+                kind: .place,
+                coordinate: coordinate,
+                reference: item.providerPlaceID.map { .mapKitPlace($0) }
+            ),
+            address: nil,
+            category: item.placeCategory ?? .other
+        )
+    }
+
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
@@ -524,6 +551,11 @@ struct ItineraryView: View {
                         isLast: index == items.count - 1,
                     )
                     Menu {
+                        if let details = placeDetails(for: item) {
+                            Button(L10n.text("Info"), systemImage: "info.circle") {
+                                selectedPlaceDetails = details
+                            }
+                        }
                         Button(L10n.text("Edit"), systemImage: "pencil") {
                             activityDraft = ItineraryActivityDraft(item: item)
                         }

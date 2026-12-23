@@ -30,6 +30,7 @@ internal static class OpenAIChecks
         await ResponseValidation();
         await TransportFailures();
         await Diagnostics();
+        await TokenUsage();
         await PackingEndpoint();
         Console.WriteLine(
             "OpenAI checks passed: provider/key isolation, Responses payload, strict packing schema, refusal/incomplete/invalid results, HTTP errors, timeout/cancellation, safe diagnostics and endpoint validation. Stub HTTP only.");
@@ -303,6 +304,40 @@ internal static class OpenAIChecks
         await Expect(
             () => new OpenAILlmClient(networkHttp, Options.Create(Settings())).GenerateAsync(Request(),
                 default(CancellationToken)), LlmFailure.Unavailable);
+    }
+
+    private static async Task TokenUsage()
+    {
+        foreach (string environment in new[] { Environments.Development, Environments.Production })
+        {
+            foreach (string usage in new[] { """{"input_tokens":123,"output_tokens":45,"total_tokens":168,"output_tokens_details":{"reasoning_tokens":7},"input_tokens_details":{"cached_tokens":10}}""", "null", """{"input_tokens":"private-user-context","promptTokenCount":-1}""" })
+            {
+                var body = System.Text.Json.Nodes.JsonNode.Parse(Completed("{}"))!;
+                body["usage"] = System.Text.Json.Nodes.JsonNode.Parse(usage);
+                var log = new CapturedLogger();
+                using var handler = new Handler((_, _) => Task.FromResult(Response(body.ToJsonString())));
+                using var http = Http(handler);
+                await new OpenAILlmClient(http, Options.Create(Settings()), log,
+                    new TestEnvironment { EnvironmentName = environment }).GenerateAsync(Request(), default);
+                string entries = string.Join('\n', log.Entries);
+                if (environment == Environments.Production)
+                {
+                    Require(log.Entries.Count == 0, "Token diagnostics disabled in Production");
+                }
+                else
+                {
+                    Require(entries.Contains("LLM tokens") && entries.Contains("provider=OpenAI"),
+                        "Provider token usage is logged even when usage is absent");
+                    if (usage.Contains("123"))
+                    {
+                        Require(entries.Contains("input=123") && entries.Contains("output=45") &&
+                                entries.Contains("reasoning=7") && entries.Contains("cachedInput=10"),
+                            "Actual token counters and breakdown are mapped");
+                    }
+                    Require(!entries.Contains("private-user-context"), "Malformed telemetry cannot leak content");
+                }
+            }
+        }
     }
 
     private static async Task Diagnostics()

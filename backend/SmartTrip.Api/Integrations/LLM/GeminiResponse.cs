@@ -9,6 +9,7 @@ namespace SmartTrip.Api.Integrations.LLM;
 
 internal sealed class GeminiResponse
 {
+    public JsonElement UsageMetadata { get; init; }
     public GeminiPromptFeedback? PromptFeedback { get; init; }
     public GeminiCandidate?[]? Candidates { get; init; }
 }

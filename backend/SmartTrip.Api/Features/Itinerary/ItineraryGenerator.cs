@@ -7,7 +7,7 @@ using SmartTrip.Api.Integrations.LLM;
 
 namespace SmartTrip.Api.Features.Itinerary;
 
-public sealed class ItineraryGenerator(ILlmClient client)
+public sealed class ItineraryGenerator(ILlmClient client, ILogger<ItineraryGenerator>? logger = null)
 {
     public async Task<ItineraryResponse> GenerateAsync(ItineraryRequest request, CancellationToken cancellationToken)
     {
@@ -22,7 +22,7 @@ public sealed class ItineraryGenerator(ILlmClient client)
         {
             Context = context,
             SystemInstruction = ItineraryContract.Instruction,
-            ResponseSchema = ItineraryContract.Schema,
+            ResponseSchema = ItineraryContract.SchemaFor(request),
         }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         ItineraryResponse response;
@@ -36,7 +36,16 @@ public sealed class ItineraryGenerator(ILlmClient client)
             throw new LlmException(LlmFailure.InvalidResponse);
         }
 
-        ItineraryValidation.Validate(response, request);
+        try
+        {
+            ItineraryValidation.Validate(response, request);
+        }
+        catch (LlmException exception)
+        {
+            logger?.LogWarning("Itinerary response rejected: scope={Scope}, targetDays={TargetDays}, rule={Rule}",
+                request.Scope, ItineraryValidation.TargetDates(request).Count, exception.Data["ValidationRule"]);
+            throw;
+        }
         cancellationToken.ThrowIfCancellationRequested();
         return response;
     }
@@ -44,6 +53,7 @@ public sealed class ItineraryGenerator(ILlmClient client)
     internal static JsonElement Context(ItineraryRequest request)
     {
         var context = JsonSerializer.SerializeToNode(request, ItineraryContract.JsonOptions)!.AsObject();
+        context["targetDates"] = JsonSerializer.SerializeToNode(ItineraryValidation.TargetDates(request).Order());
         if (!request.Options!.WeatherConditions)
         {
             context["weather"] = null;
